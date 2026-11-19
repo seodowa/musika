@@ -10,7 +10,7 @@
 Musika is an offline-first mobile music player. Users search YouTube Music, download songs as audio only, and play them with no network. Local audio files on the phone are scanned in too. Playback must always work offline; online features are extras.
 
 - **Stack:** App: Expo SDK 58, React Native 0.88, React 19.3, TypeScript (strict), expo-router. Backend: Python 3.12, FastAPI, managed with `uv`. Versions are pinned in `package.json` and `backend/pyproject.toml`.
-- **Key directories:** `src/app` (routes, views), `src/components` (views), `src/controllers`, `src/models`, `backend/app` (FastAPI: `routers` = controllers, `models` = gateways, `schemas` = views), `backend/tests`.
+- **Key directories:** `src/app` (routes, views), `src/components` (views), `src/controllers`, `src/models`, `backend/app` (FastAPI: `routers` = controllers, `models` = gateways, `schemas` = views), `backend/tests`. Never put tests in `src/app`: expo-router bundles every file there as a screen. Route tests go in `src/__tests__/app`.
 
 ## 2. Commands
 

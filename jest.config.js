@@ -17,6 +17,7 @@ module.exports = {
     `/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|${esmPackages.join('|')}))`,
   ],
   moduleNameMapper: {
+    '\\.css$': '<rootDir>/jest/empty-module.js',
     '^music-metadata$': '<rootDir>/node_modules/music-metadata/lib/core.js',
   },
 };

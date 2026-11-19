@@ -4,6 +4,7 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-19
 
+- **App bundles transform the regex `v` flag with `@babel/plugin-transform-unicode-sets-regex`, and a local Babel plugin (`babel/reject-runtime-imports.js`) replaces variable `import()` calls inside `file-type` with a rejected promise.** Reason: `file-type`, a dependency of `music-metadata`, uses both, and Hermes cannot compile them. The variable `import()` is only in Node-only code the app never calls. Made by: user (regex plugin), agent (local plugin).
 - **The app ID is `com.seodowa.musika` for both the Android package and the iOS bundle identifier.** Made by: user.
 - **Development builds run on EAS cloud, Android only for now, as an installable APK.** Reason: this Linux machine has no Android SDK and cannot build iOS. An iOS build on a real device needs a paid Apple Developer account. Made by: user.
 - **App tests run on Jest 30 with `jest-expo`, configured in `jest.config.js`.** Reason: `jest-expo` 58 is built on Jest 30. Made by: agent.

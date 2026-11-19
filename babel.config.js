@@ -2,6 +2,15 @@ module.exports = function (api) {
   const isTest = api.env('test');
   return {
     presets: ['babel-preset-expo'],
-    plugins: isTest ? ['@babel/plugin-transform-dynamic-import'] : [],
+    plugins: [
+      '@babel/plugin-transform-unicode-sets-regex',
+      ...(isTest ? ['@babel/plugin-transform-dynamic-import'] : []),
+    ],
+    overrides: [
+      {
+        test: (filename) => /node_modules[\\/]file-type[\\/]/.test(filename ?? ''),
+        plugins: ['./babel/reject-runtime-imports'],
+      },
+    ],
   };
 };

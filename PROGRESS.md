@@ -1,5 +1,14 @@
 # Progress
 
+## 2026-11-19 · Tag reader debug screen
+
+- Done: `src/app/debug-tags.tsx` (pick an audio file with the system picker, show its title, artist and album via `readTags`, or the error). Shown as a "Tags (debug)" tab in development builds only (`src/components/app-tabs.tsx`). Test in `src/__tests__/app/debug-tags.test.tsx` (3 tests). Added dev dependencies `@testing-library/react-native`, `test-renderer`, `@babel/plugin-transform-unicode-sets-regex`. Jest maps `.css` imports to `jest/empty-module.js`. Fixed two Hermes compile errors from `file-type`: regex `v` flag (Babel plugin) and a variable `import()` (local plugin `babel/reject-runtime-imports.js`, 2 tests). First Android development build finished on EAS.
+- Verified: `npm test` 8 passed. `npx tsc --noEmit` shows only 1 known template-file error (`app-tabs.web.tsx`). `npx expo export --platform android` produces a Hermes bundle with no errors.
+- Verified on phone: the user picked a real file in the development build and saw its title, artist and album.
+- Not done / known issues: tested by the user with one file; which formats were covered was not reported. Some songs have incomplete or wrong tags in the files themselves. The dev-only tab has no icon.
+- Next: the local folder scanner (`scan_paths` table and scanning a picked folder), as one component with its test.
+- Blocked on: nothing.
+
 ## 2026-11-19 · Android development build
 
 - Done: added `expo-dev-client`. Set `com.seodowa.musika` in `app.json` and linked the EAS project `@seodowa/musika` (project ID and owner added to `app.json` by `eas init`). Added `eas.json` with a `development` profile (dev client, internal distribution, APK). EAS generated and stores the Android signing key. Started the first cloud build. Updated the build command in `AGENTS.md`.

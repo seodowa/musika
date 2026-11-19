@@ -22,8 +22,8 @@ Run these exactly. Don't guess alternatives.
 | Run locally   | `npx expo start` and `cd backend && uv run uvicorn app.main:app --reload` |
 | Type-check    | `npx tsc --noEmit` |
 | Lint / format | `npx expo lint` and `cd backend && uv run ruff check && uv run ruff format --check` |
-| All tests     | `cd backend && uv run pytest` (app tests: not set up yet) |
-| One test file | `cd backend && uv run pytest tests/<file>.py` |
+| All tests     | `npm test` and `cd backend && uv run pytest` |
+| One test file | `npx jest <path>` or `cd backend && uv run pytest tests/<file>.py` |
 | Build         | Development build via EAS (not set up yet) |
 
 ## 3. Rules to follow
@@ -128,3 +128,4 @@ Be honest. "I didn't run the end-to-end tests" beats an implied "all good".
 
 ## KEY RULE: IMPLEMENT ONE COMPONENT AND A TEST AT A TIME, DO NOT BUILD FULL FEATURES IN ONE RUN.
 ## MINIMIZE COMMENTS INSIDE THE CODE 
+## ALWAYS ASK THE USER FIRST BEFORE COMMITTING

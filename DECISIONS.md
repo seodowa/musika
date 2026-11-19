@@ -4,6 +4,9 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-19
 
+- **App tests run on Jest 30 with `jest-expo`, configured in `jest.config.js`.** Reason: `jest-expo` 58 is built on Jest 30. Made by: agent.
+- **`@babel/plugin-transform-dynamic-import` is enabled in `babel.config.js` only when tests run.** Reason: `music-metadata` loads its format parsers with `import()`, which Jest cannot run without converting it to `require()`. App bundles are not affected. Made by: user.
+- **In Jest, `music-metadata` resolves to `lib/core.js`.** Reason: it is the file Metro picks on a phone, and the package exports no `require` entry for Jest to find. Made by: agent.
 - **Google sign-in uses OpenID Connect for identity, plus a separate one-time "Link YouTube Music" step using the OAuth device-code flow.** Reason: ytmusicapi only accepts tokens from a "TVs and Limited Input devices" Google client, so normal sign-in tokens do not reliably reach the YouTube Music library. Made by: user.
 - **The backend is stateless with no server database.** Tokens live in the phone's secure storage and are sent per request. The server only holds the Google client secret and refreshes tokens. Reason: library and downloads live on the device, and nothing needs cross-device sync. Made by: user.
 - **Audio only.** Search never returns videos, and downloads never fetch a video stream. Only the audio file, artwork and metadata are stored. Made by: user.

@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-19 · Local file tag reader
+
+- Done: `src/models/audio-tags.ts` (`readTags` reads the first 256 KB of a file with `expo-file-system` and parses title, artist and album with `music-metadata`, returning no tags when parsing fails; `parseTags` parses bytes). `src/models/audio-tags.test.ts` (3 tests on a hand-built ID3v2.3 tag). Added `jest.config.js`, `babel.config.js`, `npm test` script. New dependencies: `expo-file-system`, `music-metadata`, dev `jest`, `jest-expo`, `@types/jest`, `@babel/plugin-transform-dynamic-import`. Updated test commands in `AGENTS.md`.
+- Verified: `npm test` 3 passed. `npx tsc --noEmit` shows only the 3 known template-file errors.
+- Not done / known issues: not yet run on a phone, so `music-metadata` under Metro and Hermes is still unproven. Tested only with an mp3 tag, not flac or m4a. `npx expo lint` not run (installs ESLint on first use). `npx expo install` fails with an `--allow-scripts` npm error, so packages were installed with `npm install` at SDK-matched versions. `npm audit` reports 3 moderate issues inside `expo` (via `minimatch`).
+- Next: run `readTags` on a phone in a development build against real mp3, flac and m4a files.
+- Blocked on: nothing.
+
 ## 2026-11-19 · Project setup and backend skeleton
 
 - Done: filled `AGENTS.md` placeholders (project, stack, commands, generated paths, branch rule). Added `DECISIONS.md`, `OPEN-QUESTIONS.md`, this file. Scaffolded `backend/` (`pyproject.toml`, `.python-version` 3.12, `app/main.py` with `GET /health` and API docs disabled, `tests/test_health.py`, `.env.example`, `.gitignore`).

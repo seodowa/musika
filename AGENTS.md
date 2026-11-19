@@ -7,24 +7,24 @@
 
 ## 1. Project
 
-<2–3 sentences: what this is, who uses it, what matters most (e.g. "offline-first field app; reliability beats features").>
+Musika is an offline-first mobile music player. Users search YouTube Music, download songs as audio only, and play them with no network. Local audio files on the phone are scanned in too. Playback must always work offline; online features are extras.
 
-- **Stack:** <language, framework, versions pinned in package.json / build files>
-- **Key directories:** <src/…, tests/…, docs/…, generated/ (never edit by hand)>
+- **Stack:** App: Expo SDK 58, React Native 0.88, React 19.3, TypeScript (strict), expo-router. Backend: Python 3.12, FastAPI, managed with `uv`. Versions are pinned in `package.json` and `backend/pyproject.toml`.
+- **Key directories:** `src/app` (routes, views), `src/components` (views), `src/controllers`, `src/models`, `backend/app` (FastAPI: `routers` = controllers, `models` = gateways, `schemas` = views), `backend/tests`.
 
 ## 2. Commands
 
 Run these exactly. Don't guess alternatives.
 
-| Task | Command |
-|---|---|
-| Install | `<…>` |
-| Run locally | `<…>` |
-| Type-check | `<…>` |
-| Lint / format | `<…>` |
-| All tests | `<…>` |
-| One test file | `<…>` |
-| Build | `<…>` |
+| Task          | Command |
+| ------------- | ------- |
+| Install       | `npm install` and `cd backend && uv sync` |
+| Run locally   | `npx expo start` and `cd backend && uv run uvicorn app.main:app --reload` |
+| Type-check    | `npx tsc --noEmit` |
+| Lint / format | `npx expo lint` and `cd backend && uv run ruff check && uv run ruff format --check` |
+| All tests     | `cd backend && uv run pytest` (app tests: not set up yet) |
+| One test file | `cd backend && uv run pytest tests/<file>.py` |
+| Build         | Development build via EAS (not set up yet) |
 
 ## 3. Rules to follow
 
@@ -32,33 +32,37 @@ Read the relevant file before working in that area:
 
 - **`ENGINEERING_PRACTICES.md`**: how code is designed, written, tested and reviewed (DRY, KISS, YAGNI, testing, design before coding, reviews).
 - **`SECURITY.md`**: security defaults for every project; apply the platform sections that match this project.
-- <Project-specific docs, e.g. `docs/ARCHITECTURE.md`, `APPROVAL_GATE.md`.>
+- **`WCAG-TEXT-ALTERNATIVES.md`**: accessibility guidelines for screen readers.
 
 **Order of authority** when sources disagree:
-1. <Project source of truth, e.g. a shared engine or spec, if any>
-2. This file and the project's own docs
-3. `DECISIONS.md` (newest wins)
-4. `SECURITY.md` and `ENGINEERING_PRACTICES.md`
+
+1. `SECURITY.md`, `WCAG-TEXT-ALTERNATIVES.md`, and `ENGINEERING_PRACTICES.md`
+2. `DECISIONS.md` (newest wins)
+3. The UI design canvas "Midnight × Deck" for screens and visual style
+4. This file and the project's own docs
 
 Exception: nothing lower in the list may quietly weaken `SECURITY.md`. If a rule would lower security, stop and flag it. If you can't resolve a conflict, stop and ask. Never guess a rule.
 
 ## 4. Boundaries
 
 **Always**
+
 - Read the surrounding code, tests and docs before changing anything.
 - Run type-check, lint and the relevant tests before saying a task is done.
 - Keep changes small and focused on what was asked.
 
 **Ask first**
+
 - Adding, removing or upgrading a dependency.
 - Changing a public API, database schema or migration, auth, or build/release config.
 - Deleting files, or changes spanning many files or modules.
 - Anything the docs don't cover.
 
 **Never**
+
 - Commit secrets, credentials, `.env` files or real customer data.
 - Push, merge, release, deploy or publish updates unless explicitly told to.
-- Edit generated or vendored code (<paths>).
+- Edit generated or vendored code (`node_modules/`, `backend/.venv/`, `.expo/`, `ios/`, `android/`).
 - Disable, skip or delete failing tests to make a build pass.
 - Rewrite shared git history or run destructive commands (`rm -rf`, `DROP`, `reset --hard`) without confirmation.
 
@@ -67,8 +71,9 @@ Exception: nothing lower in the list may quietly weaken `SECURITY.md`. If a rule
 Agents don't remember previous sessions. The repository does. **Nothing important lives only in a chat.**
 
 **At the start of every session**, read in this order:
+
 1. `PROGRESS.md`: where the last session stopped and what's next.
-2. `DECISIONS.md`: dated decisions that change behaviour.
+2. `DECISIONS.md`: dated decisions that change behaviour. Don't put codes and references from other files.
 3. `OPEN-QUESTIONS.md`: things waiting on a human. Don't build on an unanswered question.
 4. `git log --oneline -10` and `git status`, to see the actual state.
 
@@ -76,6 +81,7 @@ Agents don't remember previous sessions. The repository does. **Nothing importan
 
 ```markdown
 ## <YYYY-MM-DD> · <short title>
+
 - Done: <what changed, with file paths>
 - Verified: <commands run and results>
 - Not done / known issues: <honest list>
@@ -99,13 +105,14 @@ Newest entry at the top. Trim entries older than ~10 into a short summary so the
 
 ## 7. Git
 
-- Branch: `<type>/<short-description>` (e.g. `fix/login-timeout`).
-- Commits: small, each leaves the build green. Imperative summary ≤ 72 chars, then *why* if not obvious. <Or: Conventional Commits.>
+- Branch: work on `development` unless told otherwise.
+- Commits: small, each leaves the build green. Imperative summary ≤ 72 chars, then _why_ if not obvious.
 - One logical change per commit or PR. Don't mix refactors with behaviour changes.
 
 ## 8. Reporting back
 
 End every task with a short summary:
+
 - **What changed** (files, one line each)
 - **How it was verified** (commands and results)
 - **What wasn't done or tested**, and why
@@ -118,3 +125,6 @@ Be honest. "I didn't run the end-to-end tests" beats an implied "all good".
 - When an agent makes the same mistake twice, add one line here that prevents it.
 - Put area-specific rules in a nested `AGENTS.md` inside that folder; the closest file applies.
 - Don't repeat what the formatter or linter already enforces.
+
+## KEY RULE: IMPLEMENT ONE COMPONENT AND A TEST AT A TIME, DO NOT BUILD FULL FEATURES IN ONE RUN.
+## MINIMIZE COMMENTS INSIDE THE CODE 

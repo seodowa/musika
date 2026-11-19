@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-20 · Design tokens and fonts
+
+- Done: `src/constants/design.ts` with colors, type styles, radii, spacing, minimum touch target, and `useDesignFonts()` loading Inter 400/500/600 and Montserrat 700/800 (imported per weight). `src/app/_layout.tsx` waits for fonts before rendering, keeping the splash screen up. Test `src/__tests__/constants/design.test.ts` checks WCAG AA contrast for every text/background pair in use and that every type style uses a loaded font.
+- Verified: `npm test` 15 passed. `npx tsc --noEmit` only the known `app-tabs.web.tsx` template error. `npx expo export --platform android` bundles only the 5 font files used.
+- Not done / known issues: no screen uses the tokens yet. Not checked on the phone. Android development build with the new native dependencies still running on EAS.
+- Next: the custom floating pill tab bar from the design, one component with its test.
+- Blocked on: nothing.
+
 ## 2026-11-19 · Native dependencies for the UI
 
 - Done: added `react-native-svg` 15.16.0, `expo-sqlite`, `expo-audio`, `expo-asset` (required by `expo-audio`), `expo-network`, `@expo-google-fonts/montserrat`, `@expo-google-fonts/inter`. Configured the `expo-audio` plugin in `app.json` (background playback on, microphone off). Started a new Android development build on EAS.

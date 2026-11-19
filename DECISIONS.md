@@ -2,6 +2,12 @@
 
 Newest first. Date, decision, reason, who made it.
 
+## 2026-11-20
+
+- **Screens with no design (Profile, Playlist detail, the Queue and "This phone" tabs in Now playing) are designed by the agent from the existing six screens, for the user to review later.** Made by: user.
+- **Muted text is `#8197b3` instead of the design's `#748cab`.** Reason: `#748cab` on the card color `#1d2d44` is 4.02:1, below the 4.5:1 WCAG AA minimum. `#8197b3` is the smallest lightening of the same hue that passes (4.64:1 on cards, 6.19:1 on the page background). Made by: agent.
+- **Design tokens live in `src/constants/design.ts`, separate from the template's `src/constants/theme.ts`.** Reason: template screens still import `theme.ts`; it is removed together with them. Made by: agent.
+
 ## 2026-11-19
 
 - **The app does not request microphone access.** `expo-audio` is configured with `microphonePermission: false` and `recordAudioAndroid: false`. Background playback is enabled. Reason: least privilege; the app only plays audio. Made by: agent.

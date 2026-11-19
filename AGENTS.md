@@ -1,41 +1,120 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+# AGENTS.md
 
-## Expo has changed — do not trust your training data
+> Instructions for AI coding agents (Claude Code, Codex, Cursor and others) working in this repository.
+> Keep this file short. Detail lives in the linked files. Fill in every `<…>` placeholder and delete what doesn't apply.
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+---
 
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+## 1. Project
 
-## Commands
+<2–3 sentences: what this is, who uses it, what matters most (e.g. "offline-first field app; reliability beats features").>
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+- **Stack:** <language, framework, versions pinned in package.json / build files>
+- **Key directories:** <src/…, tests/…, docs/…, generated/ (never edit by hand)>
 
-```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
+## 2. Commands
+
+Run these exactly. Don't guess alternatives.
+
+| Task | Command |
+|---|---|
+| Install | `<…>` |
+| Run locally | `<…>` |
+| Type-check | `<…>` |
+| Lint / format | `<…>` |
+| All tests | `<…>` |
+| One test file | `<…>` |
+| Build | `<…>` |
+
+## 3. Rules to follow
+
+Read the relevant file before working in that area:
+
+- **`ENGINEERING_PRACTICES.md`**: how code is designed, written, tested and reviewed (DRY, KISS, YAGNI, testing, design before coding, reviews).
+- **`SECURITY.md`**: security defaults for every project; apply the platform sections that match this project.
+- <Project-specific docs, e.g. `docs/ARCHITECTURE.md`, `APPROVAL_GATE.md`.>
+
+**Order of authority** when sources disagree:
+1. <Project source of truth, e.g. a shared engine or spec, if any>
+2. This file and the project's own docs
+3. `DECISIONS.md` (newest wins)
+4. `SECURITY.md` and `ENGINEERING_PRACTICES.md`
+
+Exception: nothing lower in the list may quietly weaken `SECURITY.md`. If a rule would lower security, stop and flag it. If you can't resolve a conflict, stop and ask. Never guess a rule.
+
+## 4. Boundaries
+
+**Always**
+- Read the surrounding code, tests and docs before changing anything.
+- Run type-check, lint and the relevant tests before saying a task is done.
+- Keep changes small and focused on what was asked.
+
+**Ask first**
+- Adding, removing or upgrading a dependency.
+- Changing a public API, database schema or migration, auth, or build/release config.
+- Deleting files, or changes spanning many files or modules.
+- Anything the docs don't cover.
+
+**Never**
+- Commit secrets, credentials, `.env` files or real customer data.
+- Push, merge, release, deploy or publish updates unless explicitly told to.
+- Edit generated or vendored code (<paths>).
+- Disable, skip or delete failing tests to make a build pass.
+- Rewrite shared git history or run destructive commands (`rm -rf`, `DROP`, `reset --hard`) without confirmation.
+
+## 5. Continuity across sessions
+
+Agents don't remember previous sessions. The repository does. **Nothing important lives only in a chat.**
+
+**At the start of every session**, read in this order:
+1. `PROGRESS.md`: where the last session stopped and what's next.
+2. `DECISIONS.md`: dated decisions that change behaviour.
+3. `OPEN-QUESTIONS.md`: things waiting on a human. Don't build on an unanswered question.
+4. `git log --oneline -10` and `git status`, to see the actual state.
+
+**At the end of every session** (or before context runs low), update `PROGRESS.md` and commit it with the work:
+
+```markdown
+## <YYYY-MM-DD> · <short title>
+- Done: <what changed, with file paths>
+- Verified: <commands run and results>
+- Not done / known issues: <honest list>
+- Next: <the single most useful next step>
+- Blocked on: <question, or "nothing">
 ```
 
-Run lint and typecheck before declaring any task done.
+Newest entry at the top. Trim entries older than ~10 into a short summary so the file stays readable.
 
-## Navigation & Routing
+**Decisions:** any choice that changes behaviour goes in `DECISIONS.md`: date, decision, reason, who made it.
+**Questions:** anything needing a human goes in `OPEN-QUESTIONS.md` rather than being guessed.
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+## 6. Workflow
 
-## Building with EAS
+1. **Understand:** restate the task in one or two sentences; check the continuity files.
+2. **Plan:** for non-trivial work, list the files to touch, the approach and the risks before coding. Ask if anything is unclear.
+3. **Implement:** small steps, following existing patterns.
+4. **Verify:** type-check, lint, tests. Add or update tests for new behaviour and bug fixes.
+5. **Review:** read your own diff as a reviewer would, including against `SECURITY.md`.
+6. **Record:** update `PROGRESS.md` (and `DECISIONS.md` if needed), then commit.
 
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
+## 7. Git
 
-## Rules
+- Branch: `<type>/<short-description>` (e.g. `fix/login-timeout`).
+- Commits: small, each leaves the build green. Imperative summary ≤ 72 chars, then *why* if not obvious. <Or: Conventional Commits.>
+- One logical change per commit or PR. Don't mix refactors with behaviour changes.
 
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+## 8. Reporting back
+
+End every task with a short summary:
+- **What changed** (files, one line each)
+- **How it was verified** (commands and results)
+- **What wasn't done or tested**, and why
+- **Risks or follow-ups**, and anything added to `OPEN-QUESTIONS.md`
+
+Be honest. "I didn't run the end-to-end tests" beats an implied "all good".
+
+## 9. Keeping this file useful
+
+- When an agent makes the same mistake twice, add one line here that prevents it.
+- Put area-specific rules in a nested `AGENTS.md` inside that folder; the closest file applies.
+- Don't repeat what the formatter or linter already enforces.

@@ -4,6 +4,8 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-19
 
+- **The app ID is `com.seodowa.musika` for both the Android package and the iOS bundle identifier.** Made by: user.
+- **Development builds run on EAS cloud, Android only for now, as an installable APK.** Reason: this Linux machine has no Android SDK and cannot build iOS. An iOS build on a real device needs a paid Apple Developer account. Made by: user.
 - **App tests run on Jest 30 with `jest-expo`, configured in `jest.config.js`.** Reason: `jest-expo` 58 is built on Jest 30. Made by: agent.
 - **`@babel/plugin-transform-dynamic-import` is enabled in `babel.config.js` only when tests run.** Reason: `music-metadata` loads its format parsers with `import()`, which Jest cannot run without converting it to `require()`. App bundles are not affected. Made by: user.
 - **In Jest, `music-metadata` resolves to `lib/core.js`.** Reason: it is the file Metro picks on a phone, and the package exports no `require` entry for Jest to find. Made by: agent.

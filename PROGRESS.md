@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-19 · Android development build
+
+- Done: added `expo-dev-client`. Set `com.seodowa.musika` in `app.json` and linked the EAS project `@seodowa/musika` (project ID and owner added to `app.json` by `eas init`). Added `eas.json` with a `development` profile (dev client, internal distribution, APK). EAS generated and stores the Android signing key. Started the first cloud build. Updated the build command in `AGENTS.md`.
+- Verified: `npx expo-doctor` 20/20 checks passed. Build upload succeeded.
+- Not done / known issues: the first cloud build had not finished at commit time. Not yet installed on a phone.
+- Next: a debug screen that runs `readTags` on real files, then test it on a phone with the development build.
+- Blocked on: nothing.
+
 ## 2026-11-19 · Local file tag reader
 
 - Done: `src/models/audio-tags.ts` (`readTags` reads the first 256 KB of a file with `expo-file-system` and parses title, artist and album with `music-metadata`, returning no tags when parsing fails; `parseTags` parses bytes). `src/models/audio-tags.test.ts` (3 tests on a hand-built ID3v2.3 tag). Added `jest.config.js`, `babel.config.js`, `npm test` script. New dependencies: `expo-file-system`, `music-metadata`, dev `jest`, `jest-expo`, `@types/jest`, `@babel/plugin-transform-dynamic-import`. Updated test commands in `AGENTS.md`.

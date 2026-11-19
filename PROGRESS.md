@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-19 · Native dependencies for the UI
+
+- Done: added `react-native-svg` 15.16.0, `expo-sqlite`, `expo-audio`, `expo-asset` (required by `expo-audio`), `expo-network`, `@expo-google-fonts/montserrat`, `@expo-google-fonts/inter`. Configured the `expo-audio` plugin in `app.json` (background playback on, microphone off). Started a new Android development build on EAS.
+- Verified: `npx expo-doctor` 20/20. Android permissions include background media playback and no `RECORD_AUDIO`. `npm test` 8 passed.
+- Not done / known issues: build not yet installed on the phone. Undesigned screens (Profile, Playlist detail, Now playing's Queue and "This phone" tabs) wait for the user's direction.
+- Next: theme tokens and fonts from the design, one component with its test.
+- Blocked on: nothing.
+
 ## 2026-11-19 · Tag reader debug screen
 
 - Done: `src/app/debug-tags.tsx` (pick an audio file with the system picker, show its title, artist and album via `readTags`, or the error). Shown as a "Tags (debug)" tab in development builds only (`src/components/app-tabs.tsx`). Test in `src/__tests__/app/debug-tags.test.tsx` (3 tests). Added dev dependencies `@testing-library/react-native`, `test-renderer`, `@babel/plugin-transform-unicode-sets-regex`. Jest maps `.css` imports to `jest/empty-module.js`. Fixed two Hermes compile errors from `file-type`: regex `v` flag (Babel plugin) and a variable `import()` (local plugin `babel/reject-runtime-imports.js`, 2 tests). First Android development build finished on EAS.

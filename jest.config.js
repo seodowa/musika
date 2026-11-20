@@ -14,6 +14,7 @@ const esmPackages = [
 
 module.exports = {
   preset: 'jest-expo',
+  setupFiles: ['<rootDir>/jest/setup.js'],
   transformIgnorePatterns: [
     `/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|${esmPackages.join('|')}))`,
   ],

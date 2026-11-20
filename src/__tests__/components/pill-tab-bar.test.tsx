@@ -30,3 +30,11 @@ test('reports the pressed tab', async () => {
 
   expect(onSelect).toHaveBeenCalledWith('profile');
 });
+
+test('listens to every tab’s layout, not just the active one', async () => {
+  await render(<PillTabBar active="search" onSelect={() => {}} />);
+
+  for (const tab of screen.getAllByRole('tab')) {
+    expect(tab.props.onLayout).toEqual(expect.any(Function));
+  }
+});

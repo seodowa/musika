@@ -1,4 +1,13 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import Animated, {
+  Easing,
+  FadeIn,
+  LinearTransition,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { Palette, Radius, Space, Type } from '@/constants/design';
@@ -46,38 +55,103 @@ type Props = {
   onSelect: (name: TabName) => void;
 };
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+const SLIDE = { duration: 240, easing: Easing.out(Easing.cubic) };
+
+type TabProps = {
+  name: TabName;
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  onLayout: (event: LayoutChangeEvent) => void;
+};
+
+function Tab({ name, label, selected, onPress, onLayout }: TabProps) {
+  const on = useSharedValue(selected ? 1 : 0);
+
+  useEffect(() => {
+    on.set(withTiming(selected ? 1 : 0, SLIDE));
+  }, [on, selected]);
+
+  const lightIcon = useAnimatedStyle(() => ({ opacity: 1 - on.get() }));
+  const darkIcon = useAnimatedStyle(() => ({ opacity: on.get() }));
+  const iconSize = selected ? 20 : 22;
+
+  return (
+    <AnimatedPressable
+      accessibilityRole="tab"
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      onLayout={onLayout}
+      layout={LinearTransition.duration(SLIDE.duration)}
+      style={[styles.tab, selected && styles.tabSelected]}>
+      <View>
+        <Animated.View style={lightIcon}>
+          <TabIcon name={name} color={Palette.text} size={iconSize} />
+        </Animated.View>
+        <Animated.View style={[StyleSheet.absoluteFill, darkIcon]}>
+          <TabIcon name={name} color={Palette.onAccent} size={iconSize} />
+        </Animated.View>
+      </View>
+      {selected && (
+        <Animated.Text entering={FadeIn.duration(SLIDE.duration)} style={styles.label}>
+          {label}
+        </Animated.Text>
+      )}
+    </AnimatedPressable>
+  );
+}
+
 export function PillTabBar({ active, onSelect }: Props) {
+  const pillX = useSharedValue(0);
+  const pillWidth = useSharedValue(0);
+  const placed = useRef(false);
+
+  const pillStyle = useAnimatedStyle(() => ({
+    width: pillWidth.get(),
+    transform: [{ translateX: pillX.get() }],
+  }));
+
+  const movePill = (event: LayoutChangeEvent) => {
+    const { x, width } = event.nativeEvent.layout;
+    if (placed.current) {
+      pillX.set(withTiming(x, SLIDE));
+      pillWidth.set(withTiming(width, SLIDE));
+    } else {
+      pillX.set(x);
+      pillWidth.set(width);
+      placed.current = true;
+    }
+  };
+
   return (
     <View accessibilityRole="tablist" style={styles.bar}>
-      {TABS.map(({ name, label }) => {
-        const selected = name === active;
-        return (
-          <Pressable
-            key={name}
-            accessibilityRole="tab"
-            accessibilityLabel={label}
-            accessibilityState={{ selected }}
-            onPress={() => onSelect(name)}
-            style={[styles.tab, selected && styles.tabSelected]}>
-            <TabIcon
-              name={name}
-              color={selected ? Palette.onAccent : Palette.text}
-              size={selected ? 20 : 22}
-            />
-            {selected && <Text style={styles.label}>{label}</Text>}
-          </Pressable>
-        );
-      })}
+      <Animated.View pointerEvents="none" style={[styles.pill, pillStyle]} />
+      {TABS.map(({ name, label }) => (
+        <Tab
+          key={name}
+          name={name}
+          label={label}
+          selected={name === active}
+          onPress={() => onSelect(name)}
+          onLayout={(event) => {
+            if (name === active) movePill(event);
+          }}
+        />
+      ))}
     </View>
   );
 }
 
 const TAB_SIZE = 48;
+const BAR_HEIGHT = 64;
 
 const styles = StyleSheet.create({
   bar: {
     width: 225,
-    height: 64,
+    height: BAR_HEIGHT,
     borderRadius: Radius.full,
     backgroundColor: Palette.surface,
     flexDirection: 'row',
@@ -95,8 +169,15 @@ const styles = StyleSheet.create({
     gap: Space.sm,
   },
   tabSelected: {
-    backgroundColor: Palette.accent,
     paddingHorizontal: 18,
+  },
+  pill: {
+    position: 'absolute',
+    top: (BAR_HEIGHT - TAB_SIZE) / 2,
+    left: 0,
+    height: TAB_SIZE,
+    borderRadius: Radius.full,
+    backgroundColor: Palette.accent,
   },
   label: {
     ...Type.label,

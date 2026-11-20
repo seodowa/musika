@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-20 · Pill tab bar wired into the layout
+
+- Done: `src/components/app-tabs.tsx` now uses expo-router's JS `Tabs` (`expo-router/tabs`) with `PillTabBar` as its `tabBar`, centered 24 px above the bottom safe-area inset, scenes on the page background. Routes: `index` (Library, placeholder), new `search.tsx` and `profile.tsx` (placeholders), `debug-tags`. The bar hides on routes that are not tabs. Profile shows a dev-only "Tags (debug)" link. Deleted the template `src/app/explore.tsx`; the template `app-tabs.web.tsx` now links Search instead. Test `src/__tests__/components/app-tabs.test.tsx` (3 tests with `renderRouter`: opens on Library, pressing a tab navigates, bar hidden on the debug screen). Added `standard-navigation` (an ESM dependency of expo-router's tabs) to Jest's transform list in `jest.config.js`.
+- Verified: `npm test` 21 passed. `npx tsc --noEmit` 1 error, the known one in template `app-tabs.web.tsx`. `npx expo lint` 1 error, the known one in template `use-color-scheme.web.ts`. `npx expo export --platform android` bundles with no errors.
+- Not done / known issues: not checked on the phone. Screens are placeholders with only a title and no bottom padding for the bar yet. The tab icon PNGs in `assets/images/tabIcons/` and the rest of the template (`theme.ts`, themed components, `.web` files) are unused or template-only and wait for a cleanup.
+- Next: check the tab bar on the phone in the development build, then build the Library screen.
+- Blocked on: nothing.
+
 ## 2026-11-20 · Floating pill tab bar and ESLint
 
 - Done: `src/components/pill-tab-bar.tsx` (`PillTabBar`, controlled by `active` and `onSelect`; Library, Search, Profile; inline SVG icons; the active tab is a cream pill with its label). Sizes from the design's Library artboard (300×64 pill, 48×48 tabs). Test `src/__tests__/components/pill-tab-bar.test.tsx` (3 tests: order and screen-reader names, selected state and label, press reports the tab). Set up ESLint with `npx expo lint`: dev dependencies `eslint` ^9 and `eslint-config-expo` ~58.0.4, new `eslint.config.js`. Ran `npm install` on this machine (node_modules was missing).

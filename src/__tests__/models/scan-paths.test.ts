@@ -53,6 +53,7 @@ describe('folderName', () => {
     ['content://com.android.externalstorage.documents/tree/primary%3AMusic%2FRoad%20Trip', 'Road Trip'],
     ['content://com.android.externalstorage.documents/tree/1A2B-3C4D%3A', 'Folder'],
     ['file:///storage/emulated/0/Music/', 'Music'],
+    ['content://com.android.externalstorage.documents/tree/primary%3AMix%2F100%', '100%'],
   ])('%s → %s', (uri, name) => {
     expect(folderName(uri)).toBe(name);
   });

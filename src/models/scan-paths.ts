@@ -28,8 +28,18 @@ export async function removeScanPath(db: Db, id: number) {
   await db.runAsync('DELETE FROM scan_paths WHERE id = ?', [id]);
 }
 
+function decode(text: string) {
+  return text.replace(/(%[0-9a-f]{2})+/gi, (escaped) => {
+    try {
+      return decodeURIComponent(escaped);
+    } catch {
+      return escaped;
+    }
+  });
+}
+
 export function folderName(uri: string): string {
-  const tail = decodeURIComponent(uri.replace(/\/+$/, '').split('/').pop() ?? '');
+  const tail = decode(uri.replace(/\/+$/, '').split('/').pop() ?? '');
   const name = tail.split(':').pop()?.split('/').pop();
   return name || 'Folder';
 }

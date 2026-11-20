@@ -150,12 +150,12 @@ test('shows the song on the lock screen and keeps it up to date', async () => {
   });
 });
 
-test('plays in the background and asks for notifications once, on the first play', async () => {
+test('plays in the background and never asks for notification permission', async () => {
   const player = await startPlayer();
 
   await act(async () => player.current.play(songs, 0));
   await act(async () => player.current.play(songs, 1));
 
   expect(setAudioModeAsync).toHaveBeenCalledWith({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'doNotMix' });
-  expect(requestNotificationPermissionsAsync).toHaveBeenCalledTimes(1);
+  expect(requestNotificationPermissionsAsync).not.toHaveBeenCalled();
 });

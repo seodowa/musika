@@ -1,5 +1,4 @@
 import {
-  requestNotificationPermissionsAsync,
   setAudioModeAsync,
   useAudioPlaylist,
   useAudioPlaylistStatus,
@@ -41,7 +40,6 @@ function usePlayerState() {
   const [queue, setQueue] = useState<SongRow[]>([]);
   const [shuffle, setShuffleFlag] = useState(false);
   const [repeat, setRepeat] = useState<Repeat>('off');
-  const askedForNotifications = useRef(false);
   const lockScreenActive = useRef(false);
   const [index, setIndex] = useState(status.currentIndex);
   const [statusIndex, setStatusIndex] = useState(status.currentIndex);
@@ -71,10 +69,6 @@ function usePlayerState() {
     (songs: SongRow[], startIndex: number) => {
       const start = songs[startIndex];
       if (!start) return;
-      if (!askedForNotifications.current) {
-        askedForNotifications.current = true;
-        requestNotificationPermissionsAsync().catch(() => {});
-      }
       const order = shuffle ? [start, ...shuffled(songs.filter((_, i) => i !== startIndex))] : songs;
       playlist.clear();
       order.forEach((song) => playlist.add(source(song)));

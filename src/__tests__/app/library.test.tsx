@@ -1,9 +1,10 @@
 import { beforeEach, expect, jest, test } from '@jest/globals';
 import { userEvent } from '@testing-library/react-native';
-import { renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import LibraryScreen from '@/app/index';
+import AppTabs from '@/components/app-tabs';
 import { findOrCreateAlbum } from '@/models/albums';
 import { findOrCreateArtist } from '@/models/artists';
 import type { Db } from '@/models/db';
@@ -122,4 +123,27 @@ test('a large library draws only the first screenful of rows at once', async () 
 
   await screen.findByRole('header', { name: 'Your songs' });
   expect(screen.getAllByLabelText(/^Song \d{3}, Unknown artist$/)).toHaveLength(12);
+});
+
+test('opening the Library loads it once', async () => {
+  await seed();
+  const getAll = jest.spyOn(mockDb, 'getAllAsync');
+  await openLibrary();
+  await screen.findByRole('header', { name: 'Your playlists' });
+  await act(async () => {});
+
+  expect(getAll.mock.calls.filter(([sql]) => sql.includes('WITH recent AS'))).toHaveLength(1);
+});
+
+test('coming back to the Library reloads it', async () => {
+  await seed();
+  const user = userEvent.setup();
+  await renderRouter({ _layout: AppTabs, index: LibraryScreen, search: () => null, profile: () => null });
+  await screen.findByLabelText('Late Drive, 1 song');
+
+  await user.press(screen.getByRole('tab', { name: 'Search' }));
+  await createPlaylist(mockDb, 'Sunday Reset', 3);
+  await user.press(screen.getByRole('tab', { name: 'Library' }));
+
+  expect(await screen.findByLabelText('Sunday Reset, 0 songs')).toBeTruthy();
 });

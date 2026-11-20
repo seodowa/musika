@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FilterChips } from '@/components/filter-chips';
@@ -41,7 +41,13 @@ export default function LibraryScreen() {
   const [sortLabel, setSortLabel] = useState<SortLabel>('Recently added');
   const { data, recent, error, reload } = useLibrary(FILTERS[filterLabel], SORTS[sortLabel]);
 
-  useFocusEffect(useCallback(() => reload(), [reload]));
+  const focusedBefore = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focusedBefore.current) reload();
+      focusedBefore.current = true;
+    }, [reload]),
+  );
 
   const header = (
     <View style={styles.header}>

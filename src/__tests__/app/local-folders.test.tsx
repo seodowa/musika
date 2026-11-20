@@ -168,3 +168,31 @@ test('a folder that can’t be removed says so and stays listed', async () => {
   expect(screen.getByLabelText('Music, 1 song')).toBeTruthy();
   alert.mockRestore();
 });
+
+test('a folder inside one already added is refused', async () => {
+  pickDirectoryAsync.mockResolvedValue({ uri: MUSIC });
+  mockListing.mockReturnValue([song('a.mp3')]);
+  const user = await open();
+  await user.press(screen.getByRole('button', { name: 'Add folder' }));
+  await screen.findByLabelText('Music, 1 song');
+
+  pickDirectoryAsync.mockResolvedValue({ uri: `${MUSIC}%2FRock` });
+  await user.press(screen.getByRole('button', { name: 'Add folder' }));
+
+  expect(await screen.findByText('Rock is already scanned as part of Music.')).toBeTruthy();
+  expect(screen.queryByLabelText(/^Rock,/)).toBeNull();
+});
+
+test('a folder holding one already added is refused', async () => {
+  pickDirectoryAsync.mockResolvedValue({ uri: `${MUSIC}%2FRock` });
+  mockListing.mockReturnValue([song('a.mp3')]);
+  const user = await open();
+  await user.press(screen.getByRole('button', { name: 'Add folder' }));
+  await screen.findByLabelText('Rock, 1 song');
+
+  pickDirectoryAsync.mockResolvedValue({ uri: MUSIC });
+  await user.press(screen.getByRole('button', { name: 'Add folder' }));
+
+  expect(await screen.findByText('Music holds Rock, which is already added. Remove Rock first, then add Music.')).toBeTruthy();
+  expect(screen.queryByLabelText(/^Music,/)).toBeNull();
+});

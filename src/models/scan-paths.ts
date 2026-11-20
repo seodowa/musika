@@ -43,3 +43,9 @@ export function folderName(uri: string): string {
   const name = tail.split(':').pop()?.split('/').pop();
   return name || 'Folder';
 }
+
+export function isInside(inner: string, outer: string): boolean {
+  const parent = decode(outer);
+  const prefix = /[/:]$/.test(parent) ? parent : `${parent}/`;
+  return decode(inner).startsWith(prefix);
+}

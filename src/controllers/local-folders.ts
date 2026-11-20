@@ -6,7 +6,7 @@ import { songCount } from '@/controllers/library';
 import { syncScanPath, type SyncResult } from '@/controllers/folder-sync';
 import { findAudioFiles } from '@/models/audio-files';
 import { readTags } from '@/models/audio-tags';
-import { addScanPath, folderName, listScanPaths, removeScanPath, type ScanPathRow } from '@/models/scan-paths';
+import { addScanPath, folderName, isInside, listScanPaths, removeScanPath, type ScanPathRow } from '@/models/scan-paths';
 
 export function scanSummary(name: string, { added, removed, failed }: SyncResult): string {
   const parts: string[] = [];
@@ -71,11 +71,20 @@ export function useLocalFolders() {
       if (!isPickerCancel(error)) setStatus('Couldn’t open the folder picker. Try again.');
       return;
     }
+    const name = folderName(picked.uri);
     let id: number;
     try {
+      const existing = await listScanPaths(db);
+      const outer = existing.find((f) => isInside(picked.uri, f.uri));
+      if (outer) return setStatus(`${name} is already scanned as part of ${folderName(outer.uri)}.`);
+      const inner = existing.find((f) => isInside(f.uri, picked.uri));
+      if (inner) {
+        const innerName = folderName(inner.uri);
+        return setStatus(`${name} holds ${innerName}, which is already added. Remove ${innerName} first, then add ${name}.`);
+      }
       id = await addScanPath(db, picked.uri);
     } catch {
-      setStatus(`Couldn’t add ${folderName(picked.uri)}. Try again.`);
+      setStatus(`Couldn’t add ${name}. Try again.`);
       return;
     }
     await scan(id, picked.uri);

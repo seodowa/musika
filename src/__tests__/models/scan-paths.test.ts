@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test } from '@jest/globals';
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import type { Db } from '@/models/db';
 import { migrate } from '@/models/migrations';
-import { addScanPath, folderName, listScanPaths, removeScanPath } from '@/models/scan-paths';
+import { addScanPath, folderName, isInside, listScanPaths, removeScanPath } from '@/models/scan-paths';
 import { addSong } from '@/models/songs';
 
 const MUSIC = 'content://com.android.externalstorage.documents/tree/primary%3AMusic';
@@ -56,5 +56,21 @@ describe('folderName', () => {
     ['content://com.android.externalstorage.documents/tree/primary%3AMix%2F100%', '100%'],
   ])('%s → %s', (uri, name) => {
     expect(folderName(uri)).toBe(name);
+  });
+});
+
+describe('isInside', () => {
+  const ROOT = 'content://com.android.externalstorage.documents/tree/primary%3A';
+  test.each([
+    [`${MUSIC}%2FRock`, MUSIC, true],
+    [`${MUSIC}%2FRock%2FLive`, MUSIC, true],
+    [MUSIC, ROOT, true],
+    [MUSIC, MUSIC, false],
+    [`${MUSIC}Videos`, MUSIC, false],
+    [MUSIC, `${MUSIC}%2FRock`, false],
+    ['content://com.android.externalstorage.documents/tree/1A2B-3C4D%3AMusic', ROOT, false],
+    ['file:///storage/emulated/0/Music/Rock', 'file:///storage/emulated/0/Music/', true],
+  ])('%s inside %s → %s', (inner, outer, expected) => {
+    expect(isInside(inner, outer)).toBe(expected);
   });
 });

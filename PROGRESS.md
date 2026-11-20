@@ -1,5 +1,16 @@
 # Progress
 
+## 2026-11-20 · Floating bars, and the queue left for planning
+
+- Done: Library content scrolls under the mini player and pill tab bar (`useBottomBarSpace()` in `src/components/screen.tsx`, list end padding in `src/app/index.tsx`). Both bars have a 1 px `Palette.outline` (`#8197b3`) border; the sliding pill is offset by the border width (`src/components/pill-tab-bar.tsx`).
+- Verified: `npm test` 209 passed; type-check and lint show only the template errors. Not yet seen on the phone: check the pill still lines up with the active tab after the border.
+- Not done / known issues — the queue needs a plan from the user before more work (do not build on it without one):
+  - How it works now (`src/controllers/player.tsx`): the native `expo-audio` playlist plays; a JS `queue` mirrors it with song details, `list` keeps the original sort order for unshuffling, `index` follows the native status and is read back directly after a reorder. `play(songs, start)` does `clear()`, one `add()` per song, `skipTo(start)`; `playSong(id)` (Recently played song tiles) plays a one-song queue; `setShuffle` removes all but the current song one by one, then re-adds; repeat sets the native `loop`.
+  - Error seen occasionally on the phone: `java.lang.IllegalStateException: Invalid PlayerInfo update, old index: 0 (count=1), new index = 11`. Raised by a Media3 controller (notification, lock screen, Bluetooth) when it is told about index 11 while it still thinks the queue has 1 song. Likely trigger: going from a one-song queue (Recently played tile) to a long list, because `play()` sends a burst of single-song changes before `skipTo`. Unconfirmed. Idea not built: add the chosen song first and play it, append the songs after it, then insert earlier songs at the front one by one, so every step is a valid small change.
+  - Other gaps: one native call per song in `play()` and `setShuffle()`; queue is not saved across restarts; no play next, add to queue, reorder or remove; the queue does not follow library changes (removed folders or files stay queued); what a Recently played tile should queue (just that song, or more) is undecided.
+- Next: the user plans the queue (including Recently played). Otherwise the Now playing screen.
+- Blocked on: the user's queue plan.
+
 ## 2026-11-20 · Playback, mini player and pressed feedback
 
 - Done: albums merge by title with artists from their songs (migration 2, `src/models/albums.ts`). `src/controllers/player.tsx`: `PlayerProvider`/`usePlayer` on `expo-audio`'s native playlist (play a list from a song, `playSong(id)`, toggle, next, previous, shuffle, repeat off/all/one, lock-screen metadata, background playback, each started song recorded in Recently played). `src/components/mini-player.tsx` above the pill tab bar on tab screens (artwork, title, artist, previous, play/pause, next, progress line); screens add room for it. Tapping a song in Songs plays that list in its sort; Recently played song tiles play that song, playlist and album tiles do nothing yet. `src/components/touchable.tsx` gives every touchable a pressed colour by tone; tabs do it through their own pressed state; Recently played tiles shrink 2 px per edge instead. No notification permission is requested (media notifications are exempt). Shared fake `expo-audio` in `jest/fake-audio.ts`.

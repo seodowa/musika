@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-20 · Playback, mini player and pressed feedback
+
+- Done: albums merge by title with artists from their songs (migration 2, `src/models/albums.ts`). `src/controllers/player.tsx`: `PlayerProvider`/`usePlayer` on `expo-audio`'s native playlist (play a list from a song, `playSong(id)`, toggle, next, previous, shuffle, repeat off/all/one, lock-screen metadata, background playback, each started song recorded in Recently played). `src/components/mini-player.tsx` above the pill tab bar on tab screens (artwork, title, artist, previous, play/pause, next, progress line); screens add room for it. Tapping a song in Songs plays that list in its sort; Recently played song tiles play that song, playlist and album tiles do nothing yet. `src/components/touchable.tsx` gives every touchable a pressed colour by tone; tabs do it through their own pressed state; Recently played tiles shrink 2 px per edge instead. No notification permission is requested (media notifications are exempt). Shared fake `expo-audio` in `jest/fake-audio.ts`.
+- Verified: `npm test` 205 passed; type-check and lint show only the template errors; `npx expo export --platform android` bundles. On the phone the user saw the player in the notification area.
+- Not done / known issues: pressed colours (except tabs) and the tile shrink are only checkable on the phone. Tapping the mini player does nothing until Now playing exists. Shuffle and repeat have no controls yet (Now playing). Playlist, album and artist rows and tiles have no screens yet.
+- Next: the Now playing screen.
+- Blocked on: nothing.
+
 ## 2026-11-20 · Library refresh after a scan
 
 - Done: `libraryChanged()` in `src/controllers/library.ts` makes every mounted `useLibrary` reload; `src/controllers/local-folders.ts` calls it when a scan or removal finishes. Leaving Local folders mid-scan had shown a Library snapshot without the songs and tags saved afterwards. Separately, `readTags` (`src/models/audio-tags.ts`) now reads the whole file (up to 64 MB) when the first 256 KB doesn't parse, for tags with large cover art.

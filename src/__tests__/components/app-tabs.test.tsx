@@ -3,13 +3,13 @@ import { userEvent } from '@testing-library/react-native';
 import { router, useNavigation } from 'expo-router';
 import { act, renderRouter, screen } from 'expo-router/testing-library';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import AppTabs from '@/components/app-tabs';
 import { MINI_PLAYER_CLEARANCE } from '@/components/mini-player';
 import { TAB_BAR_CLEARANCE } from '@/components/pill-tab-bar';
-import { Screen } from '@/components/screen';
+import { Screen, useBottomBarSpace } from '@/components/screen';
 import { usePlayer } from '@/controllers/player';
 import type { SongRow } from '@/models/songs';
 
@@ -102,11 +102,12 @@ function PlayingLibrary() {
       <Pressable accessibilityRole="button" onPress={() => play([glassHours], 0)}>
         <Text>Start</Text>
       </Pressable>
+      <Text testID="room">{useBottomBarSpace()}</Text>
     </Screen>
   );
 }
 
-const bottomPadding = () => StyleSheet.flatten(screen.getByRole('header', { name: 'Library' }).parent?.parent?.parent?.props.style).paddingBottom;
+const bottomPadding = () => Number(screen.getByTestId('room').props.children);
 
 test('the mini player shows above the tab bar once a song plays, and makes room for itself', async () => {
   const user = userEvent.setup();

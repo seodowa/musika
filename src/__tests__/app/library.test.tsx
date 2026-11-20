@@ -1,12 +1,15 @@
 import { beforeEach, expect, jest, test } from '@jest/globals';
 import { userEvent } from '@testing-library/react-native';
 import { Slot } from 'expo-router';
+import { StyleSheet } from 'react-native';
 import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import { fakeAudio } from '../../../jest/fake-audio';
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import LibraryScreen from '@/app/index';
 import AppTabs from '@/components/app-tabs';
+import { TAB_BAR_CLEARANCE } from '@/components/pill-tab-bar';
+import { Space } from '@/constants/design';
 import { PlayerProvider } from '@/controllers/player';
 import { findOrCreateAlbum } from '@/models/albums';
 import { findOrCreateArtist } from '@/models/artists';
@@ -185,4 +188,13 @@ test('every Recently played tile can be pressed, and a song tile plays that song
 
   await waitFor(() => expect(fakeAudio.latest!.playing).toBe(true));
   expect(fakeAudio.latest!.sources.map((s) => s.uri)).toEqual(['content://music/glass.mp3']);
+});
+
+test('the list runs under the floating bars and ends with room to scroll its last row clear of them', async () => {
+  await seed();
+  await openLibrary();
+  await screen.findByRole('header', { name: 'Your playlists' });
+
+  const content = StyleSheet.flatten(screen.getByTestId('library-list').props.contentContainerStyle);
+  expect(content.paddingBottom).toBe(Space.xl + TAB_BAR_CLEARANCE);
 });

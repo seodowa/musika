@@ -17,15 +17,19 @@ type Props = {
   children?: ReactNode;
 };
 
-export function Screen({ title, eyebrow, withTabBar = true, action, children }: Props) {
+export function useBottomBarSpace() {
   const insets = useSafeAreaInsets();
   const miniPlayer = useMiniPlayerShown();
-  const bottomBars = withTabBar ? TAB_BAR_CLEARANCE + (miniPlayer ? MINI_PLAYER_CLEARANCE : 0) : 0;
+  return insets.bottom + TAB_BAR_CLEARANCE + (miniPlayer ? MINI_PLAYER_CLEARANCE : 0);
+}
+
+export function Screen({ title, eyebrow, withTabBar = true, action, children }: Props) {
+  const insets = useSafeAreaInsets();
   return (
     <View
       style={[
         styles.screen,
-        { paddingTop: insets.top, paddingBottom: insets.bottom + bottomBars },
+        { paddingTop: insets.top, paddingBottom: withTabBar ? 0 : insets.bottom },
       ]}>
       <View style={styles.header}>
         <View style={styles.headings}>

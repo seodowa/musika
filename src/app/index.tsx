@@ -6,7 +6,7 @@ import { FilterChips } from '@/components/filter-chips';
 import { LibraryRow } from '@/components/library-row';
 import { LibrarySkeleton } from '@/components/library-skeleton';
 import { RecentlyPlayed } from '@/components/recently-played';
-import { SCREEN_GUTTER, Screen } from '@/components/screen';
+import { SCREEN_GUTTER, Screen, useBottomBarSpace } from '@/components/screen';
 import { SortButton } from '@/components/sort-button';
 import { Touchable } from '@/components/touchable';
 import { greeting } from '@/controllers/greeting';
@@ -43,6 +43,7 @@ export default function LibraryScreen() {
   const [sortLabel, setSortLabel] = useState<SortLabel>('Recently added');
   const { data, recent, error, reload } = useLibrary(FILTERS[filterLabel], SORTS[sortLabel]);
   const { play, playSong } = usePlayer();
+  const bottomBars = useBottomBarSpace();
 
   const focusedBefore = useRef(false);
   useFocusEffect(
@@ -75,6 +76,7 @@ export default function LibraryScreen() {
       eyebrow={greeting()}
       action={<SortButton options={SORT_LABELS} selected={sortLabel} onSelect={setSortLabel} />}>
       <FlatList
+        testID="library-list"
         data={error ? [] : (data?.items ?? [])}
         keyExtractor={(item) => item.key}
         renderItem={({ item, index }) => (
@@ -111,7 +113,7 @@ export default function LibraryScreen() {
         removeClippedSubviews={Platform.OS === 'android'}
         showsVerticalScrollIndicator={false}
         style={styles.list}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingBottom: Space.xl + bottomBars }]}
       />
     </Screen>
   );
@@ -119,7 +121,7 @@ export default function LibraryScreen() {
 
 const styles = StyleSheet.create({
   list: { marginHorizontal: -SCREEN_GUTTER },
-  listContent: { paddingHorizontal: SCREEN_GUTTER, paddingBottom: Space.xl, gap: Space.xs },
+  listContent: { paddingHorizontal: SCREEN_GUTTER, gap: Space.xs },
   header: { gap: Space.xxl, paddingTop: Space.xxl, paddingBottom: Space.md },
   sectionTitle: { ...Type.heading, color: Palette.text },
   message: { gap: Space.sm, paddingVertical: Space.xl },

@@ -4,7 +4,7 @@ import { StyleSheet, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { TAB_BAR_CLEARANCE } from '@/components/pill-tab-bar';
-import { Screen } from '@/components/screen';
+import { Screen, useBottomBarSpace } from '@/components/screen';
 
 const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -54,10 +54,23 @@ test('shows an optional action beside the title', async () => {
   expect(action.parent).toBe(headings?.parent);
 });
 
-test('keeps content clear of the status bar and the floating tab bar', async () => {
+test('keeps content clear of the status bar and runs to the bottom, under the floating tab bar', async () => {
   await renderScreen();
 
   const style = StyleSheet.flatten(screen.getByText('Body').parent?.props.style);
   expect(style.paddingTop).toBe(47);
-  expect(style.paddingBottom).toBe(34 + TAB_BAR_CLEARANCE);
+  expect(style.paddingBottom).toBe(0);
+});
+
+test('tells scrolling content how much room the floating bars take', async () => {
+  function Space() {
+    return <Text>{`room ${useBottomBarSpace()}`}</Text>;
+  }
+  await render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <Space />
+    </SafeAreaProvider>,
+  );
+
+  expect(screen.getByText(`room ${34 + TAB_BAR_CLEARANCE}`)).toBeTruthy();
 });

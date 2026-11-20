@@ -126,6 +126,8 @@ Be honest. "I didn't run the end-to-end tests" beats an implied "all good".
 - Put area-specific rules in a nested `AGENTS.md` inside that folder; the closest file applies.
 - Don't repeat what the formatter or linter already enforces.
 
+- `onLayout` only fires when a view's frame differs from the last one it sent while it had a handler. Never attach `onLayout` conditionally.
+
 ## KEY RULE: IMPLEMENT ONE COMPONENT AND A TEST AT A TIME, DO NOT BUILD FULL FEATURES IN ONE RUN.
 ## MINIMIZE COMMENTS INSIDE THE CODE 
 ## ALWAYS ASK THE USER FIRST BEFORE COMMITTING

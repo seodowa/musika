@@ -153,6 +153,7 @@ export function PillTabBar({ active, onSelect }: Props) {
 
 const TAB_SIZE = 48;
 const BAR_HEIGHT = 64;
+const BAR_BORDER = 1;
 export const TAB_BAR_GAP = 24;
 export const TAB_BAR_CLEARANCE = BAR_HEIGHT + TAB_BAR_GAP;
 
@@ -162,6 +163,8 @@ const styles = StyleSheet.create({
     height: BAR_HEIGHT,
     borderRadius: Radius.full,
     backgroundColor: Palette.surface,
+    borderWidth: BAR_BORDER,
+    borderColor: Palette.outline,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -181,8 +184,8 @@ const styles = StyleSheet.create({
   },
   pill: {
     position: 'absolute',
-    top: (BAR_HEIGHT - TAB_SIZE) / 2,
-    left: 0,
+    top: (BAR_HEIGHT - TAB_SIZE) / 2 - BAR_BORDER,
+    left: -BAR_BORDER,
     height: TAB_SIZE,
     borderRadius: Radius.full,
     backgroundColor: Palette.accent,

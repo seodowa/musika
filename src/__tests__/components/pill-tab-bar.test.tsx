@@ -60,3 +60,11 @@ test('a tab changes colour while it is held', async () => {
   await fireEvent(search, 'pressOut');
   expect(background()).toBeUndefined();
 });
+
+test('has a thin outline that stands out from the page', async () => {
+  await render(<PillTabBar active="library" onSelect={() => {}} />);
+  const bar = StyleSheet.flatten(screen.getByRole('tab', { name: 'Library' }).parent?.props.style);
+
+  expect(bar.borderWidth).toBe(1);
+  expect(bar.borderColor).toBe(Palette.outline);
+});

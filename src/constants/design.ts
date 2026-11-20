@@ -11,6 +11,7 @@ export const Palette = {
   surface: '#1d2d44',
   surfaceStrong: '#3e5c76',
   text: '#f0ebd8',
+  outline: '#8197b3',
   textMuted: '#8197b3',
   accent: '#f0ebd8',
   accentPressed: '#cfc8b0',

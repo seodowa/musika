@@ -4,6 +4,8 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-20
 
+- **The mini player and the pill tab bar have a 1 px `#8197b3` outline (`Palette.outline`), and Library content scrolls under them.** Reason: so they read as floating over the list; the outline is 6.19:1 against the page and 4.64:1 against the card, above the 3:1 WCAG non-text minimum, where `#3e5c76` would only reach 2.65:1. The design draws neither. Made by: user (floating and outline), agent (colour).
+
 - **Playback uses `expo-audio`'s native playlist (`useAudioPlaylist`).** Reason: it moves to the next track and handles lock-screen controls natively, which keeps working while Android pauses JavaScript in the background. Made by: agent, approved by user.
 - **Tapping a song plays the Songs list in its current sort from that song. Repeat cycles off, all, one. Shuffle plays the chosen song first, then the rest in random order; toggling it while playing reorders the upcoming songs without restarting the current one.** Made by: user (behaviour), agent (details).
 - **The app does not ask for notification permission, and `app.json` does not add `POST_NOTIFICATIONS`.** Reason: Android 13+ exempts media playback notifications from it, so the player's notification and controls already show (confirmed on the phone); least privilege. Made by: user, on the agent's recommendation.

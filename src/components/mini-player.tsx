@@ -75,6 +75,8 @@ const styles = StyleSheet.create({
     height: MINI_PLAYER_HEIGHT,
     borderRadius: 20,
     backgroundColor: Palette.surface,
+    borderWidth: 1,
+    borderColor: Palette.outline,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.md,

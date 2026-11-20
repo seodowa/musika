@@ -3,6 +3,7 @@ import { render, screen, userEvent } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { MiniPlayer } from '@/components/mini-player';
+import { Palette } from '@/constants/design';
 
 const props = {
   title: 'Glass Hours',
@@ -64,4 +65,12 @@ test('previous and next skip through the queue', async () => {
 
   expect(onPrevious).toHaveBeenCalledTimes(1);
   expect(onNext).toHaveBeenCalledTimes(1);
+});
+
+test('has a thin outline that stands out from the page', async () => {
+  await render(<MiniPlayer {...props} />);
+  const card = StyleSheet.flatten(screen.getByLabelText('Glass Hours, Northbound Static').parent?.props.style);
+
+  expect(card.borderWidth).toBe(1);
+  expect(card.borderColor).toBe(Palette.outline);
 });

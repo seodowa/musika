@@ -1,37 +1,110 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FilterChips } from '@/components/filter-chips';
+import { LibraryRow } from '@/components/library-row';
+import { RecentlyPlayed } from '@/components/recently-played';
 import { SCREEN_GUTTER, Screen } from '@/components/screen';
 import { SortButton } from '@/components/sort-button';
 import { greeting } from '@/controllers/greeting';
-import { Space } from '@/constants/design';
+import { useLibrary, type LibraryFilter } from '@/controllers/library';
+import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
+import type { LibrarySort } from '@/models/sort-key';
 
-const FILTERS = ['Songs', 'Playlists', 'Albums', 'Artists'] as const;
-const SORTS = ['Name', 'Artist', 'Recently played', 'Recently added'] as const;
+const FILTERS = { Songs: 'songs', Playlists: 'playlists', Albums: 'albums', Artists: 'artists' } as const;
+const SORTS = {
+  Name: 'name',
+  Artist: 'artist',
+  'Recently played': 'recentlyPlayed',
+  'Recently added': 'recentlyAdded',
+} as const satisfies Record<string, LibrarySort>;
+
+type FilterLabel = keyof typeof FILTERS;
+type SortLabel = keyof typeof SORTS;
+
+const FILTER_LABELS = Object.keys(FILTERS) as FilterLabel[];
+const SORT_LABELS = Object.keys(SORTS) as SortLabel[];
+
+const EMPTY: Record<LibraryFilter, { title: string; hint: string }> = {
+  songs: { title: 'No songs yet', hint: 'Songs you download from Search will appear here.' },
+  playlists: { title: 'No playlists yet', hint: 'Playlists you make, or download from YouTube Music, will appear here.' },
+  albums: { title: 'No albums yet', hint: 'Albums appear here once your songs have album details.' },
+  artists: { title: 'No artists yet', hint: 'Artists appear here once your songs have artist details.' },
+};
 
 export default function LibraryScreen() {
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>('Playlists');
-  const [sort, setSort] = useState<(typeof SORTS)[number]>('Recently added');
+  const [filterLabel, setFilterLabel] = useState<FilterLabel>('Playlists');
+  const [sortLabel, setSortLabel] = useState<SortLabel>('Recently added');
+  const filter = FILTERS[filterLabel];
+  const { data, error, reload } = useLibrary(filter, SORTS[sortLabel]);
+
+  useFocusEffect(useCallback(() => reload(), [reload]));
+
+  const header = (
+    <View style={styles.header}>
+      <FilterChips label="Show" options={FILTER_LABELS} selected={filterLabel} onSelect={setFilterLabel} bleed={SCREEN_GUTTER} />
+      <RecentlyPlayed items={data?.recent ?? []} />
+      {data && data.items.length > 0 && (
+        <Text accessibilityRole="header" style={styles.sectionTitle}>
+          Your {filterLabel.toLowerCase()}
+        </Text>
+      )}
+    </View>
+  );
 
   return (
     <Screen
       title="Library"
       eyebrow={greeting()}
-      action={<SortButton options={SORTS} selected={sort} onSelect={setSort} />}>
-      <View style={styles.filters}>
-        <FilterChips
-          label="Show"
-          options={FILTERS}
-          selected={filter}
-          onSelect={setFilter}
-          bleed={SCREEN_GUTTER}
-        />
-      </View>
+      action={<SortButton options={SORT_LABELS} selected={sortLabel} onSelect={setSortLabel} />}>
+      <FlatList
+        data={error ? [] : (data?.items ?? [])}
+        keyExtractor={(item) => item.key}
+        renderItem={({ item }) => (
+          <LibraryRow title={item.title} subtitle={item.subtitle} artworkPath={item.artworkPath} round={item.kind === 'artist'} />
+        )}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          error ? (
+            <View style={styles.message}>
+              <Text style={styles.messageTitle}>Couldn’t load your library</Text>
+              <Text style={styles.messageHint}>Your music is safe on this phone. Try again in a moment.</Text>
+              <Pressable accessibilityRole="button" onPress={reload} style={styles.retry}>
+                <Text style={styles.retryText}>Try again</Text>
+              </Pressable>
+            </View>
+          ) : data ? (
+            <View style={styles.message}>
+              <Text style={styles.messageTitle}>{EMPTY[filter].title}</Text>
+              <Text style={styles.messageHint}>{EMPTY[filter].hint}</Text>
+            </View>
+          ) : undefined
+        }
+        showsVerticalScrollIndicator={false}
+        style={styles.list}
+        contentContainerStyle={styles.listContent}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  filters: { marginTop: Space.xxl },
+  list: { marginHorizontal: -SCREEN_GUTTER },
+  listContent: { paddingHorizontal: SCREEN_GUTTER, paddingBottom: Space.xl, gap: Space.xs },
+  header: { gap: Space.xxl, paddingTop: Space.xxl, paddingBottom: Space.md },
+  sectionTitle: { ...Type.heading, color: Palette.text },
+  message: { gap: Space.sm, paddingVertical: Space.xl },
+  messageTitle: { ...Type.bodyStrong, color: Palette.text },
+  messageHint: { ...Type.body, color: Palette.textMuted },
+  retry: {
+    alignSelf: 'flex-start',
+    minHeight: MinTouchTarget,
+    justifyContent: 'center',
+    paddingHorizontal: Space.lg,
+    borderRadius: Radius.md,
+    backgroundColor: Palette.accent,
+    marginTop: Space.sm,
+  },
+  retryText: { ...Type.label, color: Palette.onAccent },
 });

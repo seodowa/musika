@@ -1,0 +1,111 @@
+import { beforeEach, expect, jest, test } from '@jest/globals';
+import { userEvent } from '@testing-library/react-native';
+import { renderRouter, screen, waitFor } from 'expo-router/testing-library';
+
+import { openMemoryDb } from '../../../jest/node-sqlite';
+import LibraryScreen from '@/app/index';
+import { findOrCreateAlbum } from '@/models/albums';
+import { findOrCreateArtist } from '@/models/artists';
+import type { Db } from '@/models/db';
+import { migrate } from '@/models/migrations';
+import { addSongsToPlaylist, createPlaylist } from '@/models/playlists';
+import { recordPlay } from '@/models/plays';
+import { addSong } from '@/models/songs';
+
+let mockDb: Db;
+let scanPathId: number;
+
+jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
+
+beforeEach(async () => {
+  const opened = openMemoryDb();
+  mockDb = opened.db;
+  await migrate(mockDb);
+  scanPathId = Number(opened.raw.prepare("INSERT INTO scan_paths (uri, added_at) VALUES ('content://music', 1)").run().lastInsertRowid);
+});
+
+async function seed() {
+  const artistId = await findOrCreateArtist(mockDb, 'Northbound Static');
+  const albumId = await findOrCreateAlbum(mockDb, 'Low Tide', artistId);
+  const glass = await addSong(mockDb, {
+    source: 'local',
+    title: 'Glass Hours',
+    fileUri: 'content://music/glass.mp3',
+    scanPathId,
+    artistId,
+    albumId,
+    addedAt: 1,
+  });
+  await addSong(mockDb, { source: 'local', title: 'Afterglow', fileUri: 'content://music/a.mp3', scanPathId, addedAt: 2 });
+  const drive = await createPlaylist(mockDb, 'Late Drive', 1);
+  await addSongsToPlaylist(mockDb, drive, [glass]);
+  await createPlaylist(mockDb, 'Rainy Commute', 2);
+  await recordPlay(mockDb, 'playlist', drive, 10);
+}
+
+async function openLibrary() {
+  const user = userEvent.setup();
+  await renderRouter({ index: LibraryScreen });
+  return user;
+}
+
+test('opens on your playlists, newest first, with Recently played', async () => {
+  await seed();
+  await openLibrary();
+
+  expect(await screen.findByRole('header', { name: 'Your playlists' })).toBeTruthy();
+  expect(screen.getByLabelText('Rainy Commute, 0 songs')).toBeTruthy();
+  expect(screen.getByLabelText('Late Drive, 1 song')).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'Recently played' })).toBeTruthy();
+  expect(screen.getByLabelText('Late Drive, Playlist')).toBeTruthy();
+});
+
+test('switching to Songs lists songs with their artists', async () => {
+  await seed();
+  const user = await openLibrary();
+  await screen.findByRole('header', { name: 'Your playlists' });
+
+  await user.press(screen.getByRole('radio', { name: 'Songs' }));
+
+  expect(await screen.findByRole('header', { name: 'Your songs' })).toBeTruthy();
+  expect(screen.getByLabelText('Afterglow, Unknown artist')).toBeTruthy();
+  expect(screen.getByLabelText('Glass Hours, Northbound Static')).toBeTruthy();
+});
+
+test('sorting by name reorders the list', async () => {
+  await seed();
+  const user = await openLibrary();
+  await screen.findByRole('header', { name: 'Your playlists' });
+
+  await user.press(screen.getByRole('button', { name: 'Sort' }));
+  await user.press(screen.getByRole('radio', { name: 'Name' }));
+
+  await waitFor(() => {
+    const names = screen.getAllByText(/^(Late Drive|Rainy Commute)$/).map((t) => t.props.children);
+    expect(names.slice(-2)).toEqual(['Late Drive', 'Rainy Commute']);
+  });
+});
+
+test('an empty library says what will appear and where from', async () => {
+  const user = await openLibrary();
+
+  expect(await screen.findByText('No playlists yet')).toBeTruthy();
+  expect(screen.queryByRole('header', { name: 'Recently played' })).toBeNull();
+
+  await user.press(screen.getByRole('radio', { name: 'Songs' }));
+
+  expect(await screen.findByText('No songs yet')).toBeTruthy();
+  expect(screen.getByText('Songs you download from Search will appear here.')).toBeTruthy();
+});
+
+test('a failed load explains itself and can be retried', async () => {
+  await mockDb.execAsync('ALTER TABLE plays RENAME TO plays_away;');
+  const user = await openLibrary();
+
+  expect(await screen.findByText('Couldn’t load your library')).toBeTruthy();
+
+  await mockDb.execAsync('ALTER TABLE plays_away RENAME TO plays;');
+  await user.press(screen.getByRole('button', { name: 'Try again' }));
+
+  expect(await screen.findByText('No playlists yet')).toBeTruthy();
+});

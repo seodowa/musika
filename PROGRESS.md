@@ -1,5 +1,19 @@
 # Progress
 
+## 2026-11-20 · Library shows real data
+
+- Done (one commit each; the user lifted the one-component-per-run and ask-before-commit rules until further notice):
+  - `src/models/plays.ts`: `recordPlay` and `listRecentlyPlayed` (up to 10 distinct songs, playlists or albums at their latest play, with names, artists and artwork).
+  - `src/models/albums.ts` `listAlbums`, `src/models/artists.ts` `listArtists`: only albums and artists with stored songs, with song counts and the four sorts.
+  - `src/controllers/library.ts`: `loadLibrary` (filter and sort → display rows with title, subtitle and artwork, plus Recently played) and `useLibrary` (loads from the app database, reloads on change or on demand, reports errors, ignores stale results).
+  - `src/components/artwork.tsx` (image or the design's slate-and-cream placeholder, round for artists, hidden from screen readers), `library-row.tsx` (artwork, one-line title and subtitle, read as one item, a button only when it can open something), `recently-played.tsx` (heading over a sideways row of square tiles, three visible, hidden when empty).
+  - `src/app/index.tsx`: Library lists the chosen filter under a "Your …" heading with Recently played above, sorted by the sort menu, reloads when the tab is focused, and shows an empty message per filter or an error with "Try again".
+  - Tests: `plays.test.ts` (6), `library-lists.test.ts` (6), `controllers/library.test.tsx` (8), `artwork.test.tsx` (3), `library-row.test.tsx` (4), `recently-played.test.tsx` (3), `app/library.test.tsx` (5, the real screen on real SQLite through expo-router's test router).
+- Verified: `npm test` 121 passed. `npx tsc --noEmit` and `npx expo lint` show only the known template errors. `npx expo export --platform android` bundles with no errors.
+- Not done / known issues: not checked on the phone; the phone's library is empty until downloads or the folder scanner exist, so only the empty state will show there. Rows and tiles don't open anything (no detail screens yet); the design's "More options" button is left out until it has actions. The song subtitle uses the 500-weight meta style where the design draws 400. No paging for very large libraries. The mini player is not built.
+- Next: the local folder scanner (pick a folder, read tags, store songs with artists and albums), so the Library has something to show on the phone.
+- Blocked on: nothing.
+
 ## 2026-11-20 · Playlists model
 
 - Done: `src/models/playlists.ts`: `createPlaylist` (tidied name, refuses a blank one), `addSongsToPlaylist` (appends in the order given, all or nothing in one transaction, bumps `updated_at`), `listPlaylists` (with song count; sorted by name, recently played, recently added; the artist sort falls back to name) and `listPlaylistSongs` (songs in playlist order). `src/models/db.ts` gains `inTransaction`, now also used by `migrate`. `SongSort` is renamed `LibrarySort` and lives in `src/models/sort-key.ts`. `src/models/songs.ts` exports `SONG_ROWS`, the shared song select used by both song lists. Test `src/__tests__/models/playlists.test.ts` (9 tests on real SQLite).

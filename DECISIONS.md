@@ -4,6 +4,11 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-20
 
+- **Until further notice, several components may be built per run and each is committed on its own without asking, once tests, type-check and lint pass.** Overrides the AGENTS.md "one component per run" and "ask before committing" rules for now. Made by: user.
+- **"Recently played" is a sideways-scrolling row with three square tiles visible, instead of the design's fixed 3-column grid.** Reason: it holds up to 10 items. Tiles show the item's kind (Song, Playlist, Album) under the title, as the design does. Made by: agent, for the user's review.
+- **Library list rows have no "More options" button until there are actions for it.** Made by: agent, for the user's review.
+- **The Library list's heading follows the filter ("Your playlists", "Your songs"…), and each filter has its own empty message saying where items come from.** Made by: agent, for the user's review.
+
 - **The Library database schema (7 tables: artists, albums, scan_paths, songs, playlists, playlist_songs, plays) is approved as drawn in the "Musika Library Database" ERD, revision 3.** Tables are created by numbered migrations in `src/models/migrations.ts`; the version is kept in `PRAGMA user_version` and each migration runs in a transaction. Made by: user (schema), agent (migration mechanism).
 - **A local song must come from a scan folder (`scan_path_id` required), and a YouTube song must have its video id and download quality.** Enforced with CHECK constraints. Made by: agent.
 - **Database tests run on Node's built-in `node:sqlite` through the same `Db` interface the app uses with `expo-sqlite`.** Its types are declared locally in `jest/node-sqlite-types.d.ts` for the few methods used, instead of adding `@types/node`. Made by: agent.

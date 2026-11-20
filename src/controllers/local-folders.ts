@@ -51,7 +51,7 @@ export function useLocalFolders() {
       setBusy(true);
       setStatus(`Scanning ${name}…`);
       try {
-        const files = findAudioFiles(new Directory(uri));
+        const files = await findAudioFiles(new Directory(uri));
         setStatus(scanSummary(name, await syncScanPath(db, id, files, readTags)));
       } catch {
         setStatus(`Couldn’t read ${name}. If it was moved or deleted, remove it and add it again.`);

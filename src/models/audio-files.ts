@@ -11,18 +11,21 @@ function isAudio(name: string) {
   return dot > 0 && AUDIO_EXTENSIONS.has(name.slice(dot + 1).toLowerCase());
 }
 
-export function findAudioFiles(root: Folder, maxDepth = MAX_FOLDER_DEPTH): AudioFile[] {
+const nextFrame = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+export async function findAudioFiles(root: Folder, maxDepth = MAX_FOLDER_DEPTH): Promise<AudioFile[]> {
   const found: AudioFile[] = [];
-  const visit = (folder: Folder, depth: number) => {
+  const visit = async (folder: Folder, depth: number) => {
+    await nextFrame();
     for (const entry of folder.list()) {
       if (entry.name.startsWith('.')) continue;
       if (typeof entry.list === 'function') {
-        if (depth < maxDepth) visit(entry as Folder, depth + 1);
+        if (depth < maxDepth) await visit(entry as Folder, depth + 1);
       } else if (isAudio(entry.name)) {
         found.push({ uri: entry.uri, name: entry.name });
       }
     }
   };
-  visit(root, 0);
+  await visit(root, 0);
   return found;
 }

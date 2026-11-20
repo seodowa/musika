@@ -4,6 +4,17 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-20
 
+- **The Library database schema (7 tables: artists, albums, scan_paths, songs, playlists, playlist_songs, plays) is approved as drawn in the "Musika Library Database" ERD, revision 3.** Tables are created by numbered migrations in `src/models/migrations.ts`; the version is kept in `PRAGMA user_version` and each migration runs in a transaction. Made by: user (schema), agent (migration mechanism).
+- **A local song must come from a scan folder (`scan_path_id` required), and a YouTube song must have its video id and download quality.** Enforced with CHECK constraints. Made by: agent.
+- **Database tests run on Node's built-in `node:sqlite` through the same `Db` interface the app uses with `expo-sqlite`.** Its types are declared locally in `jest/node-sqlite-types.d.ts` for the few methods used, instead of adding `@types/node`. Made by: agent.
+
+- **All playlists are local, made in the app. The user's YouTube Music songs and playlists are only fetched online for browsing; a song is stored on the phone only once it is downloaded, and must be downloaded to play.** Nothing is sent back to YouTube Music. Replaces the same-day decision to import and sync YouTube Music playlists. Made by: user.
+- **Downloading a whole YouTube Music playlist also creates a local playlist with the same name and song order.** Made by: user.
+- **Every stored song has a file.** A downloaded song whose file disappears is deleted like a missing local file. Made by: agent, for the user's review.
+- **Each song has one main artist; featured artists stay in the title.** Made by: user.
+- **When a scanned local file disappears from the phone, its song is deleted and removed from every playlist.** Made by: user.
+- **"Recently played" records a playlist or album once when playback starts from it, and a song when it is played on its own. It shows up to 10 items.** Made by: user.
+
 - **The Library sort menu is a bottom sheet titled "Sort by" with one check-marked row per option, and the default sort is Recently added.** Reason: the design has the button but no menu; the default puts new downloads first. Made by: agent, for the user's review.
 
 - **Library filters are Songs, Playlists, Albums and Artists, with Playlists selected by default. The Library does not separate scanned local files from YouTube Music downloads.** Made by: user.

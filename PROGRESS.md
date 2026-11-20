@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-20 · Library database setup
+
+- Done: designed the Library database with the user (ERD artifact "Musika Library Database", revision 3, approved; answers in `DECISIONS.md`). `src/models/migrations.ts`: migration 1 creates the 7 tables with foreign keys, CHECK rules and sorting indexes; `migrate()` turns foreign keys on, runs each pending migration in a transaction and records it in `PRAGMA user_version`. `src/app/_layout.tsx` opens `musika.db` with `SQLiteProvider` and runs `migrate` before the app renders. Test helper `jest/node-sqlite.ts` (Node's built-in SQLite behind the same `Db` interface) with types in `jest/node-sqlite-types.d.ts`. Test `src/__tests__/models/migrations.test.ts` (12 tests on real SQLite: tables and version, re-run is a no-op, failed migration rolls back, cascades on deleting songs, scan folders and artists, song CHECK rules, unique files, foreign keys, unique album per artist, plays point at exactly one thing).
+- Verified: `npm test` 58 passed. `npx tsc --noEmit` and `npx expo lint` show only the known template errors. `npx expo export --platform android` bundles with no errors.
+- Not done / known issues: not run on the phone, so `SQLiteProvider` opening `musika.db` and running the migration there is unproven. If the migration fails on the phone the app shows the error and does not start (the provider's default); there is no friendlier error screen yet. Nothing reads or writes the tables yet.
+- Next: the songs model (add a song, list songs with the four sorts), one component with its test.
+- Blocked on: nothing.
+
 ## 2026-11-20 · Library sort button and menu
 
 - Done: `src/components/sort-button.tsx` (`SortButton`: the design's 44×44 sort button; screen readers hear "Sort" plus the current sort; opens a bottom-sheet menu designed by the agent: "Sort by" header, one radio row per option with a cream check on the current one; picking an option or tapping outside or pressing back closes it). `src/components/screen.tsx` lays the eyebrow and title out in a header row with an optional `action` on the right. `src/app/index.tsx` puts the sort button beside the title with Name, Artist, Recently played, Recently added (default Recently added). Sorting doesn't change anything yet: there is no list to sort. Tests: `sort-button.test.tsx` (4), one new `Screen` test for the action; the padding test now reads the screen container through its content.

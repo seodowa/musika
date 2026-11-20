@@ -4,6 +4,11 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-20
 
+- **Library filters are Songs, Playlists, Albums and Artists, with Playlists selected by default. The Library does not separate scanned local files from YouTube Music downloads.** Made by: user.
+- **The Library sort options are name, artist, recently played and recently added.** Made by: user.
+- **"Recently played" mixes songs, playlists and albums.** There are no generated mixes. Made by: user.
+- **Scanned local files appear under Songs, and also under Albums and Artists when their tags have an album or artist.** Made by: user.
+
 - **The debug tag screen redirects to Library in release builds.** Reason: it is a dev tool and the route was still reachable by deep link. Made by: agent, from a code review the user asked to fix.
 
 - **The navigation theme is always dark, built from the design palette, whatever the phone's light/dark setting.** Reason: the design is dark only, and the light theme's near-white background flashed between screens. Made by: agent, after the user reported the flash.

@@ -28,6 +28,20 @@ test('shows the title as a header above its content', async () => {
   expect(screen.getByText('Body')).toBeTruthy();
 });
 
+test('shows an optional greeting line just above the title', async () => {
+  await render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <Screen title="Library" eyebrow="Good evening" />
+    </SafeAreaProvider>,
+  );
+
+  const eyebrow = screen.getByText('Good evening');
+  const title = screen.getByRole('header', { name: 'Library' });
+  expect(eyebrow.parent).toBe(title.parent);
+  const order = title.parent?.children ?? [];
+  expect(order.indexOf(eyebrow)).toBe(order.indexOf(title) - 1);
+});
+
 test('keeps content clear of the status bar and the floating tab bar', async () => {
   await renderScreen();
 

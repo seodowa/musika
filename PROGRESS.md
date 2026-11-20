@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-20 · Library filter chips and greeting
+
+- Done: `src/components/filter-chips.tsx` (`FilterChips`, a single-select row for any string options; screen readers hear a named radio group of radios with checked state; 44 dp tall, 14 radius, surface or cream from the design). The row scrolls sideways with no scrollbar (the user's choice) so chips stay reachable at large font sizes, and an optional `bleed` lets it scroll to the screen edge while lining up with the title at rest. `src/components/screen.tsx` exports `SCREEN_GUTTER` (20 dp side padding) and takes an optional `eyebrow` line above the title. `src/controllers/greeting.ts` returns Good morning (05:00–11:59), Good afternoon (12:00–17:59) or Good evening. `src/app/index.tsx` shows the greeting above "Library" and the chips (Songs, Playlists, Albums, Artists, chosen by the user; Playlists selected) bleeding to the screen edge. The chips don't filter anything yet. Logged four Library questions in `OPEN-QUESTIONS.md`; the user answered them and they are now in `DECISIONS.md`. Tests: `filter-chips.test.tsx` (4), `controllers/greeting.test.ts` (7 hour boundaries), one new `Screen` test for the greeting line.
+- Verified: `npm test` 41 passed. `npx tsc --noEmit` and `npx expo lint` show only the known template errors. `npx expo export --platform android` bundles with no errors.
+- Not done / known issues: not checked on the phone. The greeting is worked out when Library renders, so it won't change if the app stays open past a boundary. The sort button, "Recently played", the list below the chips and the mini player are not built.
+- Next: the sort button and its sort menu (name, artist, recently played, recently added).
+- Blocked on: nothing.
+
 ## 2026-11-20 · Tab bar review fixes
 
 - Done: fixed all 9 findings from a code review of the tab bar work. `src/components/app-tabs.tsx`: pressing a tab now emits `tabPress` (screens can block it or react to a re-press) and only navigates when the tab isn't already open; `TAB_FOR_ROUTE` is a plain typed object. `src/components/pill-tab-bar.tsx`: tabs slide with the pill's easing; the bar uses `minWidth: 225` so it grows with large font scale; exports `TAB_BAR_GAP` and `TAB_BAR_CLEARANCE`. New `src/components/screen.tsx` (title header, top safe-area padding, bottom padding clear of the floating bar) used by `index.tsx`, `search.tsx`, `profile.tsx`. `src/app/debug-tags.tsx`: "Back to Profile" button, and release builds redirect to Library. `src/components/app-tabs.web.tsx`: tabs are Library, Search, Profile. Tests added for tabPress, the back button, the release redirect, the bar's min width and `Screen`.

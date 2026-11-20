@@ -14,7 +14,7 @@ export async function inTransaction<T>(db: Db, work: () => Promise<T>): Promise<
     await db.execAsync('COMMIT;');
     return result;
   } catch (error) {
-    await db.execAsync('ROLLBACK;');
+    await db.execAsync('ROLLBACK;').catch(() => {});
     throw error;
   }
 }

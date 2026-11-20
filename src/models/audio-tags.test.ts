@@ -5,6 +5,7 @@ import { parseTags, readTags, TAG_READ_BYTES } from './audio-tags';
 const mockHandle = {
   readBytes: jest.fn<(length: number) => Promise<Uint8Array>>(),
   close: jest.fn(),
+  size: 0 as number | null,
 };
 
 jest.mock('expo-file-system', () => ({
@@ -28,6 +29,11 @@ function textFrame(id: string, text: string): number[] {
     0x00,
     ...body,
   ];
+}
+
+function coverFrame(size: number): number[] {
+  const body = [0x00, ...latin1('image/jpeg'), 0x00, 0x03, 0x00, ...new Array(size).fill(0x55)];
+  return [...latin1('APIC'), ...[24, 16, 8, 0].map((shift) => (body.length >>> shift) & 0xff), 0x00, 0x00, ...body];
 }
 
 function id3v23(frames: number[][]): Uint8Array {
@@ -68,5 +74,14 @@ test('readTags returns no tags for unreadable bytes and still closes the file', 
   mockHandle.readBytes.mockResolvedValue(Uint8Array.from([1, 2, 3, 4]));
 
   await expect(readTags('file:///music/notes.mp3')).resolves.toEqual({});
+  expect(mockHandle.close).toHaveBeenCalledTimes(1);
+});
+
+test('readTags reads the whole file when the tag is bigger than the first read', async () => {
+  const file = id3v23([coverFrame(400_000), textFrame('TPE1', 'Northbound Static'), textFrame('TALB', 'Low Tide')]);
+  mockHandle.size = file.length;
+  mockHandle.readBytes.mockImplementationOnce(async (n) => file.slice(0, n)).mockImplementationOnce(async (n) => file.slice(TAG_READ_BYTES, TAG_READ_BYTES + n));
+
+  await expect(readTags('file:///music/cover.mp3')).resolves.toMatchObject({ artist: 'Northbound Static', album: 'Low Tide' });
   expect(mockHandle.close).toHaveBeenCalledTimes(1);
 });

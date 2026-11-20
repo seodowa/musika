@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { FilterChips } from '@/components/filter-chips';
 import { LibraryRow } from '@/components/library-row';
@@ -8,6 +8,7 @@ import { LibrarySkeleton } from '@/components/library-skeleton';
 import { RecentlyPlayed } from '@/components/recently-played';
 import { SCREEN_GUTTER, Screen } from '@/components/screen';
 import { SortButton } from '@/components/sort-button';
+import { Touchable } from '@/components/touchable';
 import { greeting } from '@/controllers/greeting';
 import { useLibrary, type LibraryFilter } from '@/controllers/library';
 import { usePlayer } from '@/controllers/player';
@@ -86,9 +87,9 @@ export default function LibraryScreen() {
             <View style={styles.message}>
               <Text style={styles.messageTitle}>Couldn’t load your library</Text>
               <Text style={styles.messageHint}>Your music is safe on this phone. Try again in a moment.</Text>
-              <Pressable accessibilityRole="button" onPress={reload} style={styles.retry}>
+              <Touchable tone="accent" accessibilityRole="button" onPress={reload} style={styles.retry}>
                 <Text style={styles.retryText}>Try again</Text>
-              </Pressable>
+              </Touchable>
             </View>
           ) : data ? (
             <View style={styles.message}>

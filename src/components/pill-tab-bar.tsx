@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, {
   Easing,
@@ -10,6 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { pressedColor } from '@/components/touchable';
 import { Palette, Radius, Space, Type } from '@/constants/design';
 
 export type TabName = 'library' | 'search' | 'profile';
@@ -71,6 +72,7 @@ type TabProps = {
 
 function Tab({ name, label, selected, onPress, onLayout }: TabProps) {
   const on = useSharedValue(selected ? 1 : 0);
+  const [pressed, setPressed] = useState(false);
 
   useEffect(() => {
     on.set(withTiming(selected ? 1 : 0, SLIDE));
@@ -86,9 +88,11 @@ function Tab({ name, label, selected, onPress, onLayout }: TabProps) {
       accessibilityLabel={label}
       accessibilityState={{ selected }}
       onPress={onPress}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
       onLayout={onLayout}
       layout={TAB_TRANSITION}
-      style={[styles.tab, selected && styles.tabSelected]}>
+      style={[styles.tab, selected && styles.tabSelected, pressed && { backgroundColor: pressedColor(selected ? 'accent' : 'surface') }]}>
       <View>
         <Animated.View style={lightIcon}>
           <TabIcon name={name} color={Palette.text} size={iconSize} />

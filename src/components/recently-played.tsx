@@ -1,8 +1,9 @@
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Artwork } from '@/components/artwork';
 import { SCREEN_GUTTER } from '@/components/screen';
-import { Palette, Space, Type } from '@/constants/design';
+import { Touchable } from '@/components/touchable';
+import { Palette, Radius, Space, Type } from '@/constants/design';
 import type { PlayKind, RecentItem } from '@/models/plays';
 
 const KIND_LABEL: Record<PlayKind, string> = { song: 'Song', playlist: 'Playlist', album: 'Album' };
@@ -47,14 +48,14 @@ export function RecentlyPlayed({ items, onPress }: Props) {
           );
           const label = `${item.title}, ${kind}`;
           return onPress ? (
-            <Pressable
+            <Touchable
               key={`${item.kind}-${item.id}`}
               accessibilityRole="button"
               accessibilityLabel={label}
               onPress={() => onPress(item)}
               style={[styles.tile, { width: tile }]}>
               {body}
-            </Pressable>
+            </Touchable>
           ) : (
             <View key={`${item.kind}-${item.id}`} accessible accessibilityLabel={label} style={[styles.tile, { width: tile }]}>
               {body}
@@ -71,7 +72,7 @@ const styles = StyleSheet.create({
   heading: { ...Type.heading, color: Palette.text },
   scroller: { marginHorizontal: -SCREEN_GUTTER },
   row: { paddingHorizontal: SCREEN_GUTTER, gap: GAP },
-  tile: { gap: Space.sm },
+  tile: { gap: Space.sm, borderRadius: Radius.md },
   text: { gap: 2 },
   title: { ...Type.label, fontSize: 14, color: Palette.text },
   kind: { ...Type.meta, fontSize: 12, color: Palette.textMuted },

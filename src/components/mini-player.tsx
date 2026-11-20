@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 import { Artwork } from '@/components/artwork';
+import { Touchable } from '@/components/touchable';
 import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
 
 type Props = {
@@ -37,13 +38,13 @@ export function MiniPlayer({ title, artist, artworkPath, playing, progress, onTo
         </View>
       </View>
       <View style={styles.controls}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous song" onPress={onPrevious} style={styles.skip}>
+        <Touchable tone="surface" accessibilityRole="button" accessibilityLabel="Previous song" onPress={onPrevious} style={styles.skip}>
           <Svg width={20} height={20} viewBox="0 0 24 24" fill={Palette.text} stroke={Palette.text} strokeWidth={2} strokeLinecap="round">
             <Path d="M18 6l-8 6 8 6z" />
             <Path d="M6 6v12" />
           </Svg>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={playing ? 'Pause' : 'Play'} onPress={onToggle} style={styles.button}>
+        </Touchable>
+        <Touchable tone="accent" accessibilityRole="button" accessibilityLabel={playing ? 'Pause' : 'Play'} onPress={onToggle} style={styles.button}>
           <Svg width={18} height={18} viewBox="0 0 24 24" fill={Palette.onAccent}>
             {playing ? (
               <>
@@ -54,13 +55,13 @@ export function MiniPlayer({ title, artist, artworkPath, playing, progress, onTo
               <Path d="M8 5l11 7-11 7z" />
             )}
           </Svg>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next song" onPress={onNext} style={styles.skip}>
+        </Touchable>
+        <Touchable tone="surface" accessibilityRole="button" accessibilityLabel="Next song" onPress={onNext} style={styles.skip}>
           <Svg width={20} height={20} viewBox="0 0 24 24" fill={Palette.text} stroke={Palette.text} strokeWidth={2} strokeLinecap="round">
             <Path d="M6 6l8 6-8 6z" />
             <Path d="M18 6v12" />
           </Svg>
-        </Pressable>
+        </Touchable>
       </View>
       <View style={styles.track} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <View testID="mini-player-progress" style={[styles.fill, { width: `${Math.round(filled * 100)}%` }]} />
@@ -85,7 +86,7 @@ const styles = StyleSheet.create({
   title: { ...Type.label, fontSize: 14, color: Palette.text },
   artist: { ...Type.meta, fontSize: 12, lineHeight: 16, color: Palette.text },
   controls: { flexDirection: 'row', alignItems: 'center' },
-  skip: { width: MinTouchTarget, height: MinTouchTarget, alignItems: 'center', justifyContent: 'center' },
+  skip: { width: MinTouchTarget, height: MinTouchTarget, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
   button: {
     width: MinTouchTarget,
     height: MinTouchTarget,

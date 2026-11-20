@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Artwork } from '@/components/artwork';
-import { Palette, Radius, Type } from '@/constants/design';
+import { Touchable } from '@/components/touchable';
+import { Palette, Radius, Space, Type } from '@/constants/design';
 
 type Props = {
   title: string;
@@ -31,9 +32,9 @@ export function LibraryRow({ title, subtitle, artworkPath, round, onPress }: Pro
 
   if (onPress) {
     return (
-      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.row}>
+      <Touchable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[styles.row, styles.pressable]}>
         {content}
-      </Pressable>
+      </Touchable>
     );
   }
   return (
@@ -45,6 +46,7 @@ export function LibraryRow({ title, subtitle, artworkPath, round, onPress }: Pro
 
 const styles = StyleSheet.create({
   row: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  pressable: { marginHorizontal: -Space.sm, paddingHorizontal: Space.sm, borderRadius: Radius.md },
   text: { flex: 1, minWidth: 0, gap: 3 },
   title: { ...Type.bodyStrong, color: Palette.text },
   subtitle: { ...Type.meta, color: Palette.textMuted },

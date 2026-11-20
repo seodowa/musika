@@ -1,8 +1,9 @@
 import { expect, jest, test } from '@jest/globals';
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { PillTabBar } from '@/components/pill-tab-bar';
+import { Palette } from '@/constants/design';
 
 test('shows the three tabs in order, Library first, each named for screen readers', async () => {
   await render(<PillTabBar active="library" onSelect={() => {}} />);
@@ -46,4 +47,16 @@ test('lets the bar grow past its design width when text is scaled up', async () 
   const style = StyleSheet.flatten(screen.getAllByRole('tab')[0].parent?.props.style);
   expect(style.width).toBeUndefined();
   expect(style.minWidth).toBe(225);
+});
+
+test('a tab changes colour while it is held', async () => {
+  await render(<PillTabBar active="library" onSelect={() => {}} />);
+  const search = screen.getByRole('tab', { name: 'Search' });
+  const background = () => StyleSheet.flatten(search.props.style).backgroundColor;
+
+  await fireEvent(search, 'pressIn');
+  expect(background()).toBe(Palette.surfaceStrong);
+
+  await fireEvent(search, 'pressOut');
+  expect(background()).toBeUndefined();
 });

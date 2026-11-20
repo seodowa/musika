@@ -1,8 +1,9 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
-import { Alert, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/screen';
+import { Touchable } from '@/components/touchable';
 import { songCount } from '@/controllers/library';
 import { useLocalFolders } from '@/controllers/local-folders';
 import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
@@ -39,21 +40,22 @@ export default function LocalFoldersScreen() {
   return (
     <Screen title="Local folders" withTabBar={false}>
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        <Pressable accessibilityRole="button" onPress={() => router.navigate('/profile')} style={styles.back}>
+        <Touchable accessibilityRole="button" onPress={() => router.navigate('/profile')} style={styles.back}>
           <Text style={styles.backText}>Back to Profile</Text>
-        </Pressable>
+        </Touchable>
         <Text style={styles.intro}>
           Pick folders on this phone. Musika adds the audio files in them to your library and checks them again when
           you scan.
         </Text>
-        <Pressable
+        <Touchable
+          tone="accent"
           accessibilityRole="button"
           accessibilityState={{ disabled: busy }}
           disabled={busy}
           onPress={addFolder}
           style={[styles.primary, busy && styles.disabled]}>
           <Text style={styles.primaryText}>Add folder</Text>
-        </Pressable>
+        </Touchable>
         <Text accessibilityLiveRegion="polite" style={styles.status}>
           {status ?? ''}
         </Text>
@@ -69,7 +71,8 @@ export default function LocalFoldersScreen() {
                 </Text>
                 <Text style={styles.folderCount}>{songCount(folder.songCount)}</Text>
               </View>
-              <Pressable
+              <Touchable
+                tone="surface"
                 accessibilityRole="button"
                 accessibilityLabel={`Scan ${name} again`}
                 accessibilityState={{ disabled: busy }}
@@ -77,8 +80,9 @@ export default function LocalFoldersScreen() {
                 onPress={() => rescan(folder)}
                 style={[styles.secondary, busy && styles.disabled]}>
                 <Text style={styles.secondaryText}>Scan</Text>
-              </Pressable>
-              <Pressable
+              </Touchable>
+              <Touchable
+                tone="surface"
                 accessibilityRole="button"
                 accessibilityLabel={`Remove ${name}`}
                 accessibilityState={{ disabled: busy }}
@@ -86,7 +90,7 @@ export default function LocalFoldersScreen() {
                 onPress={() => confirmRemove(folder)}
                 style={[styles.secondary, busy && styles.disabled]}>
                 <Text style={styles.secondaryText}>Remove</Text>
-              </Pressable>
+              </Touchable>
             </View>
           );
         })}
@@ -104,7 +108,14 @@ const button = {
 
 const styles = StyleSheet.create({
   body: { gap: Space.lg, paddingTop: Space.xl },
-  back: { minHeight: MinTouchTarget, justifyContent: 'center', alignSelf: 'flex-start' },
+  back: {
+    minHeight: MinTouchTarget,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    marginHorizontal: -Space.sm,
+    paddingHorizontal: Space.sm,
+    borderRadius: Radius.md,
+  },
   backText: { ...Type.label, color: Palette.textMuted },
   intro: { ...Type.body, color: Palette.textMuted },
   primary: { ...button, alignSelf: 'flex-start', backgroundColor: Palette.accent },

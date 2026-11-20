@@ -3,6 +3,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { Touchable } from '@/components/touchable';
 import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
 
 type Props<T extends string> = {
@@ -18,7 +19,8 @@ export function SortButton<T extends string>({ options, selected, onSelect }: Pr
 
   return (
     <>
-      <Pressable
+      <Touchable
+        tone="surface"
         accessibilityRole="button"
         accessibilityLabel="Sort"
         accessibilityValue={{ text: selected }}
@@ -36,7 +38,7 @@ export function SortButton<T extends string>({ options, selected, onSelect }: Pr
           focusable={false}>
           <Path d="M4 7h16M7 12h10M10 17h4" />
         </Svg>
-      </Pressable>
+      </Touchable>
 
       <Modal visible={open} transparent animationType="fade" statusBarTranslucent onRequestClose={close}>
         <View style={styles.overlay}>
@@ -54,8 +56,9 @@ export function SortButton<T extends string>({ options, selected, onSelect }: Pr
               {options.map((option) => {
                 const on = option === selected;
                 return (
-                  <Pressable
+                  <Touchable
                     key={option}
+                    tone="surface"
                     accessibilityRole="radio"
                     accessibilityState={{ checked: on }}
                     onPress={() => {
@@ -79,7 +82,7 @@ export function SortButton<T extends string>({ options, selected, onSelect }: Pr
                         <Path d="M5 12l5 5L20 7" />
                       </Svg>
                     )}
-                  </Pressable>
+                  </Touchable>
                 );
               })}
             </View>
@@ -111,6 +114,9 @@ const styles = StyleSheet.create({
   title: { ...Type.heading, color: Palette.text },
   option: {
     minHeight: 52,
+    marginHorizontal: -Space.sm,
+    paddingHorizontal: Space.sm,
+    borderRadius: Radius.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

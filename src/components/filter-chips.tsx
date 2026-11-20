@@ -1,5 +1,6 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Touchable } from '@/components/touchable';
 import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
 
 type Props<T extends string> = {
@@ -27,14 +28,15 @@ export function FilterChips<T extends string>({
         {options.map((option) => {
           const on = option === selected;
           return (
-            <Pressable
+            <Touchable
               key={option}
+              tone={on ? 'accent' : 'surface'}
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
               onPress={() => onSelect(option)}
               style={[styles.chip, on && styles.chipOn]}>
               <Text style={[styles.text, on && styles.textOn]}>{option}</Text>
-            </Pressable>
+            </Touchable>
           );
         })}
       </View>

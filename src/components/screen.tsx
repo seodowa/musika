@@ -40,6 +40,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Palette.background, paddingHorizontal: SCREEN_GUTTER },
   header: {
     marginTop: Space.xxl,
+    marginBottom: Space.md,
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',

@@ -4,12 +4,16 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-20
 
+- **The navigation theme is always dark, built from the design palette, whatever the phone's light/dark setting.** Reason: the design is dark only, and the light theme's near-white background flashed between screens. Made by: agent, after the user reported the flash.
+
 - **Library is the `index` route; Search and Profile are `search` and `profile`. The template Explore screen is deleted.** Made by: user.
 - **The debug tag screen is reached through a dev-only "Tags (debug)" link on Profile, not a tab.** The pill bar keeps the design's three tabs. Made by: user.
 - **Tabs use expo-router's JS `Tabs` with a custom `tabBar`, replacing `NativeTabs`.** The bar is hidden on routes that are not one of the three tabs. Reason: `NativeTabs` draws the platform's own bar and cannot show the design's pill. Made by: agent.
 
 - **App linting uses ESLint 9 with `eslint-config-expo` (flat config in `eslint.config.js`), set up by `npx expo lint`.** Made by: user.
-- **The pill tab bar is 250 dp wide instead of the design's 300 px.** Reason: it has three tabs instead of the design's four (there is no Home tab). Made by: user.
+- **The pill tab bar is 225 dp wide instead of the design's 300 px.** Reason: it has three tabs instead of the design's four (there is no Home tab). Made by: user.
+- **The active tab's cream pill slides between tabs with Reanimated (240 ms ease-out), the other tabs glide with a layout transition, and the icon colours and label fade over the same time.** Reanimated follows the system "reduce motion" setting. Made by: user (sliding pill), agent (timing).
+- **Jest uses Reanimated's and Worklets' official mocks (`jest/setup.js`), with Reanimated's startup module mocked out.** Reason: Reanimated 4.7.1's startup calls `setCSSEventHandler`, which throws under Jest. The mock does not keep shared values between renders, so animation positions are checked on the phone, not in unit tests. Made by: agent.
 
 - **Screens with no design (Profile, Playlist detail, the Queue and "This phone" tabs in Now playing) are designed by the agent from the existing six screens, for the user to review later.** Made by: user.
 - **Muted text is `#8197b3` instead of the design's `#748cab`.** Reason: `#748cab` on the card color `#1d2d44` is 4.02:1, below the 4.5:1 WCAG AA minimum. `#8197b3` is the smallest lightening of the same hue that passes (4.64:1 on cards, 6.19:1 on the page background). Made by: agent.

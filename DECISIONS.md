@@ -4,6 +4,8 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-20
 
+- **Commits go back to asking the user first.** Several components may still be built in one run. Replaces the same-day permission to commit without asking. Made by: user.
+- **Library shows a skeleton of placeholder rows whenever the chosen filter hasn't loaded, and filter switches show it at once.** A skeleton rather than a spinner, because it shows the shape of what's coming and nothing jumps when rows arrive. An in-memory cache of results per filter was tried and removed: switching felt much more instantaneous on the phone without it. Made by: user (skeleton, cache trial), agent (placeholder rows).
 - **Local folders are added with the system folder picker; the app requests no storage permission.** The picker gives lasting read access to the chosen folder only. Reason: SECURITY.md (prefer system pickers over broad permissions). Made by: agent.
 - **The Local folders screen is reached from a "Local folders" link on Profile and lists each folder with its song count and Scan and Remove buttons.** Removing asks first, because it also takes the folder's songs out of playlists and Recently played; the files stay on the phone. Made by: agent, for the user's review.
 - **Scanning picks up mp3, m4a, aac, flac, ogg, opus and wav files, skips hidden files and folders, and goes at most 12 folders deep. Untagged files are named after the file.** Made by: agent.

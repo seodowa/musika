@@ -110,3 +110,48 @@ describe('useLibrary', () => {
     await waitFor(() => expect(result.current.error?.message).toMatch(/plays/));
   });
 });
+
+describe('useLibrary loading', () => {
+  const breakDatabase = () => mockDb.execAsync('ALTER TABLE plays RENAME TO plays_away;');
+
+  test('switching to a filter gives no list until it has loaded, but keeps Recently played', async () => {
+    await seed();
+    const { result, rerender } = await renderHook(({ filter }: { filter: LibraryFilter }) => useLibrary(filter, 'name'), {
+      initialProps: { filter: 'songs' },
+    });
+    await waitFor(() => expect(result.current.data?.filter).toBe('songs'));
+
+    await breakDatabase();
+    await rerender({ filter: 'albums' });
+
+    expect(result.current.data).toBeNull();
+    expect(result.current.recent.map((r) => r.title)).toEqual(['Late Drive']);
+  });
+
+  test('switching back to an earlier filter loads it again', async () => {
+    await seed();
+    const { result, rerender } = await renderHook(({ filter }: { filter: LibraryFilter }) => useLibrary(filter, 'name'), {
+      initialProps: { filter: 'songs' },
+    });
+    await waitFor(() => expect(result.current.data?.filter).toBe('songs'));
+    await rerender({ filter: 'artists' });
+    await waitFor(() => expect(result.current.data?.filter).toBe('artists'));
+
+    await breakDatabase();
+    await rerender({ filter: 'songs' });
+
+    expect(result.current.data).toBeNull();
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+  });
+
+  test('a reload shows changes', async () => {
+    await seed();
+    const { result } = await renderHook(() => useLibrary('songs', 'name'));
+    await waitFor(() => expect(result.current.data?.items).toHaveLength(2));
+
+    await addSong(mockDb, { source: 'local', title: 'Coast', fileUri: 'content://music/coast.mp3', scanPathId });
+    await act(async () => result.current.reload());
+
+    await waitFor(() => expect(result.current.data?.items).toHaveLength(3));
+  });
+});

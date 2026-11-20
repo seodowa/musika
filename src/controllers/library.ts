@@ -78,16 +78,18 @@ export async function loadLibrary(db: Db, filter: LibraryFilter, sort: LibrarySo
 
 export function useLibrary(filter: LibraryFilter, sort: LibrarySort) {
   const db = useSQLiteContext();
-  const [data, setData] = useState<LibraryData | null>(null);
+  const key = `${filter}:${sort}`;
+  const [loaded, setLoaded] = useState<{ key: string; data: LibraryData } | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let current = true;
+    const loadedKey = `${filter}:${sort}`;
     loadLibrary(db, filter, sort).then(
       (next) => {
         if (!current) return;
-        setData(next);
+        setLoaded({ key: loadedKey, data: next });
         setError(null);
       },
       (failure: unknown) => {
@@ -100,6 +102,8 @@ export function useLibrary(filter: LibraryFilter, sort: LibrarySort) {
   }, [db, filter, sort, version]);
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
+  const data = loaded?.key === key ? loaded.data : null;
+  const recent = loaded?.data.recent ?? [];
 
-  return { data, error, reload };
+  return { data, recent, error, reload };
 }

@@ -109,3 +109,17 @@ test('a failed load explains itself and can be retried', async () => {
 
   expect(await screen.findByText('No playlists yet')).toBeTruthy();
 });
+
+test('a large library draws only the first screenful of rows at once', async () => {
+  for (let i = 0; i < 300; i++) {
+    const n = String(i).padStart(3, '0');
+    await addSong(mockDb, { source: 'local', title: `Song ${n}`, fileUri: `content://music/${n}.mp3`, scanPathId, addedAt: i });
+  }
+  const user = await openLibrary();
+  await screen.findByText('No playlists yet');
+
+  await user.press(screen.getByRole('radio', { name: 'Songs' }));
+
+  await screen.findByRole('header', { name: 'Your songs' });
+  expect(screen.getAllByLabelText(/^Song \d{3}, Unknown artist$/)).toHaveLength(12);
+});

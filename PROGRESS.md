@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-20 · Library loading skeleton and list window (no cache)
+
+- Done: `src/components/library-skeleton.tsx` (six placeholder rows in the list row's shape, announced once as "Loading your library"), shown by `src/app/index.tsx` whenever the chosen filter and sort haven't loaded yet. Filter switches are optimistic: the chip and the skeleton change at once (the user found the skeleton never appeared when the previous list stayed until the new one arrived). `useLibrary` returns Recently played separately (`recent`, from the latest load) so it stays put while the list loads; returning to the tab keeps the current list while it reloads. A per-filter in-memory cache was built, then removed at the user's request to compare: the user still saw a short delay switching back to a filter with the cache, also with `--no-dev --minify`, so the delay looks like drawing, not loading. The Library `FlatList` now draws 12 rows first, 12 per batch, and keeps 7 screens of rows instead of the default 21, with off-screen rows detached on Android. Tests: `library-skeleton.test.tsx` (2), 3 loading tests in `controllers/library.test.tsx`, 3 switching tests in `app/library-switching.test.tsx`, and in `app/library.test.tsx` 300 songs draw only the first 12 rows at once (the smaller window itself can't be checked in Jest).
+- Verified: `npm test` 156 passed. `npx tsc --noEmit` and `npx expo lint` show only the known template errors. `npx expo export --platform android` bundles with no errors. On the phone the user found switching much more instantaneous without the cache than with it, so the cache stays out.
+- Not done / known issues: the cache could come back later if loads get slow; the cached version is in this session's history (results per filter and sort in React state, seeded from a per-database map, unchanged reloads kept so the list isn't redrawn). If drawing is still slow, next is keeping each visited filter's list mounted and measuring with React's Profiler. Thousands of songs would need paging.
+- Next: the mini player and playback.
+- Blocked on: nothing.
+
 ## 2026-11-20 · Library filter switch flash
 
 - Done: switching filters (e.g. an empty Playlists to Songs) briefly showed "No songs yet" before the songs loaded, because the empty message followed the chip while the list still held the previous result. `loadLibrary` now labels each result with its filter (`LibraryData.filter`), and `src/app/index.tsx` takes the "Your …" heading and the empty message from the result, so the previous result stays on screen until the new one arrives. Regression test `src/__tests__/app/library-switching.test.tsx` (fails on the old code); `controllers/library.test.tsx` checks the label.

@@ -1,9 +1,10 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FilterChips } from '@/components/filter-chips';
 import { LibraryRow } from '@/components/library-row';
+import { LibrarySkeleton } from '@/components/library-skeleton';
 import { RecentlyPlayed } from '@/components/recently-played';
 import { SCREEN_GUTTER, Screen } from '@/components/screen';
 import { SortButton } from '@/components/sort-button';
@@ -23,6 +24,8 @@ const SORTS = {
 type FilterLabel = keyof typeof FILTERS;
 type SortLabel = keyof typeof SORTS;
 
+const LIST_WINDOW = { initial: 12, batch: 12, screens: 7 } as const;
+
 const FILTER_LABELS = Object.keys(FILTERS) as FilterLabel[];
 const SORT_LABELS = Object.keys(SORTS) as SortLabel[];
 
@@ -36,14 +39,14 @@ const EMPTY: Record<LibraryFilter, { title: string; hint: string }> = {
 export default function LibraryScreen() {
   const [filterLabel, setFilterLabel] = useState<FilterLabel>('Playlists');
   const [sortLabel, setSortLabel] = useState<SortLabel>('Recently added');
-  const { data, error, reload } = useLibrary(FILTERS[filterLabel], SORTS[sortLabel]);
+  const { data, recent, error, reload } = useLibrary(FILTERS[filterLabel], SORTS[sortLabel]);
 
   useFocusEffect(useCallback(() => reload(), [reload]));
 
   const header = (
     <View style={styles.header}>
       <FilterChips label="Show" options={FILTER_LABELS} selected={filterLabel} onSelect={setFilterLabel} bleed={SCREEN_GUTTER} />
-      <RecentlyPlayed items={data?.recent ?? []} />
+      <RecentlyPlayed items={recent} />
       {data && data.items.length > 0 && (
         <Text accessibilityRole="header" style={styles.sectionTitle}>
           Your {data.filter}
@@ -78,8 +81,14 @@ export default function LibraryScreen() {
               <Text style={styles.messageTitle}>{EMPTY[data.filter].title}</Text>
               <Text style={styles.messageHint}>{EMPTY[data.filter].hint}</Text>
             </View>
-          ) : undefined
+          ) : (
+            <LibrarySkeleton />
+          )
         }
+        initialNumToRender={LIST_WINDOW.initial}
+        maxToRenderPerBatch={LIST_WINDOW.batch}
+        windowSize={LIST_WINDOW.screens}
+        removeClippedSubviews={Platform.OS === 'android'}
         showsVerticalScrollIndicator={false}
         style={styles.list}
         contentContainerStyle={styles.listContent}

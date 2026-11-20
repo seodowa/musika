@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-20 · Floating pill tab bar and ESLint
+
+- Done: `src/components/pill-tab-bar.tsx` (`PillTabBar`, controlled by `active` and `onSelect`; Library, Search, Profile; inline SVG icons; the active tab is a cream pill with its label). Sizes from the design's Library artboard (300×64 pill, 48×48 tabs). Test `src/__tests__/components/pill-tab-bar.test.tsx` (3 tests: order and screen-reader names, selected state and label, press reports the tab). Set up ESLint with `npx expo lint`: dev dependencies `eslint` ^9 and `eslint-config-expo` ~58.0.4, new `eslint.config.js`. Ran `npm install` on this machine (node_modules was missing).
+- Verified: `npm test` 18 passed. `npx tsc --noEmit` 3 errors, all in template files (`animated-icon.web.tsx`, `app-tabs.web.tsx`, `constants/theme.ts`). `npx expo lint` 1 error, in template file `use-color-scheme.web.ts` (setState in an effect).
+- Not done / known issues: the tab bar is not wired into the layout yet; `app-tabs.tsx` still uses `NativeTabs` with the template's Home and Explore routes. Not checked on the phone. Positioning (24 px above the bottom plus safe-area inset, centered) belongs to the wiring step. `npm audit` reports 22 moderate issues. eslint 9.39.5 is marked deprecated upstream but is what `eslint-config-expo` 58 asks for.
+- Next: wire `PillTabBar` into the layout with Library, Search and Profile routes, replacing the template tabs.
+- Blocked on: nothing.
+
 ## 2026-11-20 · Design tokens and fonts
 
 - Done: `src/constants/design.ts` with colors, type styles, radii, spacing, minimum touch target, and `useDesignFonts()` loading Inter 400/500/600 and Montserrat 700/800 (imported per weight). `src/app/_layout.tsx` waits for fonts before rendering, keeping the splash screen up. Test `src/__tests__/constants/design.test.ts` checks WCAG AA contrast for every text/background pair in use and that every type style uses a loaded font.

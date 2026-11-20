@@ -1,0 +1,32 @@
+import { expect, jest, test } from '@jest/globals';
+import { render, screen, userEvent } from '@testing-library/react-native';
+
+import { PillTabBar } from '@/components/pill-tab-bar';
+
+test('shows the three tabs in order, Library first, each named for screen readers', async () => {
+  await render(<PillTabBar active="library" onSelect={() => {}} />);
+
+  const names = screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel);
+  expect(names).toEqual(['Library', 'Search', 'Profile']);
+});
+
+test('marks only the active tab as selected and shows only its label', async () => {
+  await render(<PillTabBar active="search" onSelect={() => {}} />);
+
+  expect(screen.getByRole('tab', { name: 'Search', selected: true })).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'Library', selected: false })).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'Profile', selected: false })).toBeTruthy();
+  expect(screen.getByText('Search')).toBeTruthy();
+  expect(screen.queryByText('Library')).toBeNull();
+  expect(screen.queryByText('Profile')).toBeNull();
+});
+
+test('reports the pressed tab', async () => {
+  const onSelect = jest.fn();
+  const user = userEvent.setup();
+  await render(<PillTabBar active="library" onSelect={onSelect} />);
+
+  await user.press(screen.getByRole('tab', { name: 'Profile' }));
+
+  expect(onSelect).toHaveBeenCalledWith('profile');
+});

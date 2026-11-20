@@ -13,6 +13,7 @@ export const Palette = {
   text: '#f0ebd8',
   textMuted: '#8197b3',
   accent: '#f0ebd8',
+  accentPressed: '#cfc8b0',
   onAccent: '#0d1321',
 } as const;
 

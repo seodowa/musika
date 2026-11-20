@@ -20,8 +20,10 @@ jest.mock('@/controllers/library', () => ({
   }),
 }));
 
+jest.mock('@/controllers/player', () => ({ usePlayer: () => ({ play: () => {} }), useMiniPlayerShown: () => false }));
+
 beforeEach(() => {
-  mockLoaded = { playlists: { filter: 'playlists', recent: mockRecent, items: [] } };
+  mockLoaded = { playlists: { filter: 'playlists', recent: mockRecent, items: [], songs: [] } };
 });
 
 test('switching to a filter that has not loaded shows the skeleton at once, never its empty message', async () => {
@@ -52,6 +54,7 @@ test('switching to a filter that has loaded shows it at once', async () => {
     filter: 'songs',
     recent: mockRecent,
     items: [{ key: 'song-1', kind: 'song', id: 1, title: 'Glass Hours', subtitle: 'Northbound Static', artworkPath: null }],
+    songs: [],
   };
   const user = userEvent.setup();
   await renderRouter({ index: LibraryScreen });

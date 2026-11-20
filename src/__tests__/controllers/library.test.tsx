@@ -95,7 +95,7 @@ describe('useLibrary', () => {
   test('loads the library and reloads on demand', async () => {
     const { result } = await renderHook(() => useLibrary('songs', 'name'));
 
-    await waitFor(() => expect(result.current.data).toEqual({ filter: 'songs', recent: [], items: [] }));
+    await waitFor(() => expect(result.current.data).toEqual({ filter: 'songs', recent: [], items: [], songs: [] }));
 
     await seed();
     await act(async () => result.current.reload());

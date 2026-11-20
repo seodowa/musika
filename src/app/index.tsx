@@ -10,6 +10,7 @@ import { SCREEN_GUTTER, Screen } from '@/components/screen';
 import { SortButton } from '@/components/sort-button';
 import { greeting } from '@/controllers/greeting';
 import { useLibrary, type LibraryFilter } from '@/controllers/library';
+import { usePlayer } from '@/controllers/player';
 import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
 import type { LibrarySort } from '@/models/sort-key';
 
@@ -40,6 +41,7 @@ export default function LibraryScreen() {
   const [filterLabel, setFilterLabel] = useState<FilterLabel>('Playlists');
   const [sortLabel, setSortLabel] = useState<SortLabel>('Recently added');
   const { data, recent, error, reload } = useLibrary(FILTERS[filterLabel], SORTS[sortLabel]);
+  const { play } = usePlayer();
 
   const focusedBefore = useRef(false);
   useFocusEffect(
@@ -69,8 +71,14 @@ export default function LibraryScreen() {
       <FlatList
         data={error ? [] : (data?.items ?? [])}
         keyExtractor={(item) => item.key}
-        renderItem={({ item }) => (
-          <LibraryRow title={item.title} subtitle={item.subtitle} artworkPath={item.artworkPath} round={item.kind === 'artist'} />
+        renderItem={({ item, index }) => (
+          <LibraryRow
+            title={item.title}
+            subtitle={item.subtitle}
+            artworkPath={item.artworkPath}
+            round={item.kind === 'artist'}
+            onPress={item.kind === 'song' && data ? () => play(data.songs, index) : undefined}
+          />
         )}
         ListHeaderComponent={header}
         ListEmptyComponent={

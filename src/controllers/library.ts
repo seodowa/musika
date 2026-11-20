@@ -6,7 +6,7 @@ import { listArtists } from '@/models/artists';
 import type { Db } from '@/models/db';
 import { listPlaylists } from '@/models/playlists';
 import { listRecentlyPlayed, type PlayKind, type RecentItem } from '@/models/plays';
-import { listSongs } from '@/models/songs';
+import { listSongs, type SongRow } from '@/models/songs';
 import type { LibrarySort } from '@/models/sort-key';
 
 export type LibraryFilter = 'songs' | 'playlists' | 'albums' | 'artists';
@@ -24,6 +24,7 @@ export type LibraryData = {
   filter: LibraryFilter;
   recent: RecentItem[];
   items: LibraryItem[];
+  songs: SongRow[];
 };
 
 export function songCount(n: number) {
@@ -36,10 +37,10 @@ export function albumArtists(firstArtist: string | null, count: number): string 
   return `${firstArtist} and ${count - 1} ${count === 2 ? 'other' : 'others'}`;
 }
 
-async function loadItems(db: Db, filter: LibraryFilter, sort: LibrarySort): Promise<LibraryItem[]> {
+async function loadItems(db: Db, filter: LibraryFilter, sort: LibrarySort, songs: SongRow[]): Promise<LibraryItem[]> {
   switch (filter) {
     case 'songs':
-      return (await listSongs(db, sort)).map((s) => ({
+      return songs.map((s) => ({
         key: `song-${s.id}`,
         kind: 'song',
         id: s.id,
@@ -78,8 +79,8 @@ async function loadItems(db: Db, filter: LibraryFilter, sort: LibrarySort): Prom
 }
 
 export async function loadLibrary(db: Db, filter: LibraryFilter, sort: LibrarySort): Promise<LibraryData> {
-  const [recent, items] = await Promise.all([listRecentlyPlayed(db), loadItems(db, filter, sort)]);
-  return { filter, recent, items };
+  const [recent, songs] = await Promise.all([listRecentlyPlayed(db), filter === 'songs' ? listSongs(db, sort) : []]);
+  return { filter, recent, items: await loadItems(db, filter, sort, songs), songs };
 }
 
 const changeListeners = new Set<() => void>();

@@ -1,10 +1,13 @@
 import { beforeEach, expect, jest, test } from '@jest/globals';
 import { userEvent } from '@testing-library/react-native';
+import { Slot } from 'expo-router';
 import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
+import { fakeAudio } from '../../../jest/fake-audio';
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import LibraryScreen from '@/app/index';
 import AppTabs from '@/components/app-tabs';
+import { PlayerProvider } from '@/controllers/player';
 import { findOrCreateAlbum } from '@/models/albums';
 import { findOrCreateArtist } from '@/models/artists';
 import type { Db } from '@/models/db';
@@ -44,9 +47,17 @@ async function seed() {
   await recordPlay(mockDb, 'playlist', drive, 10);
 }
 
+function WithPlayer() {
+  return (
+    <PlayerProvider>
+      <Slot />
+    </PlayerProvider>
+  );
+}
+
 async function openLibrary() {
   const user = userEvent.setup();
-  await renderRouter({ index: LibraryScreen });
+  await renderRouter({ _layout: WithPlayer, index: LibraryScreen });
   return user;
 }
 
@@ -146,4 +157,18 @@ test('coming back to the Library reloads it', async () => {
   await user.press(screen.getByRole('tab', { name: 'Library' }));
 
   expect(await screen.findByLabelText('Sunday Reset, 0 songs')).toBeTruthy();
+});
+
+test('tapping a song plays the Songs list from that song, in the order shown', async () => {
+  await seed();
+  const user = await openLibrary();
+  await screen.findByRole('header', { name: 'Your playlists' });
+  await user.press(screen.getByRole('radio', { name: 'Songs' }));
+
+  await user.press(await screen.findByRole('button', { name: 'Glass Hours, Northbound Static' }));
+
+  const playlist = fakeAudio.latest!;
+  expect(playlist.sources.map((s) => s.uri)).toEqual(['content://music/a.mp3', 'content://music/glass.mp3']);
+  expect(playlist.currentIndex).toBe(1);
+  expect(playlist.playing).toBe(true);
 });

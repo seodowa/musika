@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { openMemoryDb } from '../../../jest/node-sqlite';
-import { loadLibrary, songCount, useLibrary, type LibraryFilter } from '@/controllers/library';
+import { libraryChanged, loadLibrary, songCount, useLibrary, type LibraryFilter } from '@/controllers/library';
 import { findOrCreateAlbum } from '@/models/albums';
 import { findOrCreateArtist } from '@/models/artists';
 import type { Db } from '@/models/db';
@@ -151,6 +151,17 @@ describe('useLibrary loading', () => {
 
     await addSong(mockDb, { source: 'local', title: 'Coast', fileUri: 'content://music/coast.mp3', scanPathId });
     await act(async () => result.current.reload());
+
+    await waitFor(() => expect(result.current.data?.items).toHaveLength(3));
+  });
+
+  test('reloads when told the library changed elsewhere', async () => {
+    await seed();
+    const { result } = await renderHook(() => useLibrary('songs', 'name'));
+    await waitFor(() => expect(result.current.data?.items).toHaveLength(2));
+
+    await addSong(mockDb, { source: 'local', title: 'Coast', fileUri: 'content://music/coast.mp3', scanPathId });
+    await act(async () => libraryChanged());
 
     await waitFor(() => expect(result.current.data?.items).toHaveLength(3));
   });

@@ -76,6 +76,12 @@ export async function loadLibrary(db: Db, filter: LibraryFilter, sort: LibrarySo
   return { filter, recent, items };
 }
 
+const changeListeners = new Set<() => void>();
+
+export function libraryChanged() {
+  changeListeners.forEach((listener) => listener());
+}
+
 export function useLibrary(filter: LibraryFilter, sort: LibrarySort) {
   const db = useSQLiteContext();
   const key = `${filter}:${sort}`;
@@ -102,6 +108,13 @@ export function useLibrary(filter: LibraryFilter, sort: LibrarySort) {
   }, [db, filter, sort, version]);
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
+
+  useEffect(() => {
+    changeListeners.add(reload);
+    return () => {
+      changeListeners.delete(reload);
+    };
+  }, [reload]);
   const data = loaded?.key === key ? loaded.data : null;
   const recent = loaded?.data.recent ?? [];
 

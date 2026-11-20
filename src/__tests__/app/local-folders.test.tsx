@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import LocalFoldersScreen from '@/app/local-folders';
+import * as library from '@/controllers/library';
 import { scanSummary } from '@/controllers/local-folders';
 import type { Db } from '@/models/db';
 import { migrate } from '@/models/migrations';
@@ -195,4 +196,23 @@ test('a folder holding one already added is refused', async () => {
 
   expect(await screen.findByText('Music holds Rock, which is already added. Remove Rock first, then add Music.')).toBeTruthy();
   expect(screen.queryByLabelText(/^Music,/)).toBeNull();
+});
+
+test('the Library is told when a scan or removal finishes', async () => {
+  const changed = jest.spyOn(library, 'libraryChanged');
+  pickDirectoryAsync.mockResolvedValue({ uri: MUSIC });
+  mockListing.mockReturnValue([song('a.mp3')]);
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const user = await open();
+
+  await user.press(screen.getByRole('button', { name: 'Add folder' }));
+  await screen.findByLabelText('Music, 1 song');
+  expect(changed).toHaveBeenCalledTimes(1);
+
+  await user.press(screen.getByRole('button', { name: 'Remove Music' }));
+  const buttons = alert.mock.calls[0][2] as { text: string; onPress?: () => void }[];
+  buttons.find((b) => b.text === 'Remove')!.onPress!();
+  await screen.findByText('No folders yet.');
+  expect(changed).toHaveBeenCalledTimes(2);
+  alert.mockRestore();
 });

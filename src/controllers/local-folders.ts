@@ -2,7 +2,7 @@ import { Directory } from 'expo-file-system';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
 
-import { songCount } from '@/controllers/library';
+import { libraryChanged, songCount } from '@/controllers/library';
 import { syncScanPath, type SyncResult } from '@/controllers/folder-sync';
 import { findAudioFiles } from '@/models/audio-files';
 import { readTags } from '@/models/audio-tags';
@@ -58,6 +58,7 @@ export function useLocalFolders() {
       } finally {
         setBusy(false);
         reload();
+        libraryChanged();
       }
     },
     [db, reload],
@@ -101,6 +102,7 @@ export function useLocalFolders() {
       }
       setStatus(`Removed ${name} and its songs from your library.`);
       reload();
+      libraryChanged();
     },
     [db, reload],
   );

@@ -133,3 +133,38 @@ test('removing asks first, then removes the folder', async () => {
   await waitFor(() => expect(screen.getByText('No folders yet.')).toBeTruthy());
   alert.mockRestore();
 });
+
+test('a folder that can’t be saved says so', async () => {
+  pickDirectoryAsync.mockResolvedValue({ uri: MUSIC });
+  const user = await open();
+  const runAsync = mockDb.runAsync.bind(mockDb);
+  jest.spyOn(mockDb, 'runAsync').mockImplementation((sql, params) =>
+    sql.includes('INSERT INTO scan_paths') ? Promise.reject(new Error('disk full')) : runAsync(sql, params),
+  );
+
+  await user.press(screen.getByRole('button', { name: 'Add folder' }));
+
+  expect(await screen.findByText('Couldn’t add Music. Try again.')).toBeTruthy();
+  expect(screen.getByText('No folders yet.')).toBeTruthy();
+});
+
+test('a folder that can’t be removed says so and stays listed', async () => {
+  pickDirectoryAsync.mockResolvedValue({ uri: MUSIC });
+  mockListing.mockReturnValue([song('a.mp3')]);
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const user = await open();
+  await user.press(screen.getByRole('button', { name: 'Add folder' }));
+  await screen.findByLabelText('Music, 1 song');
+  const runAsync = mockDb.runAsync.bind(mockDb);
+  jest.spyOn(mockDb, 'runAsync').mockImplementation((sql, params) =>
+    sql.includes('DELETE FROM scan_paths') ? Promise.reject(new Error('locked')) : runAsync(sql, params),
+  );
+
+  await user.press(screen.getByRole('button', { name: 'Remove Music' }));
+  const buttons = alert.mock.calls[0][2] as { text: string; onPress?: () => void }[];
+  buttons.find((b) => b.text === 'Remove')!.onPress!();
+
+  expect(await screen.findByText('Couldn’t remove Music. Try again.')).toBeTruthy();
+  expect(screen.getByLabelText('Music, 1 song')).toBeTruthy();
+  alert.mockRestore();
+});

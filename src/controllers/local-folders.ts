@@ -71,14 +71,26 @@ export function useLocalFolders() {
       if (!isPickerCancel(error)) setStatus('Couldn’t open the folder picker. Try again.');
       return;
     }
-    const id = await addScanPath(db, picked.uri);
+    let id: number;
+    try {
+      id = await addScanPath(db, picked.uri);
+    } catch {
+      setStatus(`Couldn’t add ${folderName(picked.uri)}. Try again.`);
+      return;
+    }
     await scan(id, picked.uri);
   }, [db, scan]);
 
   const remove = useCallback(
     async (folder: ScanPathRow) => {
-      await removeScanPath(db, folder.id);
-      setStatus(`Removed ${folderName(folder.uri)} and its songs from your library.`);
+      const name = folderName(folder.uri);
+      try {
+        await removeScanPath(db, folder.id);
+      } catch {
+        setStatus(`Couldn’t remove ${name}. Try again.`);
+        return;
+      }
+      setStatus(`Removed ${name} and its songs from your library.`);
       reload();
     },
     [db, reload],

@@ -1,0 +1,79 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path, Rect } from 'react-native-svg';
+
+import { Artwork } from '@/components/artwork';
+import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
+
+type Props = {
+  title: string;
+  artist: string | null;
+  artworkPath: string | null;
+  playing: boolean;
+  progress: number;
+  onToggle: () => void;
+};
+
+export const MINI_PLAYER_HEIGHT = 60;
+
+export function MiniPlayer({ title, artist, artworkPath, playing, progress, onToggle }: Props) {
+  const artistName = artist ?? 'Unknown artist';
+  const filled = Number.isFinite(progress) ? Math.min(Math.max(progress, 0), 1) : 0;
+
+  return (
+    <View style={styles.card}>
+      <View accessible accessibilityLabel={`${title}, ${artistName}`} style={styles.song}>
+        <Artwork uri={artworkPath} size={44} radius={Radius.sm} />
+        <View style={styles.text}>
+          <Text numberOfLines={1} style={styles.title}>
+            {title}
+          </Text>
+          <Text numberOfLines={1} style={styles.artist}>
+            {artistName}
+          </Text>
+        </View>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel={playing ? 'Pause' : 'Play'} onPress={onToggle} style={styles.button}>
+        <Svg width={18} height={18} viewBox="0 0 24 24" fill={Palette.onAccent}>
+          {playing ? (
+            <>
+              <Rect x={6} y={5} width={4} height={14} rx={1} />
+              <Rect x={14} y={5} width={4} height={14} rx={1} />
+            </>
+          ) : (
+            <Path d="M8 5l11 7-11 7z" />
+          )}
+        </Svg>
+      </Pressable>
+      <View style={styles.track} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <View testID="mini-player-progress" style={[styles.fill, { width: `${Math.round(filled * 100)}%` }]} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    height: MINI_PLAYER_HEIGHT,
+    borderRadius: 20,
+    backgroundColor: Palette.surface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.md,
+    paddingHorizontal: Space.sm,
+    overflow: 'hidden',
+  },
+  song: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: Space.md },
+  text: { flex: 1, minWidth: 0, gap: 2 },
+  title: { ...Type.label, fontSize: 14, color: Palette.text },
+  artist: { ...Type.meta, fontSize: 12, lineHeight: 16, color: Palette.text },
+  button: {
+    width: MinTouchTarget,
+    height: MinTouchTarget,
+    borderRadius: Radius.md,
+    backgroundColor: Palette.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  track: { position: 'absolute', left: Space.xl, right: Space.xl, bottom: 0, height: 2, backgroundColor: Palette.surfaceStrong },
+  fill: { height: 2, backgroundColor: Palette.accent },
+});

@@ -59,6 +59,8 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 const SLIDE = { duration: 240, easing: Easing.out(Easing.cubic) };
 
+const TAB_TRANSITION = LinearTransition.duration(SLIDE.duration).easing(SLIDE.easing);
+
 type TabProps = {
   name: TabName;
   label: string;
@@ -85,7 +87,7 @@ function Tab({ name, label, selected, onPress, onLayout }: TabProps) {
       accessibilityState={{ selected }}
       onPress={onPress}
       onLayout={onLayout}
-      layout={LinearTransition.duration(SLIDE.duration)}
+      layout={TAB_TRANSITION}
       style={[styles.tab, selected && styles.tabSelected]}>
       <View>
         <Animated.View style={lightIcon}>
@@ -147,10 +149,12 @@ export function PillTabBar({ active, onSelect }: Props) {
 
 const TAB_SIZE = 48;
 const BAR_HEIGHT = 64;
+export const TAB_BAR_GAP = 24;
+export const TAB_BAR_CLEARANCE = BAR_HEIGHT + TAB_BAR_GAP;
 
 const styles = StyleSheet.create({
   bar: {
-    width: 225,
+    minWidth: 225,
     height: BAR_HEIGHT,
     borderRadius: Radius.full,
     backgroundColor: Palette.surface,

@@ -1,0 +1,111 @@
+import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+
+import { openMemoryDb } from '../../../jest/node-sqlite';
+import { loadLibrary, songCount, useLibrary, type LibraryFilter } from '@/controllers/library';
+import { findOrCreateAlbum } from '@/models/albums';
+import { findOrCreateArtist } from '@/models/artists';
+import type { Db } from '@/models/db';
+import { migrate } from '@/models/migrations';
+import { addSongsToPlaylist, createPlaylist } from '@/models/playlists';
+import { recordPlay } from '@/models/plays';
+import { addSong } from '@/models/songs';
+
+let mockDb: Db;
+let scanPathId: number;
+
+jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
+
+beforeEach(async () => {
+  const opened = openMemoryDb();
+  mockDb = opened.db;
+  await migrate(mockDb);
+  scanPathId = Number(opened.raw.prepare("INSERT INTO scan_paths (uri, added_at) VALUES ('content://music', 1)").run().lastInsertRowid);
+});
+
+async function seed() {
+  const artistId = await findOrCreateArtist(mockDb, 'Northbound Static');
+  const albumId = await findOrCreateAlbum(mockDb, 'Low Tide', artistId);
+  const glass = await addSong(mockDb, {
+    source: 'local',
+    title: 'Glass Hours',
+    fileUri: 'content://music/glass.mp3',
+    scanPathId,
+    artistId,
+    albumId,
+  });
+  await addSong(mockDb, { source: 'local', title: 'Untagged', fileUri: 'content://music/untagged.mp3', scanPathId });
+  const playlistId = await createPlaylist(mockDb, 'Late Drive');
+  await addSongsToPlaylist(mockDb, playlistId, [glass]);
+  await recordPlay(mockDb, 'playlist', playlistId, 10);
+}
+
+const rows = async (filter: LibraryFilter) =>
+  (await loadLibrary(mockDb, filter, 'name')).items.map(({ kind, title, subtitle }) => [kind, title, subtitle]);
+
+test('counts songs in words', () => {
+  expect(songCount(0)).toBe('0 songs');
+  expect(songCount(1)).toBe('1 song');
+  expect(songCount(42)).toBe('42 songs');
+});
+
+describe('loadLibrary', () => {
+  beforeEach(seed);
+
+  test('songs show their artist, or Unknown artist', async () => {
+    expect(await rows('songs')).toEqual([
+      ['song', 'Glass Hours', 'Northbound Static'],
+      ['song', 'Untagged', 'Unknown artist'],
+    ]);
+  });
+
+  test('playlists, albums and artists show what the design shows', async () => {
+    expect(await rows('playlists')).toEqual([['playlist', 'Late Drive', '1 song']]);
+    expect(await rows('albums')).toEqual([['album', 'Low Tide', 'Northbound Static']]);
+    expect(await rows('artists')).toEqual([['artist', 'Northbound Static', '1 song']]);
+  });
+
+  test('every item has a key that is unique across kinds', async () => {
+    const keys = (await loadLibrary(mockDb, 'songs', 'name')).items.map((item) => item.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys.every((key) => key.startsWith('song-'))).toBe(true);
+  });
+
+  test('includes Recently played', async () => {
+    expect((await loadLibrary(mockDb, 'songs', 'name')).recent.map((r) => r.title)).toEqual(['Late Drive']);
+  });
+});
+
+describe('useLibrary', () => {
+  test('loads the library and reloads on demand', async () => {
+    const { result } = await renderHook(() => useLibrary('songs', 'name'));
+
+    await waitFor(() => expect(result.current.data).toEqual({ recent: [], items: [] }));
+
+    await seed();
+    await act(async () => result.current.reload());
+
+    await waitFor(() => expect(result.current.data?.items).toHaveLength(2));
+    expect(result.current.error).toBeNull();
+  });
+
+  test('reloads when the filter changes', async () => {
+    await seed();
+    const { result, rerender } = await renderHook(({ filter }: { filter: LibraryFilter }) => useLibrary(filter, 'name'), {
+      initialProps: { filter: 'songs' },
+    });
+    await waitFor(() => expect(result.current.data?.items[0]?.kind).toBe('song'));
+
+    await rerender({ filter: 'artists' });
+
+    await waitFor(() => expect(result.current.data?.items[0]?.kind).toBe('artist'));
+  });
+
+  test('reports a database error instead of hiding it', async () => {
+    await mockDb.execAsync('DROP TABLE plays;');
+
+    const { result } = await renderHook(() => useLibrary('songs', 'name'));
+
+    await waitFor(() => expect(result.current.error?.message).toMatch(/plays/));
+  });
+});

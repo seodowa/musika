@@ -1,0 +1,104 @@
+import { useSQLiteContext } from 'expo-sqlite';
+import { useCallback, useEffect, useState } from 'react';
+
+import { listAlbums } from '@/models/albums';
+import { listArtists } from '@/models/artists';
+import type { Db } from '@/models/db';
+import { listPlaylists } from '@/models/playlists';
+import { listRecentlyPlayed, type PlayKind, type RecentItem } from '@/models/plays';
+import { listSongs } from '@/models/songs';
+import type { LibrarySort } from '@/models/sort-key';
+
+export type LibraryFilter = 'songs' | 'playlists' | 'albums' | 'artists';
+
+export type LibraryItem = {
+  key: string;
+  kind: PlayKind | 'artist';
+  id: number;
+  title: string;
+  subtitle: string;
+  artworkPath: string | null;
+};
+
+export type LibraryData = {
+  recent: RecentItem[];
+  items: LibraryItem[];
+};
+
+export function songCount(n: number) {
+  return n === 1 ? '1 song' : `${n} songs`;
+}
+
+async function loadItems(db: Db, filter: LibraryFilter, sort: LibrarySort): Promise<LibraryItem[]> {
+  switch (filter) {
+    case 'songs':
+      return (await listSongs(db, sort)).map((s) => ({
+        key: `song-${s.id}`,
+        kind: 'song',
+        id: s.id,
+        title: s.title,
+        subtitle: s.artistName ?? 'Unknown artist',
+        artworkPath: s.artworkPath,
+      }));
+    case 'playlists':
+      return (await listPlaylists(db, sort)).map((p) => ({
+        key: `playlist-${p.id}`,
+        kind: 'playlist',
+        id: p.id,
+        title: p.name,
+        subtitle: songCount(p.songCount),
+        artworkPath: null,
+      }));
+    case 'albums':
+      return (await listAlbums(db, sort)).map((a) => ({
+        key: `album-${a.id}`,
+        kind: 'album',
+        id: a.id,
+        title: a.title,
+        subtitle: a.artistName ?? songCount(a.songCount),
+        artworkPath: a.artworkPath,
+      }));
+    case 'artists':
+      return (await listArtists(db, sort)).map((a) => ({
+        key: `artist-${a.id}`,
+        kind: 'artist',
+        id: a.id,
+        title: a.name,
+        subtitle: songCount(a.songCount),
+        artworkPath: null,
+      }));
+  }
+}
+
+export async function loadLibrary(db: Db, filter: LibraryFilter, sort: LibrarySort): Promise<LibraryData> {
+  const [recent, items] = await Promise.all([listRecentlyPlayed(db), loadItems(db, filter, sort)]);
+  return { recent, items };
+}
+
+export function useLibrary(filter: LibraryFilter, sort: LibrarySort) {
+  const db = useSQLiteContext();
+  const [data, setData] = useState<LibraryData | null>(null);
+  const [error, setError] = useState<Error | null>(null);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    let current = true;
+    loadLibrary(db, filter, sort).then(
+      (next) => {
+        if (!current) return;
+        setData(next);
+        setError(null);
+      },
+      (failure: unknown) => {
+        if (current) setError(failure instanceof Error ? failure : new Error(String(failure)));
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [db, filter, sort, version]);
+
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
+
+  return { data, error, reload };
+}

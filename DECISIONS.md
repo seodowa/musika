@@ -4,6 +4,8 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-20
 
+- **The Library sort menu is a bottom sheet titled "Sort by" with one check-marked row per option, and the default sort is Recently added.** Reason: the design has the button but no menu; the default puts new downloads first. Made by: agent, for the user's review.
+
 - **Library filters are Songs, Playlists, Albums and Artists, with Playlists selected by default. The Library does not separate scanned local files from YouTube Music downloads.** Made by: user.
 - **The Library sort options are name, artist, recently played and recently added.** Made by: user.
 - **"Recently played" mixes songs, playlists and albums.** There are no generated mixes. Made by: user.

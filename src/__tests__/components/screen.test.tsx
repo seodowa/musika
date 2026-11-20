@@ -42,10 +42,22 @@ test('shows an optional greeting line just above the title', async () => {
   expect(order.indexOf(eyebrow)).toBe(order.indexOf(title) - 1);
 });
 
+test('shows an optional action beside the title', async () => {
+  await render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <Screen title="Library" action={<Text>Action</Text>} />
+    </SafeAreaProvider>,
+  );
+
+  const headings = screen.getByRole('header', { name: 'Library' }).parent;
+  const action = screen.getByText('Action');
+  expect(action.parent).toBe(headings?.parent);
+});
+
 test('keeps content clear of the status bar and the floating tab bar', async () => {
   await renderScreen();
 
-  const style = StyleSheet.flatten(screen.getByRole('header').parent?.props.style);
+  const style = StyleSheet.flatten(screen.getByText('Body').parent?.props.style);
   expect(style.paddingTop).toBe(47);
   expect(style.paddingBottom).toBe(34 + TAB_BAR_CLEARANCE);
 });

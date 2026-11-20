@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-20 · Library sort button and menu
+
+- Done: `src/components/sort-button.tsx` (`SortButton`: the design's 44×44 sort button; screen readers hear "Sort" plus the current sort; opens a bottom-sheet menu designed by the agent: "Sort by" header, one radio row per option with a cream check on the current one; picking an option or tapping outside or pressing back closes it). `src/components/screen.tsx` lays the eyebrow and title out in a header row with an optional `action` on the right. `src/app/index.tsx` puts the sort button beside the title with Name, Artist, Recently played, Recently added (default Recently added). Sorting doesn't change anything yet: there is no list to sort. Tests: `sort-button.test.tsx` (4), one new `Screen` test for the action; the padding test now reads the screen container through its content.
+- Verified: `npm test` 46 passed. `npx tsc --noEmit` and `npx expo lint` show only the known template errors. `npx expo export --platform android` bundles with no errors.
+- Not done / known issues: not checked on the phone. The menu's look is the agent's and needs the user's review. The menu fades in rather than sliding up. "Recently played", the list below the chips and the mini player are not built, and there is no data layer for them yet.
+- Next: the SQLite models the Library list needs (songs, playlists, albums, artists, play history), designed before coding.
+- Blocked on: nothing.
+
 ## 2026-11-20 · Library filter chips and greeting
 
 - Done: `src/components/filter-chips.tsx` (`FilterChips`, a single-select row for any string options; screen readers hear a named radio group of radios with checked state; 44 dp tall, 14 radius, surface or cream from the design). The row scrolls sideways with no scrollbar (the user's choice) so chips stay reachable at large font sizes, and an optional `bleed` lets it scroll to the screen edge while lining up with the title at rest. `src/components/screen.tsx` exports `SCREEN_GUTTER` (20 dp side padding) and takes an optional `eyebrow` line above the title. `src/controllers/greeting.ts` returns Good morning (05:00–11:59), Good afternoon (12:00–17:59) or Good evening. `src/app/index.tsx` shows the greeting above "Library" and the chips (Songs, Playlists, Albums, Artists, chosen by the user; Playlists selected) bleeding to the screen edge. The chips don't filter anything yet. Logged four Library questions in `OPEN-QUESTIONS.md`; the user answered them and they are now in `DECISIONS.md`. Tests: `filter-chips.test.tsx` (4), `controllers/greeting.test.ts` (7 hour boundaries), one new `Screen` test for the greeting line.

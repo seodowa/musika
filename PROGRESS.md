@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-20 · Artists and albums models
+
+- Done: `src/models/artists.ts` (`findOrCreateArtist`) and `src/models/albums.ts` (`findOrCreateAlbum`): take a name or title from tags or a download and return the row's id, creating it only the first time (matched by sort key; albums per artist, including no artist). A YouTube channel or browse id is matched first and filled in on rows first seen from tags; album artwork is filled in only when missing. Blank names return no artist or album. Inserts use `ON CONFLICT DO NOTHING` so concurrent scans can't create duplicates. `src/models/sort-key.ts` gains `tidyName` (trim, collapse spaces), shared by both. Test `src/__tests__/models/artists-albums.test.ts` (10 tests on real SQLite).
+- Verified: `npm test` 77 passed. `npx tsc --noEmit` and `npx expo lint` show only the known template errors. `npx expo export --platform android` bundles with no errors.
+- Not done / known issues: nothing calls these yet. The tag reader only returns title, artist and album, so an album's artist is the song's artist; compilations with different track artists will split into one album per artist until `albumartist` is read. The first spelling of an artist or album name seen is the one shown. Albums and Artists lists for the Library filters are not built.
+- Next: playlists model (create, add songs in order, list), one component with its test.
+- Blocked on: nothing.
+
 ## 2026-11-20 · Songs model
 
 - Done: `src/models/db.ts` holds the `Db` interface (exec, get first, get all, run, always with a parameter list) that `expo-sqlite` and the Jest helper both satisfy; `migrations.ts` and `jest/node-sqlite.ts` use it. `src/models/sort-key.ts` (`sortKey`: trim, collapse spaces, lowercase). `src/models/songs.ts`: `addSong` stores a downloaded song (video id, quality) or a scanned file (scan folder) with its sort key and `added_at` (now by default); `listSongs` returns songs with artist and album names, sorted by name, artist (no-artist songs last), recently played (latest solo play first, never-played last by name) or recently added (newest first). Each sort is a fixed `ORDER BY`; all values are bound parameters. Test `src/__tests__/models/songs.test.ts` (9 tests on real SQLite).

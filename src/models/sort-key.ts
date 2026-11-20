@@ -1,3 +1,7 @@
+export function tidyName(text: string | null | undefined): string {
+  return (text ?? '').trim().replace(/\s+/g, ' ');
+}
+
 export function sortKey(text: string): string {
-  return text.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+  return tidyName(text).toLocaleLowerCase();
 }

@@ -1,0 +1,59 @@
+import { beforeEach, describe, expect, test } from '@jest/globals';
+
+import { openMemoryDb } from '../../../jest/node-sqlite';
+import type { Db } from '@/models/db';
+import { migrate } from '@/models/migrations';
+import { addScanPath, folderName, listScanPaths, removeScanPath } from '@/models/scan-paths';
+import { addSong } from '@/models/songs';
+
+const MUSIC = 'content://com.android.externalstorage.documents/tree/primary%3AMusic';
+
+let db: Db;
+
+beforeEach(async () => {
+  ({ db } = openMemoryDb());
+  await migrate(db);
+});
+
+const song = (scanPathId: number, name: string) =>
+  addSong(db, { source: 'local', title: name, fileUri: `${MUSIC}/document/${name}`, scanPathId, addedAt: 1 });
+
+test('adding the same folder twice keeps one', async () => {
+  const first = await addScanPath(db, MUSIC, 1);
+
+  expect(await addScanPath(db, MUSIC, 2)).toBe(first);
+  expect(await listScanPaths(db)).toEqual([{ id: first, uri: MUSIC, addedAt: 1, songCount: 0 }]);
+});
+
+test('lists folders in the order they were added, with song counts', async () => {
+  const music = await addScanPath(db, MUSIC, 1);
+  const podcasts = await addScanPath(db, `${MUSIC}%2FPodcasts`, 2);
+  await song(music, 'a.mp3');
+  await song(music, 'b.mp3');
+
+  expect((await listScanPaths(db)).map((f) => [f.id, f.songCount])).toEqual([
+    [music, 2],
+    [podcasts, 0],
+  ]);
+});
+
+test('removing a folder removes its songs from the library', async () => {
+  const music = await addScanPath(db, MUSIC, 1);
+  await song(music, 'a.mp3');
+
+  await removeScanPath(db, music);
+
+  expect(await listScanPaths(db)).toEqual([]);
+  expect(await db.getAllAsync('SELECT id FROM songs', [])).toEqual([]);
+});
+
+describe('folderName', () => {
+  test.each([
+    [MUSIC, 'Music'],
+    ['content://com.android.externalstorage.documents/tree/primary%3AMusic%2FRoad%20Trip', 'Road Trip'],
+    ['content://com.android.externalstorage.documents/tree/1A2B-3C4D%3A', 'Folder'],
+    ['file:///storage/emulated/0/Music/', 'Music'],
+  ])('%s → %s', (uri, name) => {
+    expect(folderName(uri)).toBe(name);
+  });
+});

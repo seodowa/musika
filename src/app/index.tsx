@@ -36,8 +36,7 @@ const EMPTY: Record<LibraryFilter, { title: string; hint: string }> = {
 export default function LibraryScreen() {
   const [filterLabel, setFilterLabel] = useState<FilterLabel>('Playlists');
   const [sortLabel, setSortLabel] = useState<SortLabel>('Recently added');
-  const filter = FILTERS[filterLabel];
-  const { data, error, reload } = useLibrary(filter, SORTS[sortLabel]);
+  const { data, error, reload } = useLibrary(FILTERS[filterLabel], SORTS[sortLabel]);
 
   useFocusEffect(useCallback(() => reload(), [reload]));
 
@@ -47,7 +46,7 @@ export default function LibraryScreen() {
       <RecentlyPlayed items={data?.recent ?? []} />
       {data && data.items.length > 0 && (
         <Text accessibilityRole="header" style={styles.sectionTitle}>
-          Your {filterLabel.toLowerCase()}
+          Your {data.filter}
         </Text>
       )}
     </View>
@@ -76,8 +75,8 @@ export default function LibraryScreen() {
             </View>
           ) : data ? (
             <View style={styles.message}>
-              <Text style={styles.messageTitle}>{EMPTY[filter].title}</Text>
-              <Text style={styles.messageHint}>{EMPTY[filter].hint}</Text>
+              <Text style={styles.messageTitle}>{EMPTY[data.filter].title}</Text>
+              <Text style={styles.messageHint}>{EMPTY[data.filter].hint}</Text>
             </View>
           ) : undefined
         }

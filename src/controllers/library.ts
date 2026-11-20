@@ -21,6 +21,7 @@ export type LibraryItem = {
 };
 
 export type LibraryData = {
+  filter: LibraryFilter;
   recent: RecentItem[];
   items: LibraryItem[];
 };
@@ -72,7 +73,7 @@ async function loadItems(db: Db, filter: LibraryFilter, sort: LibrarySort): Prom
 
 export async function loadLibrary(db: Db, filter: LibraryFilter, sort: LibrarySort): Promise<LibraryData> {
   const [recent, items] = await Promise.all([listRecentlyPlayed(db), loadItems(db, filter, sort)]);
-  return { recent, items };
+  return { filter, recent, items };
 }
 
 export function useLibrary(filter: LibraryFilter, sort: LibrarySort) {

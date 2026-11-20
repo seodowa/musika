@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-20 · Library filter switch flash
+
+- Done: switching filters (e.g. an empty Playlists to Songs) briefly showed "No songs yet" before the songs loaded, because the empty message followed the chip while the list still held the previous result. `loadLibrary` now labels each result with its filter (`LibraryData.filter`), and `src/app/index.tsx` takes the "Your …" heading and the empty message from the result, so the previous result stays on screen until the new one arrives. Regression test `src/__tests__/app/library-switching.test.tsx` (fails on the old code); `controllers/library.test.tsx` checks the label.
+- Verified: `npm test` 148 passed. `npx tsc --noEmit` and `npx expo lint` show only the known template errors. User confirmed on the phone that adding a folder works.
+- Not done / known issues: the fix itself is not yet checked on the phone.
+- Next: the mini player and playback.
+- Blocked on: nothing.
+
 ## 2026-11-20 · Local folder scanner
 
 - Done (one commit each):

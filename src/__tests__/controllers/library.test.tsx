@@ -80,7 +80,7 @@ describe('useLibrary', () => {
   test('loads the library and reloads on demand', async () => {
     const { result } = await renderHook(() => useLibrary('songs', 'name'));
 
-    await waitFor(() => expect(result.current.data).toEqual({ recent: [], items: [] }));
+    await waitFor(() => expect(result.current.data).toEqual({ filter: 'songs', recent: [], items: [] }));
 
     await seed();
     await act(async () => result.current.reload());
@@ -89,16 +89,17 @@ describe('useLibrary', () => {
     expect(result.current.error).toBeNull();
   });
 
-  test('reloads when the filter changes', async () => {
+  test('reloads when the filter changes, labelling each result with its own filter', async () => {
     await seed();
     const { result, rerender } = await renderHook(({ filter }: { filter: LibraryFilter }) => useLibrary(filter, 'name'), {
       initialProps: { filter: 'songs' },
     });
-    await waitFor(() => expect(result.current.data?.items[0]?.kind).toBe('song'));
+    await waitFor(() => expect(result.current.data?.filter).toBe('songs'));
 
     await rerender({ filter: 'artists' });
 
-    await waitFor(() => expect(result.current.data?.items[0]?.kind).toBe('artist'));
+    await waitFor(() => expect(result.current.data?.filter).toBe('artists'));
+    expect(result.current.data?.items.every((item) => item.kind === 'artist')).toBe(true);
   });
 
   test('reports a database error instead of hiding it', async () => {

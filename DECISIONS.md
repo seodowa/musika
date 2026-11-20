@@ -4,6 +4,9 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-20
 
+- **Albums are one per title, whatever their artists, and an album's artists come from its songs.** `albums.artist_id` is dropped (migration 2 merges albums that shared a title). The Albums list shows the artist of the album's earliest-added song, then "and N others" for the rest. Reason: "Download" and similar albums were split into one row per artist. Made by: user (merge and subtitle), agent (artists from songs, approved by user).
+- **Migrations run with foreign keys off and check them before committing.** Reason: rebuilding a table otherwise sets songs' album to null and deletes plays. Made by: agent.
+
 - **Commits go back to asking the user first.** Several components may still be built in one run. Replaces the same-day permission to commit without asking. Made by: user.
 - **Library shows a skeleton of placeholder rows whenever the chosen filter hasn't loaded, and filter switches show it at once.** A skeleton rather than a spinner, because it shows the shape of what's coming and nothing jumps when rows arrive. An in-memory cache of results per filter was tried and removed: switching felt much more instantaneous on the phone without it. Made by: user (skeleton, cache trial), agent (placeholder rows).
 - **Local folders are added with the system folder picker; the app requests no storage permission.** The picker gives lasting read access to the chosen folder only. Reason: SECURITY.md (prefer system pickers over broad permissions). Made by: agent.

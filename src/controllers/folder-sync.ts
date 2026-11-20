@@ -40,7 +40,7 @@ export async function syncScanPath(
     try {
       const tags = await readTags(file.uri);
       const artistId = await findOrCreateArtist(db, tags.artist);
-      const albumId = await findOrCreateAlbum(db, tags.album, artistId);
+      const albumId = await findOrCreateAlbum(db, tags.album);
       await addSong(db, {
         source: 'local',
         title: tags.title?.trim() || titleFromFileName(file.name),

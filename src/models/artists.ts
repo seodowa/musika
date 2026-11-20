@@ -53,7 +53,7 @@ export async function listArtists(db: Db, sort: LibrarySort): Promise<ArtistRow[
        SELECT artist_id, MAX(played_at) AS last_played FROM (
          SELECT s.artist_id, pl.played_at FROM plays pl JOIN songs s ON s.id = pl.song_id
          UNION ALL
-         SELECT al.artist_id, pl.played_at FROM plays pl JOIN albums al ON al.id = pl.album_id
+         SELECT s.artist_id, pl.played_at FROM plays pl JOIN songs s ON s.album_id = pl.album_id
        ) WHERE artist_id IS NOT NULL GROUP BY artist_id
      ) p ON p.artist_id = a.id
      ORDER BY ${ARTIST_ORDER[sort]}`,

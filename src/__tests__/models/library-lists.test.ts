@@ -21,7 +21,7 @@ beforeEach(async () => {
 
 async function song(title: string, { artist, album, addedAt = 1 }: { artist?: string; album?: string; addedAt?: number } = {}) {
   const artistId = await findOrCreateArtist(db, artist);
-  const albumId = await findOrCreateAlbum(db, album, artistId);
+  const albumId = await findOrCreateAlbum(db, album);
   return addSong(db, { source: 'local', title, fileUri: `content://music/${title}.mp3`, scanPathId, artistId, albumId, addedAt });
 }
 
@@ -32,11 +32,29 @@ describe('listAlbums', () => {
   test('shows albums that have songs, with artist and song count', async () => {
     await song('Glass Hours', { artist: 'Northbound Static', album: 'Low Tide' });
     await song('Static Bloom', { artist: 'Northbound Static', album: 'Low Tide' });
-    await findOrCreateAlbum(db, 'Empty Album', null);
+    await findOrCreateAlbum(db, 'Empty Album');
 
     expect(await listAlbums(db, 'name')).toEqual([
-      { id: expect.any(Number), title: 'Low Tide', artistName: 'Northbound Static', artworkPath: null, songCount: 2 },
+      { id: expect.any(Number), title: 'Low Tide', artistName: 'Northbound Static', artistCount: 1, artworkPath: null, songCount: 2 },
     ]);
+  });
+
+  test('one album per title, led by the artist of its earliest song', async () => {
+    await song('Orion', { artist: 'Metallica', album: 'Download', addedAt: 2 });
+    await song('Crazy Train', { artist: 'Ozzy Osbourne', album: 'Download', addedAt: 1 });
+    await song('Enter Sandman', { artist: 'Metallica', album: 'Download', addedAt: 3 });
+    await song('Paranoid', { artist: 'Black Sabbath', album: 'download', addedAt: 4 });
+    await song('Untagged', { album: 'Download', addedAt: 0 });
+
+    expect(await listAlbums(db, 'name')).toEqual([
+      { id: expect.any(Number), title: 'Download', artistName: 'Ozzy Osbourne', artistCount: 3, artworkPath: null, songCount: 5 },
+    ]);
+  });
+
+  test('an album with no tagged artists has none', async () => {
+    await song('a', { album: 'Basement Tapes' });
+
+    expect(await listAlbums(db, 'name')).toMatchObject([{ artistName: null, artistCount: 0 }]);
   });
 
   test('by name, by artist (no artist last), by recently added', async () => {
@@ -53,7 +71,7 @@ describe('listAlbums', () => {
     await song('a', { album: 'Afterlight' });
     await song('b', { album: 'Low Tide' });
     await song('c', { album: 'Basement Tapes' });
-    const lowTide = (await findOrCreateAlbum(db, 'Low Tide', null))!;
+    const lowTide = (await findOrCreateAlbum(db, 'Low Tide'))!;
     await recordPlay(db, 'album', lowTide, 5);
 
     expect(await albumTitles('recentlyPlayed')).toEqual(['Low Tide', 'Afterlight', 'Basement Tapes']);
@@ -83,8 +101,7 @@ describe('listArtists', () => {
     const a = await song('a', { artist: 'Afterhours' });
     await song('b', { artist: 'Northbound Static', album: 'Low Tide' });
     await song('c', { artist: 'Zed Coast' });
-    const northbound = await findOrCreateArtist(db, 'Northbound Static');
-    const lowTide = (await findOrCreateAlbum(db, 'Low Tide', northbound))!;
+    const lowTide = (await findOrCreateAlbum(db, 'Low Tide'))!;
     await recordPlay(db, 'song', a, 10);
     await recordPlay(db, 'album', lowTide, 20);
 

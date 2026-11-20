@@ -19,13 +19,13 @@ beforeEach(async () => {
   scanPathId = Number(raw.prepare("INSERT INTO scan_paths (uri, added_at) VALUES ('content://music', 1)").run().lastInsertRowid);
 });
 
-const song = (title: string, artistId: number | null = null) =>
-  addSong(db, { source: 'local', title, fileUri: `content://music/${title}.mp3`, scanPathId, artistId, addedAt: 1 });
+const song = (title: string, artistId: number | null = null, albumId: number | null = null) =>
+  addSong(db, { source: 'local', title, fileUri: `content://music/${title}.mp3`, scanPathId, artistId, albumId, addedAt: 1 });
 
 test('records a play of a song, playlist or album', async () => {
   const songId = await song('Glass Hours');
   const playlistId = await createPlaylist(db, 'Late Drive', 1);
-  const albumId = (await findOrCreateAlbum(db, 'Low Tide', null))!;
+  const albumId = (await findOrCreateAlbum(db, 'Low Tide'))!;
 
   await recordPlay(db, 'song', songId, 10);
   await recordPlay(db, 'playlist', playlistId, 20);
@@ -42,7 +42,9 @@ test('mixes songs, playlists and albums, newest first, with names and artists', 
   const artistId = await findOrCreateArtist(db, 'Northbound Static');
   const songId = await song('Glass Hours', artistId);
   const playlistId = await createPlaylist(db, 'Late Drive', 1);
-  const albumId = (await findOrCreateAlbum(db, 'Low Tide', artistId, { artworkPath: 'file:///art/low-tide.jpg' }))!;
+  const albumId = (await findOrCreateAlbum(db, 'Low Tide', { artworkPath: 'file:///art/low-tide.jpg' }))!;
+  await song('Static Bloom', artistId, albumId);
+  await song('Undertow', await findOrCreateArtist(db, 'Zed Coast'), albumId);
 
   await recordPlay(db, 'album', albumId, 10);
   await recordPlay(db, 'song', songId, 20);

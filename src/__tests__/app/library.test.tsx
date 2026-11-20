@@ -27,7 +27,7 @@ beforeEach(async () => {
 
 async function seed() {
   const artistId = await findOrCreateArtist(mockDb, 'Northbound Static');
-  const albumId = await findOrCreateAlbum(mockDb, 'Low Tide', artistId);
+  const albumId = await findOrCreateAlbum(mockDb, 'Low Tide');
   const glass = await addSong(mockDb, {
     source: 'local',
     title: 'Glass Hours',

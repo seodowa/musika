@@ -30,6 +30,12 @@ export function songCount(n: number) {
   return n === 1 ? '1 song' : `${n} songs`;
 }
 
+export function albumArtists(firstArtist: string | null, count: number): string | null {
+  if (!firstArtist) return null;
+  if (count <= 1) return firstArtist;
+  return `${firstArtist} and ${count - 1} ${count === 2 ? 'other' : 'others'}`;
+}
+
 async function loadItems(db: Db, filter: LibraryFilter, sort: LibrarySort): Promise<LibraryItem[]> {
   switch (filter) {
     case 'songs':
@@ -56,7 +62,7 @@ async function loadItems(db: Db, filter: LibraryFilter, sort: LibrarySort): Prom
         kind: 'album',
         id: a.id,
         title: a.title,
-        subtitle: a.artistName ?? songCount(a.songCount),
+        subtitle: albumArtists(a.artistName, a.artistCount) ?? songCount(a.songCount),
         artworkPath: a.artworkPath,
       }));
     case 'artists':

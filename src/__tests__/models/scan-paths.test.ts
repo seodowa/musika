@@ -53,7 +53,7 @@ test('removing a folder removes its songs from the library', async () => {
 test('removing a folder drops its albums and artists from the library and Recently played', async () => {
   const music = await addScanPath(db, MUSIC, 1);
   const artistId = await findOrCreateArtist(db, 'Northbound Static');
-  const albumId = (await findOrCreateAlbum(db, 'Low Tide', artistId))!;
+  const albumId = (await findOrCreateAlbum(db, 'Low Tide'))!;
   await addSong(db, { source: 'local', title: 'Glass Hours', fileUri: `${MUSIC}/document/a.mp3`, scanPathId: music, artistId, albumId, addedAt: 1 });
   await recordPlay(db, 'album', albumId, 5);
 

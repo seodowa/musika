@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { openMemoryDb } from '../../../jest/node-sqlite';
-import { libraryChanged, loadLibrary, songCount, useLibrary, type LibraryFilter } from '@/controllers/library';
+import { albumArtists, libraryChanged, loadLibrary, songCount, useLibrary, type LibraryFilter } from '@/controllers/library';
 import { findOrCreateAlbum } from '@/models/albums';
 import { findOrCreateArtist } from '@/models/artists';
 import type { Db } from '@/models/db';
@@ -25,7 +25,7 @@ beforeEach(async () => {
 
 async function seed() {
   const artistId = await findOrCreateArtist(mockDb, 'Northbound Static');
-  const albumId = await findOrCreateAlbum(mockDb, 'Low Tide', artistId);
+  const albumId = await findOrCreateAlbum(mockDb, 'Low Tide');
   const glass = await addSong(mockDb, {
     source: 'local',
     title: 'Glass Hours',
@@ -49,6 +49,13 @@ test('counts songs in words', () => {
   expect(songCount(42)).toBe('42 songs');
 });
 
+test('names an album’s first artist and counts the rest', () => {
+  expect(albumArtists('Ozzy Osbourne', 1)).toBe('Ozzy Osbourne');
+  expect(albumArtists('Ozzy Osbourne', 2)).toBe('Ozzy Osbourne and 1 other');
+  expect(albumArtists('Ozzy Osbourne', 5)).toBe('Ozzy Osbourne and 4 others');
+  expect(albumArtists(null, 0)).toBeNull();
+});
+
 describe('loadLibrary', () => {
   beforeEach(seed);
 
@@ -63,6 +70,14 @@ describe('loadLibrary', () => {
     expect(await rows('playlists')).toEqual([['playlist', 'Late Drive', '1 song']]);
     expect(await rows('albums')).toEqual([['album', 'Low Tide', 'Northbound Static']]);
     expect(await rows('artists')).toEqual([['artist', 'Northbound Static', '1 song']]);
+  });
+
+  test('an album with several artists names the first and counts the others', async () => {
+    const lowTide = (await findOrCreateAlbum(mockDb, 'Low Tide'))!;
+    const zed = await findOrCreateArtist(mockDb, 'Zed Coast');
+    await addSong(mockDb, { source: 'local', title: 'Undertow', fileUri: 'content://music/undertow.mp3', scanPathId, artistId: zed, albumId: lowTide, addedAt: Date.now() + 1000 });
+
+    expect(await rows('albums')).toEqual([['album', 'Low Tide', 'Northbound Static and 1 other']]);
   });
 
   test('every item has a key that is unique across kinds', async () => {

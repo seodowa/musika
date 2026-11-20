@@ -80,17 +80,45 @@ CREATE INDEX plays_playlist ON plays(playlist_id);
 CREATE INDEX plays_album ON plays(album_id);
 `;
 
-export const MIGRATIONS: readonly string[] = [V1_LIBRARY];
+const V2_ALBUMS_BY_TITLE = `
+CREATE TABLE albums_v2 (
+  id INTEGER PRIMARY KEY,
+  title TEXT NOT NULL,
+  title_key TEXT NOT NULL UNIQUE,
+  artwork_path TEXT,
+  yt_browse_id TEXT UNIQUE
+);
+INSERT INTO albums_v2 (id, title, title_key, artwork_path, yt_browse_id)
+  SELECT id, title, title_key,
+    COALESCE(artwork_path, (SELECT o.artwork_path FROM albums o WHERE o.title_key = a.title_key AND o.artwork_path IS NOT NULL ORDER BY o.id LIMIT 1)),
+    COALESCE(yt_browse_id, (SELECT o.yt_browse_id FROM albums o WHERE o.title_key = a.title_key AND o.yt_browse_id IS NOT NULL ORDER BY o.id LIMIT 1))
+  FROM albums a
+  WHERE id = (SELECT MIN(id) FROM albums o WHERE o.title_key = a.title_key);
+UPDATE songs SET album_id = (SELECT MIN(k.id) FROM albums k JOIN albums o ON o.title_key = k.title_key WHERE o.id = songs.album_id)
+  WHERE album_id IS NOT NULL;
+UPDATE plays SET album_id = (SELECT MIN(k.id) FROM albums k JOIN albums o ON o.title_key = k.title_key WHERE o.id = plays.album_id)
+  WHERE album_id IS NOT NULL;
+DROP TABLE albums;
+ALTER TABLE albums_v2 RENAME TO albums;
+`;
+
+export const MIGRATIONS: readonly string[] = [V1_LIBRARY, V2_ALBUMS_BY_TITLE];
 
 export async function migrate(db: Db, migrations: readonly string[] = MIGRATIONS) {
-  await db.execAsync('PRAGMA foreign_keys = ON;');
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;', []);
   const current = row?.user_version ?? 0;
 
-  for (let version = current + 1; version <= migrations.length; version++) {
-    await inTransaction(db, async () => {
-      await db.execAsync(migrations[version - 1]);
-      await db.execAsync(`PRAGMA user_version = ${version};`);
-    });
+  await db.execAsync('PRAGMA foreign_keys = OFF;');
+  try {
+    for (let version = current + 1; version <= migrations.length; version++) {
+      await inTransaction(db, async () => {
+        await db.execAsync(migrations[version - 1]);
+        const broken = await db.getAllAsync('PRAGMA foreign_key_check;', []);
+        if (broken.length > 0) throw new Error(`Migration ${version} broke ${broken.length} links`);
+        await db.execAsync(`PRAGMA user_version = ${version};`);
+      });
+    }
+  } finally {
+    await db.execAsync('PRAGMA foreign_keys = ON;');
   }
 }

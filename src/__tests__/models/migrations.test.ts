@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from '@jest/globals';
 
 import { openMemoryDb } from '../../../jest/node-sqlite';
-import { migrate } from '@/models/migrations';
+import { migrate, MIGRATIONS } from '@/models/migrations';
 
 let db: ReturnType<typeof openMemoryDb>['db'];
 let raw: ReturnType<typeof openMemoryDb>['raw'];
@@ -30,20 +30,20 @@ function addLocalSong(scanPathId: number, uri = 'content://music/glass-hours.mp3
   );
 }
 
-test('creates the seven library tables and records version 1', () => {
+test('creates the seven library tables and records the latest version', () => {
   const tables = raw
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
     .all()
     .map((row) => (row as { name: string }).name);
 
   expect(tables).toEqual(['albums', 'artists', 'playlist_songs', 'playlists', 'plays', 'scan_paths', 'songs']);
-  expect(version()).toBe(1);
+  expect(version()).toBe(MIGRATIONS.length);
 });
 
 test('running again changes nothing', async () => {
   await migrate(db);
 
-  expect(version()).toBe(1);
+  expect(version()).toBe(MIGRATIONS.length);
 });
 
 test('a failed migration is rolled back and keeps the old version', async () => {
@@ -142,12 +142,43 @@ describe('songs', () => {
   });
 });
 
-test('an album title is unique per artist, including albums with no artist', () => {
-  const insert = (artistId: number | null) =>
-    run("INSERT INTO albums (title, title_key, artist_id) VALUES ('Low Tide', 'low tide', ?)", artistId);
+test('an album title is unique, whatever its artists', () => {
+  const insert = () => run("INSERT INTO albums (title, title_key) VALUES ('Low Tide', 'low tide')");
 
-  insert(null);
-  expect(() => insert(null)).toThrow(/UNIQUE/);
+  insert();
+  expect(() => insert()).toThrow(/UNIQUE/);
+});
+
+test('version 2 merges albums that share a title, keeping their songs and plays', async () => {
+  const old = openMemoryDb();
+  await migrate(old.db, MIGRATIONS.slice(0, 1));
+  const sql = (text: string) => old.raw.prepare(text).run();
+  sql("INSERT INTO scan_paths (id, uri, added_at) VALUES (1, 'content://music', 1)");
+  sql("INSERT INTO artists (id, name, name_key) VALUES (1, 'Ozzy Osbourne', 'ozzy osbourne'), (2, 'Metallica', 'metallica')");
+  sql(`INSERT INTO albums (id, title, title_key, artist_id, artwork_path) VALUES
+    (1, 'Download', 'download', 1, NULL), (2, 'Download', 'download', 2, 'file:///art/download.jpg'), (3, 'Aura', 'aura', NULL, NULL)`);
+  sql(`INSERT INTO songs (id, title, title_key, artist_id, album_id, source, file_uri, scan_path_id, added_at) VALUES
+    (1, 'Crazy Train', 'crazy train', 1, 1, 'local', 'content://music/a.mp3', 1, 1),
+    (2, 'Orion', 'orion', 2, 2, 'local', 'content://music/b.mp3', 1, 2),
+    (3, 'Aura', 'aura', NULL, 3, 'local', 'content://music/c.mp3', 1, 3)`);
+  sql('INSERT INTO plays (played_at, album_id) VALUES (5, 2)');
+
+  await migrate(old.db);
+
+  const all = (text: string) => old.raw.prepare(text).all();
+  expect((old.raw.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(2);
+  expect(all('SELECT * FROM albums ORDER BY id')).toEqual([
+    { id: 1, title: 'Download', title_key: 'download', artwork_path: 'file:///art/download.jpg', yt_browse_id: null },
+    { id: 3, title: 'Aura', title_key: 'aura', artwork_path: null, yt_browse_id: null },
+  ]);
+  expect(all('SELECT id, album_id FROM songs ORDER BY id')).toEqual([
+    { id: 1, album_id: 1 },
+    { id: 2, album_id: 1 },
+    { id: 3, album_id: 3 },
+  ]);
+  expect(all('SELECT album_id FROM plays')).toEqual([{ album_id: 1 }]);
+  expect(all('PRAGMA foreign_key_check')).toEqual([]);
+  expect(all('PRAGMA foreign_keys')).toEqual([{ foreign_keys: 1 }]);
 });
 
 test('a play points at exactly one song, playlist or album', () => {

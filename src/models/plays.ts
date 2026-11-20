@@ -1,3 +1,4 @@
+import { ALBUM_ARTISTS } from '@/models/albums';
 import type { Db } from '@/models/db';
 
 export const RECENTLY_PLAYED_LIMIT = 10;
@@ -44,7 +45,8 @@ export async function listRecentlyPlayed(db: Db, limit = RECENTLY_PLAYED_LIMIT):
      LEFT JOIN artists sa ON sa.id = s.artist_id
      LEFT JOIN playlists pl ON r.kind = 'playlist' AND pl.id = r.item_id
      LEFT JOIN albums al ON r.kind = 'album' AND al.id = r.item_id
-     LEFT JOIN artists aa ON aa.id = al.artist_id
+     LEFT JOIN (${ALBUM_ARTISTS}) ala ON ala.album_id = al.id
+     LEFT JOIN artists aa ON aa.id = ala.first_artist_id
      ORDER BY r.playedAt DESC`,
     [limit],
   );

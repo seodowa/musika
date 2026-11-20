@@ -52,44 +52,29 @@ describe('findOrCreateArtist', () => {
 });
 
 describe('findOrCreateAlbum', () => {
-  test('creates an album once per artist and reuses it', async () => {
-    const artistId = await findOrCreateArtist(db, 'Northbound Static');
-    const first = await findOrCreateAlbum(db, 'Low Tide', artistId);
+  test('creates an album once and reuses it', async () => {
+    const first = await findOrCreateAlbum(db, 'Low Tide');
 
-    expect(await findOrCreateAlbum(db, ' low  tide ', artistId)).toBe(first);
-    expect(count('albums')).toBe(1);
-  });
-
-  test('the same title by different artists is two albums', async () => {
-    const a = await findOrCreateArtist(db, 'Northbound Static');
-    const b = await findOrCreateArtist(db, 'Zed Coast');
-
-    expect(await findOrCreateAlbum(db, 'Low Tide', a)).not.toBe(await findOrCreateAlbum(db, 'Low Tide', b));
-  });
-
-  test('an album with no artist is reused too', async () => {
-    const first = await findOrCreateAlbum(db, 'Untitled Mixes', null);
-
-    expect(await findOrCreateAlbum(db, 'Untitled Mixes', null)).toBe(first);
+    expect(await findOrCreateAlbum(db, ' low  tide ')).toBe(first);
     expect(count('albums')).toBe(1);
   });
 
   test('a blank or missing title means no album', async () => {
-    expect(await findOrCreateAlbum(db, '', null)).toBeNull();
-    expect(await findOrCreateAlbum(db, null, null)).toBeNull();
+    expect(await findOrCreateAlbum(db, '')).toBeNull();
+    expect(await findOrCreateAlbum(db, null)).toBeNull();
     expect(count('albums')).toBe(0);
   });
 
   test('a known YouTube browse id wins over the title', async () => {
-    const id = await findOrCreateAlbum(db, 'Low Tide', null, { ytBrowseId: 'MPREb_1' });
+    const id = await findOrCreateAlbum(db, 'Low Tide', { ytBrowseId: 'MPREb_1' });
 
-    expect(await findOrCreateAlbum(db, 'Low Tide (Deluxe)', null, { ytBrowseId: 'MPREb_1' })).toBe(id);
+    expect(await findOrCreateAlbum(db, 'Low Tide (Deluxe)', { ytBrowseId: 'MPREb_1' })).toBe(id);
     expect(count('albums')).toBe(1);
   });
 
   test('fills in missing artwork and browse id without overwriting what is there', async () => {
-    const id = await findOrCreateAlbum(db, 'Low Tide', null, { artworkPath: 'file:///art/first.jpg' });
-    await findOrCreateAlbum(db, 'Low Tide', null, { artworkPath: 'file:///art/second.jpg', ytBrowseId: 'MPREb_1' });
+    const id = await findOrCreateAlbum(db, 'Low Tide', { artworkPath: 'file:///art/first.jpg' });
+    await findOrCreateAlbum(db, 'Low Tide', { artworkPath: 'file:///art/second.jpg', ytBrowseId: 'MPREb_1' });
 
     expect(raw.prepare('SELECT artwork_path, yt_browse_id FROM albums WHERE id = ?').get(id)).toEqual({
       artwork_path: 'file:///art/first.jpg',

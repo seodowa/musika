@@ -1,19 +1,38 @@
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Artwork } from '@/components/artwork';
 import { SCREEN_GUTTER } from '@/components/screen';
-import { Touchable } from '@/components/touchable';
 import { Palette, Radius, Space, Type } from '@/constants/design';
 import type { PlayKind, RecentItem } from '@/models/plays';
 
 const KIND_LABEL: Record<PlayKind, string> = { song: 'Song', playlist: 'Playlist', album: 'Album' };
 const GAP = 13;
 const VISIBLE = 3;
+const PRESS_INSET = 2;
 
 type Props = {
   items: RecentItem[];
   onPress?: (item: RecentItem) => void;
 };
+
+type TileProps = { label: string; width: number; onPress: () => void; children: ReactNode };
+
+function PressableTile({ label, width, onPress, children }: TileProps) {
+  const [pressed, setPressed] = useState(false);
+  const scale = (width - PRESS_INSET * 2) / width;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      style={[styles.tile, { width }, pressed && { transform: [{ scale }] }]}>
+      {children}
+    </Pressable>
+  );
+}
 
 export function RecentlyPlayed({ items, onPress }: Props) {
   const { width } = useWindowDimensions();
@@ -48,14 +67,9 @@ export function RecentlyPlayed({ items, onPress }: Props) {
           );
           const label = `${item.title}, ${kind}`;
           return onPress ? (
-            <Touchable
-              key={`${item.kind}-${item.id}`}
-              accessibilityRole="button"
-              accessibilityLabel={label}
-              onPress={() => onPress(item)}
-              style={[styles.tile, { width: tile }]}>
+            <PressableTile key={`${item.kind}-${item.id}`} label={label} width={tile} onPress={() => onPress(item)}>
               {body}
-            </Touchable>
+            </PressableTile>
           ) : (
             <View key={`${item.kind}-${item.id}`} accessible accessibilityLabel={label} style={[styles.tile, { width: tile }]}>
               {body}

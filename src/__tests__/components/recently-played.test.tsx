@@ -1,5 +1,6 @@
 import { expect, jest, test } from '@jest/globals';
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { RecentlyPlayed } from '@/components/recently-played';
 import type { RecentItem } from '@/models/plays';
@@ -35,4 +36,19 @@ test('opens the pressed item', async () => {
   await user.press(screen.getByRole('button', { name: 'Low Tide, Album' }));
 
   expect(onPress).toHaveBeenCalledWith(ITEMS[1]);
+});
+
+test('a tile shrinks while it is held, instead of changing colour', async () => {
+  await render(<RecentlyPlayed items={ITEMS} onPress={() => {}} />);
+  const tile = screen.getByRole('button', { name: 'Glass Hours, Song' });
+  const style = () => StyleSheet.flatten(tile.props.style);
+
+  await fireEvent(tile, 'pressIn');
+  const scale = (style().transform as { scale: number }[])[0].scale;
+  expect(scale).toBeLessThan(1);
+  expect(scale).toBeGreaterThan(0.9);
+  expect(style().backgroundColor).toBeUndefined();
+
+  await fireEvent(tile, 'pressOut');
+  expect(style().transform).toBeUndefined();
 });

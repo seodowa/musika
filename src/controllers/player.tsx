@@ -148,6 +148,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   return <PlayerContext.Provider value={usePlayerState()}>{children}</PlayerContext.Provider>;
 }
 
+export function useMiniPlayerShown(): boolean {
+  return Boolean(useContext(PlayerContext)?.current);
+}
+
 export function usePlayer(): Player {
   const player = useContext(PlayerContext);
   if (!player) throw new Error('usePlayer needs a PlayerProvider');

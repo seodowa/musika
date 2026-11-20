@@ -2,8 +2,10 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MINI_PLAYER_CLEARANCE } from '@/components/mini-player';
 import { TAB_BAR_CLEARANCE } from '@/components/pill-tab-bar';
 import { Palette, Space, Type } from '@/constants/design';
+import { useMiniPlayerShown } from '@/controllers/player';
 
 export const SCREEN_GUTTER = Space.xl;
 
@@ -17,11 +19,13 @@ type Props = {
 
 export function Screen({ title, eyebrow, withTabBar = true, action, children }: Props) {
   const insets = useSafeAreaInsets();
+  const miniPlayer = useMiniPlayerShown();
+  const bottomBars = withTabBar ? TAB_BAR_CLEARANCE + (miniPlayer ? MINI_PLAYER_CLEARANCE : 0) : 0;
   return (
     <View
       style={[
         styles.screen,
-        { paddingTop: insets.top, paddingBottom: insets.bottom + (withTabBar ? TAB_BAR_CLEARANCE : 0) },
+        { paddingTop: insets.top, paddingBottom: insets.bottom + bottomBars },
       ]}>
       <View style={styles.header}>
         <View style={styles.headings}>

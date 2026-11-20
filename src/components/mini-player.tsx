@@ -14,6 +14,8 @@ type Props = {
 };
 
 export const MINI_PLAYER_HEIGHT = 60;
+export const MINI_PLAYER_GAP = 12;
+export const MINI_PLAYER_CLEARANCE = MINI_PLAYER_HEIGHT + MINI_PLAYER_GAP;
 
 export function MiniPlayer({ title, artist, artworkPath, playing, progress, onToggle }: Props) {
   const artistName = artist ?? 'Unknown artist';

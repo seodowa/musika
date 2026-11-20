@@ -1,8 +1,10 @@
 import { Tabs, type BottomTabBarProps } from 'expo-router/tabs';
 import { StyleSheet, View } from 'react-native';
 
-import { PillTabBar, TAB_BAR_GAP, type TabName } from '@/components/pill-tab-bar';
-import { Palette } from '@/constants/design';
+import { MINI_PLAYER_GAP, MiniPlayer } from '@/components/mini-player';
+import { PillTabBar, TAB_BAR_CLEARANCE, TAB_BAR_GAP, type TabName } from '@/components/pill-tab-bar';
+import { Palette, Space } from '@/constants/design';
+import { PlayerProvider, usePlayer } from '@/controllers/player';
 
 const ROUTE_FOR_TAB: Record<TabName, string> = {
   library: 'index',
@@ -15,6 +17,23 @@ const TAB_FOR_ROUTE: Partial<Record<string, TabName>> = {
   search: 'search',
   profile: 'profile',
 };
+
+function NowPlayingBar({ bottom }: { bottom: number }) {
+  const { current, playing, position, duration, toggle } = usePlayer();
+  if (!current) return null;
+  return (
+    <View style={[styles.miniPlayer, { bottom }]}>
+      <MiniPlayer
+        title={current.title}
+        artist={current.artistName}
+        artworkPath={current.artworkPath}
+        playing={playing}
+        progress={duration > 0 ? position / duration : 0}
+        onToggle={toggle}
+      />
+    </View>
+  );
+}
 
 function AppTabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const focused = state.routes[state.index];
@@ -29,27 +48,33 @@ function AppTabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps)
   };
 
   return (
-    <View pointerEvents="box-none" style={[styles.dock, { bottom: insets.bottom + TAB_BAR_GAP }]}>
-      <PillTabBar active={active} onSelect={select} />
-    </View>
+    <>
+      <NowPlayingBar bottom={insets.bottom + TAB_BAR_CLEARANCE + MINI_PLAYER_GAP} />
+      <View pointerEvents="box-none" style={[styles.dock, { bottom: insets.bottom + TAB_BAR_GAP }]}>
+        <PillTabBar active={active} onSelect={select} />
+      </View>
+    </>
   );
 }
 
 export default function AppTabs() {
   return (
-    <Tabs
-      tabBar={(props) => <AppTabBar {...props} />}
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: Palette.background } }}>
-      <Tabs.Screen name="index" />
-      <Tabs.Screen name="search" />
-      <Tabs.Screen name="profile" />
-      <Tabs.Screen name="local-folders" />
-      <Tabs.Screen name="debug-tags" />
-    </Tabs>
+    <PlayerProvider>
+      <Tabs
+        tabBar={(props) => <AppTabBar {...props} />}
+        screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: Palette.background } }}>
+        <Tabs.Screen name="index" />
+        <Tabs.Screen name="search" />
+        <Tabs.Screen name="profile" />
+        <Tabs.Screen name="local-folders" />
+        <Tabs.Screen name="debug-tags" />
+      </Tabs>
+    </PlayerProvider>
   );
 }
 
 const styles = StyleSheet.create({
+  miniPlayer: { position: 'absolute', left: Space.xl, right: Space.xl },
   dock: {
     position: 'absolute',
     left: 0,

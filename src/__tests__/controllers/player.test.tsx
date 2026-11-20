@@ -3,92 +3,16 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { requestNotificationPermissionsAsync, setAudioModeAsync } from 'expo-audio';
 import type { ReactNode } from 'react';
 
+import { fakeAudio, type FakePlaylist } from '../../../jest/fake-audio';
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import { PlayerProvider, usePlayer } from '@/controllers/player';
 import type { Db } from '@/models/db';
 import { migrate } from '@/models/migrations';
 import type { SongRow } from '@/models/songs';
 
-type Source = { uri: string };
-
-class FakePlaylist {
-  sources: Source[] = [];
-  currentIndex = 0;
-  playing = false;
-  loop = 'none';
-  listeners = new Set<() => void>();
-  setActiveForLockScreen = jest.fn();
-  updateLockScreenMetadata = jest.fn();
-  clear = jest.fn(() => {
-    this.sources = [];
-    this.currentIndex = 0;
-    this.emit();
-  });
-  add(source: Source) {
-    this.sources.push(source);
-  }
-  insert(source: Source, index: number) {
-    this.sources.splice(index, 0, source);
-    if (index <= this.currentIndex) this.currentIndex++;
-  }
-  remove(index: number) {
-    this.sources.splice(index, 1);
-    if (index < this.currentIndex) this.currentIndex--;
-  }
-  skipTo = jest.fn((index: number) => {
-    this.currentIndex = index;
-    this.emit();
-  });
-  play() {
-    this.playing = true;
-    this.emit();
-  }
-  pause() {
-    this.playing = false;
-    this.emit();
-  }
-  next() {
-    if (this.currentIndex < this.sources.length - 1) this.currentIndex++;
-    this.emit();
-  }
-  previous() {
-    if (this.currentIndex > 0) this.currentIndex--;
-    this.emit();
-  }
-  emit() {
-    this.listeners.forEach((listener) => listener());
-  }
-}
-
 let mockDb: Db;
-let mockPlaylist: FakePlaylist;
 
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
-jest.mock('expo-audio', () => {
-  const { useEffect, useState } = jest.requireActual<typeof import('react')>('react');
-  const snapshot = () => ({
-    currentIndex: mockPlaylist.currentIndex,
-    playing: mockPlaylist.playing,
-    currentTime: 0,
-    duration: 0,
-  });
-  return {
-    useAudioPlaylist: () => mockPlaylist,
-    useAudioPlaylistStatus: () => {
-      const [status, setStatus] = useState(snapshot);
-      useEffect(() => {
-        const listener = () => setStatus(snapshot());
-        mockPlaylist.listeners.add(listener);
-        return () => {
-          mockPlaylist.listeners.delete(listener);
-        };
-      }, []);
-      return status;
-    },
-    setAudioModeAsync: jest.fn(async () => {}),
-    requestNotificationPermissionsAsync: jest.fn(async () => ({ granted: true })),
-  };
-});
 
 const songs: SongRow[] = ['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember'].map((title, i) => ({
   id: i + 1,
@@ -102,8 +26,9 @@ const songs: SongRow[] = ['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember'].map((
 
 const titles = () => mockPlaylist.sources.map((s) => s.uri.split('/').pop()!.replace('.mp3', ''));
 
+let mockPlaylist: FakePlaylist;
+
 beforeEach(async () => {
-  mockPlaylist = new FakePlaylist();
   ({ db: mockDb } = openMemoryDb());
   await migrate(mockDb);
   const scan = Number((await mockDb.runAsync("INSERT INTO scan_paths (uri, added_at) VALUES ('content://music', 1)", [])).lastInsertRowId);
@@ -120,6 +45,7 @@ const wrapper = ({ children }: { children: ReactNode }) => <PlayerProvider>{chil
 
 async function startPlayer() {
   const hook = await renderHook(() => usePlayer(), { wrapper });
+  mockPlaylist = fakeAudio.latest!;
   return hook.result;
 }
 

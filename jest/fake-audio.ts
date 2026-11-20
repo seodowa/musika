@@ -1,0 +1,83 @@
+import { jest } from '@jest/globals';
+import { useEffect, useState } from 'react';
+
+type Source = { uri: string };
+
+export class FakePlaylist {
+  sources: Source[] = [];
+  currentIndex = 0;
+  playing = false;
+  loop = 'none';
+  listeners = new Set<() => void>();
+  setActiveForLockScreen = jest.fn();
+  updateLockScreenMetadata = jest.fn();
+  clear = jest.fn(() => {
+    this.sources = [];
+    this.currentIndex = 0;
+    this.emit();
+  });
+  add(source: Source) {
+    this.sources.push(source);
+  }
+  insert(source: Source, index: number) {
+    this.sources.splice(index, 0, source);
+    if (index <= this.currentIndex) this.currentIndex++;
+  }
+  remove(index: number) {
+    this.sources.splice(index, 1);
+    if (index < this.currentIndex) this.currentIndex--;
+  }
+  skipTo = jest.fn((index: number) => {
+    this.currentIndex = index;
+    this.emit();
+  });
+  play() {
+    this.playing = true;
+    this.emit();
+  }
+  pause() {
+    this.playing = false;
+    this.emit();
+  }
+  next() {
+    if (this.currentIndex < this.sources.length - 1) this.currentIndex++;
+    this.emit();
+  }
+  previous() {
+    if (this.currentIndex > 0) this.currentIndex--;
+    this.emit();
+  }
+  emit() {
+    this.listeners.forEach((listener) => listener());
+  }
+}
+
+export const fakeAudio = { latest: null as FakePlaylist | null };
+
+const snapshot = (playlist: FakePlaylist) => ({
+  currentIndex: playlist.currentIndex,
+  playing: playlist.playing,
+  currentTime: 0,
+  duration: 0,
+});
+
+export const expoAudioMock = {
+  useAudioPlaylist: () => {
+    const [playlist] = useState(() => new FakePlaylist());
+    fakeAudio.latest = playlist;
+    return playlist;
+  },
+  useAudioPlaylistStatus: (playlist: FakePlaylist) => {
+    const [status, setStatus] = useState(() => snapshot(playlist));
+    useEffect(() => {
+      const listener = () => setStatus(snapshot(playlist));
+      playlist.listeners.add(listener);
+      return () => {
+        playlist.listeners.delete(listener);
+      };
+    }, [playlist]);
+    return status;
+  },
+  setAudioModeAsync: jest.fn(async () => {}),
+  requestNotificationPermissionsAsync: jest.fn(async () => ({ granted: true })),
+};

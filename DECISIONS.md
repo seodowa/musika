@@ -4,6 +4,11 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-20
 
+- **Playback uses `expo-audio`'s native playlist (`useAudioPlaylist`).** Reason: it moves to the next track and handles lock-screen controls natively, which keeps working while Android pauses JavaScript in the background. Made by: agent, approved by user.
+- **Tapping a song plays the Songs list in its current sort from that song. Repeat cycles off, all, one. Shuffle plays the chosen song first, then the rest in random order; toggling it while playing reorders the upcoming songs without restarting the current one.** Made by: user (behaviour), agent (details).
+- **The app asks for notification permission the first time a song plays,** so Android 13+ shows the playback notification with its controls. Made by: user.
+- **The mini player does nothing when tapped until Now playing is built.** Made by: user.
+
 - **Albums are one per title, whatever their artists, and an album's artists come from its songs.** `albums.artist_id` is dropped (migration 2 merges albums that shared a title). The Albums list shows the artist of the album's earliest-added song, then "and N others" for the rest. Reason: "Download" and similar albums were split into one row per artist. Made by: user (merge and subtitle), agent (artists from songs, approved by user).
 - **Migrations run with foreign keys off and check them before committing.** Reason: rebuilding a table otherwise sets songs' album to null and deletes plays. Made by: agent.
 

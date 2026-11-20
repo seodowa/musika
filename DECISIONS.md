@@ -4,6 +4,10 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-20
 
+- **Local folders are added with the system folder picker; the app requests no storage permission.** The picker gives lasting read access to the chosen folder only. Reason: SECURITY.md (prefer system pickers over broad permissions). Made by: agent.
+- **The Local folders screen is reached from a "Local folders" link on Profile and lists each folder with its song count and Scan and Remove buttons.** Removing asks first, because it also takes the folder's songs out of playlists and Recently played; the files stay on the phone. Made by: agent, for the user's review.
+- **Scanning picks up mp3, m4a, aac, flac, ogg, opus and wav files, skips hidden files and folders, and goes at most 12 folders deep. Untagged files are named after the file.** Made by: agent.
+
 - **Until further notice, several components may be built per run and each is committed on its own without asking, once tests, type-check and lint pass.** Overrides the AGENTS.md "one component per run" and "ask before committing" rules for now. Made by: user.
 - **"Recently played" is a sideways-scrolling row with three square tiles visible, instead of the design's fixed 3-column grid.** Reason: it holds up to 10 items. Tiles show the item's kind (Song, Playlist, Album) under the title, as the design does. Made by: agent, for the user's review.
 - **Library list rows have no "More options" button until there are actions for it.** Made by: agent, for the user's review.

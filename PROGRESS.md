@@ -1,5 +1,18 @@
 # Progress
 
+## 2026-11-20 · Local folder scanner
+
+- Done (one commit each):
+  - `src/models/scan-paths.ts`: `addScanPath` (find or create by address), `listScanPaths` (with song counts), `removeScanPath` (its songs go too), `folderName` (readable name from a folder address).
+  - `src/controllers/folder-sync.ts` `syncScanPath`: adds a folder's new audio files with tags, artists and albums (named after the file when untagged), deletes songs whose files are gone, skips files already in the library, counts unreadable files instead of stopping.
+  - `src/models/audio-files.ts` `findAudioFiles`: mp3, m4a, aac, flac, ogg, opus and wav in a folder and its subfolders, skipping hidden entries, at most 12 folders deep. Holds the `AudioFile` type.
+  - `src/controllers/local-folders.ts` (`useLocalFolders`, `scanSummary`) and `src/app/local-folders.tsx`: the Local folders screen, opened from a "Local folders" link on Profile. Add a folder with the system folder picker (no storage permission; the picker grants lasting read access to that folder only), scan a folder again, or remove it after a confirmation that says its songs leave the library, playlists and Recently played while the files stay. A spoken status line reports results ("Added 12 songs from Music."), unreadable folders and picker failures; cancelling the picker is silent.
+  - Tests: `scan-paths.test.ts` (7), `folder-sync.test.ts` (6), `audio-files.test.ts` (4), `app/local-folders.test.tsx` (9, the real screen on real SQLite with the picker, file system and tag reader mocked).
+- Verified: `npm test` 147 passed. `npx tsc --noEmit` and `npx expo lint` show only the known template errors. `npx expo export --platform android` bundles with no errors.
+- Not done / known issues: not run on the phone, so the folder picker, persistent folder access and `Directory.list()` on real Android storage are unproven; the picker-cancel error code (`ERR_PICKER_CANCELLED`) is inferred from the native exception name, with a message fallback. Listing runs on the JS thread, so a very large folder may pause the app while it is walked. Removing a folder doesn't release Android's lasting access grant. Picking a folder and also one inside it gives different file addresses, so the same file could be added twice. Tag reading still covers title, artist and album only (no duration, artwork or album artist). Scans only happen when asked; nothing rescans on app start.
+- Next: try the scanner on the phone (add the Music folder, then check Library), then the mini player and playback.
+- Blocked on: nothing.
+
 ## 2026-11-20 · Library shows real data
 
 - Done (one commit each; the user lifted the one-component-per-run and ask-before-commit rules until further notice):

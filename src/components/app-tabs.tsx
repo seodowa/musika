@@ -43,6 +43,7 @@ export default function AppTabs() {
       <Tabs.Screen name="index" />
       <Tabs.Screen name="search" />
       <Tabs.Screen name="profile" />
+      <Tabs.Screen name="local-folders" />
       <Tabs.Screen name="debug-tags" />
     </Tabs>
   );

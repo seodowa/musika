@@ -4,6 +4,8 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-20
 
+- **The debug tag screen redirects to Library in release builds.** Reason: it is a dev tool and the route was still reachable by deep link. Made by: agent, from a code review the user asked to fix.
+
 - **The navigation theme is always dark, built from the design palette, whatever the phone's light/dark setting.** Reason: the design is dark only, and the light theme's near-white background flashed between screens. Made by: agent, after the user reported the flash.
 
 - **Library is the `index` route; Search and Profile are `search` and `profile`. The template Explore screen is deleted.** Made by: user.

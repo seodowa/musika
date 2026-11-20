@@ -1,5 +1,6 @@
 import { expect, jest, test } from '@jest/globals';
 import { render, screen, userEvent } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { PillTabBar } from '@/components/pill-tab-bar';
 
@@ -37,4 +38,12 @@ test('listens to every tab’s layout, not just the active one', async () => {
   for (const tab of screen.getAllByRole('tab')) {
     expect(tab.props.onLayout).toEqual(expect.any(Function));
   }
+});
+
+test('lets the bar grow past its design width when text is scaled up', async () => {
+  await render(<PillTabBar active="library" onSelect={() => {}} />);
+
+  const style = StyleSheet.flatten(screen.getAllByRole('tab')[0].parent?.props.style);
+  expect(style.width).toBeUndefined();
+  expect(style.minWidth).toBe(225);
 });

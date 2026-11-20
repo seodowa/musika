@@ -1,4 +1,5 @@
 import { File } from 'expo-file-system';
+import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,6 +20,8 @@ const FIELDS: { key: keyof AudioTags; label: string }[] = [
 export default function DebugTagsScreen() {
   const [result, setResult] = useState<Result | null>(null);
 
+  if (!__DEV__) return <Redirect href="/" />;
+
   async function pickAndRead() {
     try {
       const picked = await File.pickFileAsync({ mimeTypes: ['audio/*'] });
@@ -32,6 +35,12 @@ export default function DebugTagsScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.content}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.navigate('/profile')}
+          style={styles.back}>
+          <ThemedText type="smallBold">Back to Profile</ThemedText>
+        </Pressable>
         <ThemedText type="subtitle" accessibilityRole="header">
           Tag reader
         </ThemedText>
@@ -57,6 +66,7 @@ export default function DebugTagsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { flex: 1, padding: Spacing.three, gap: Spacing.three },
+  back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   button: {
     minHeight: 44,
     justifyContent: 'center',

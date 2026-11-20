@@ -1,7 +1,7 @@
 import { Tabs, type BottomTabBarProps } from 'expo-router/tabs';
 import { StyleSheet, View } from 'react-native';
 
-import { PillTabBar, type TabName } from '@/components/pill-tab-bar';
+import { PillTabBar, TAB_BAR_GAP, type TabName } from '@/components/pill-tab-bar';
 import { Palette } from '@/constants/design';
 
 const ROUTE_FOR_TAB: Record<TabName, string> = {
@@ -10,23 +10,26 @@ const ROUTE_FOR_TAB: Record<TabName, string> = {
   profile: 'profile',
 };
 
-const TAB_FOR_ROUTE = Object.fromEntries(
-  Object.entries(ROUTE_FOR_TAB).map(([tab, route]) => [route, tab as TabName]),
-);
+const TAB_FOR_ROUTE: Partial<Record<string, TabName>> = {
+  index: 'library',
+  search: 'search',
+  profile: 'profile',
+};
 
-const BAR_BOTTOM_GAP = 24;
-
-function AppTabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
-  const active = TAB_FOR_ROUTE[state.routes[state.index].name];
+function AppTabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
+  const focused = state.routes[state.index];
+  const active = TAB_FOR_ROUTE[focused.name];
   if (!active) return null;
 
   const select = (tab: TabName) => {
     const route = state.routes.find((r) => r.name === ROUTE_FOR_TAB[tab]);
-    if (route) navigateToTab(route.key);
+    if (!route) return;
+    const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+    if (route.key !== focused.key && !event.defaultPrevented) navigateToTab(route.key);
   };
 
   return (
-    <View pointerEvents="box-none" style={[styles.dock, { bottom: insets.bottom + BAR_BOTTOM_GAP }]}>
+    <View pointerEvents="box-none" style={[styles.dock, { bottom: insets.bottom + TAB_BAR_GAP }]}>
       <PillTabBar active={active} onSelect={select} />
     </View>
   );

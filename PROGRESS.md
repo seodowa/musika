@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-20 · Library refresh after a scan
+
+- Done: `libraryChanged()` in `src/controllers/library.ts` makes every mounted `useLibrary` reload; `src/controllers/local-folders.ts` calls it when a scan or removal finishes. Leaving Local folders mid-scan had shown a Library snapshot without the songs and tags saved afterwards. Separately, `readTags` (`src/models/audio-tags.ts`) now reads the whole file (up to 64 MB) when the first 256 KB doesn't parse, for tags with large cover art.
+- Verified: `npm test` 181 passed. Lint and type-check show only the known template errors. On the phone, a `[tags]` log showed tags are read from scanned files (untagged `ezmp3.cc` files return none), and artists and albums appeared after a cold restart.
+- Not done / known issues: the refresh fix itself is not yet checked on the phone. None of the phone's files needed the whole-file read.
+- Next: check on the phone that Library updates when a scan finishes, then the mini player and playback.
+- Blocked on: nothing.
+
 ## 2026-11-20 · Code review fixes
 
 - Done (one commit each, with a test that fails on the old code): `folderName` no longer throws on a stray `%` (`src/models/scan-paths.ts`); saving or removing a folder reports failures (`src/controllers/local-folders.ts`); a folder inside or around one already added is refused with a message (`isInside`); `findAudioFiles` is async and yields before each folder so "Scanning…" shows (`src/models/audio-files.ts`); `inTransaction` keeps the original error when ROLLBACK fails (`src/models/db.ts`); Library loads once on open instead of twice (`src/app/index.tsx`); artists and albums with no songs are deleted after a sync or folder removal, which also drops their plays (`removeEmptyAlbumsAndArtists` in `src/models/albums.ts`); Local folders sends Android back to Profile, clears its status when left, and has no tab bar padding (`Screen` `withTabBar`).

@@ -20,7 +20,7 @@ jest.mock('@/controllers/library', () => ({
   }),
 }));
 
-jest.mock('@/controllers/player', () => ({ usePlayer: () => ({ play: () => {} }), useMiniPlayerShown: () => false }));
+jest.mock('@/controllers/player', () => ({ usePlayer: () => ({ play: () => {}, playSong: () => {} }), useMiniPlayerShown: () => false }));
 
 beforeEach(() => {
   mockLoaded = { playlists: { filter: 'playlists', recent: mockRecent, items: [], songs: [] } };

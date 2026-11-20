@@ -9,7 +9,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { libraryChanged } from '@/controllers/library';
 import { recordPlay } from '@/models/plays';
-import type { SongRow } from '@/models/songs';
+import { findSong, type SongRow } from '@/models/songs';
 
 export type Repeat = 'off' | 'all' | 'one';
 
@@ -81,6 +81,14 @@ function usePlayerState() {
     [playlist, shuffle],
   );
 
+  const playSong = useCallback(
+    async (id: number) => {
+      const song = await findSong(db, id);
+      if (song) play([song], 0);
+    },
+    [db, play],
+  );
+
   const setShuffle = useCallback(
     (on: boolean) => {
       setShuffleFlag(on);
@@ -124,13 +132,14 @@ function usePlayerState() {
       shuffle,
       repeat,
       play,
+      playSong,
       toggle,
       next,
       previous,
       setShuffle,
       cycleRepeat,
     }),
-    [current, status.playing, status.currentTime, status.duration, shuffle, repeat, play, toggle, next, previous, setShuffle, cycleRepeat],
+    [current, status.playing, status.currentTime, status.duration, shuffle, repeat, play, playSong, toggle, next, previous, setShuffle, cycleRepeat],
   );
 }
 

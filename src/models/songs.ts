@@ -63,6 +63,10 @@ export const SONG_ROWS = `
   LEFT JOIN artists a ON a.id = s.artist_id
   LEFT JOIN albums al ON al.id = s.album_id`;
 
+export async function findSong(db: Db, id: number): Promise<SongRow | null> {
+  return db.getFirstAsync<SongRow>(`${SONG_ROWS} WHERE s.id = ?`, [id]);
+}
+
 export async function listSongs(db: Db, sort: LibrarySort): Promise<SongRow[]> {
   return db.getAllAsync<SongRow>(
     `${SONG_ROWS}

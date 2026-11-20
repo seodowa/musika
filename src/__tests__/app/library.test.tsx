@@ -172,3 +172,17 @@ test('tapping a song plays the Songs list from that song, in the order shown', a
   expect(playlist.currentIndex).toBe(1);
   expect(playlist.playing).toBe(true);
 });
+
+test('every Recently played tile can be pressed, and a song tile plays that song', async () => {
+  await seed();
+  const glass = (await mockDb.getFirstAsync<{ id: number }>("SELECT id FROM songs WHERE title = 'Glass Hours'", []))!.id;
+  await recordPlay(mockDb, 'song', glass, 20);
+  const user = await openLibrary();
+  await screen.findByRole('header', { name: 'Your playlists' });
+
+  await user.press(screen.getByRole('button', { name: 'Late Drive, Playlist' }));
+  await user.press(screen.getByRole('button', { name: 'Glass Hours, Song' }));
+
+  await waitFor(() => expect(fakeAudio.latest!.playing).toBe(true));
+  expect(fakeAudio.latest!.sources.map((s) => s.uri)).toEqual(['content://music/glass.mp3']);
+});

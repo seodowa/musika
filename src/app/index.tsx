@@ -42,7 +42,7 @@ export default function LibraryScreen() {
   const [filterLabel, setFilterLabel] = useState<FilterLabel>('Playlists');
   const [sortLabel, setSortLabel] = useState<SortLabel>('Recently added');
   const { data, recent, error, reload } = useLibrary(FILTERS[filterLabel], SORTS[sortLabel]);
-  const { play } = usePlayer();
+  const { play, playSong } = usePlayer();
 
   const focusedBefore = useRef(false);
   useFocusEffect(
@@ -55,7 +55,12 @@ export default function LibraryScreen() {
   const header = (
     <View style={styles.header}>
       <FilterChips label="Show" options={FILTER_LABELS} selected={filterLabel} onSelect={setFilterLabel} bleed={SCREEN_GUTTER} />
-      <RecentlyPlayed items={recent} />
+      <RecentlyPlayed
+        items={recent}
+        onPress={(item) => {
+          if (item.kind === 'song') playSong(item.id);
+        }}
+      />
       {data && data.items.length > 0 && (
         <Text accessibilityRole="header" style={styles.sectionTitle}>
           Your {data.filter}

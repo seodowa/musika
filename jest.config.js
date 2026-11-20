@@ -9,6 +9,7 @@ const esmPackages = [
   'media-typer',
   'content-type',
   'win-guid',
+  'standard-navigation',
 ];
 
 module.exports = {

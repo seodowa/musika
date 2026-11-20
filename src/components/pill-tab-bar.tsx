@@ -76,7 +76,7 @@ const TAB_SIZE = 48;
 
 const styles = StyleSheet.create({
   bar: {
-    width: 300,
+    width: 225,
     height: 64,
     borderRadius: Radius.full,
     backgroundColor: Palette.surface,

@@ -1,0 +1,83 @@
+# Progress
+
+## 2026-11-20 · Tab bar review fixes
+
+- Done: fixed all 9 findings from a code review of the tab bar work. `src/components/app-tabs.tsx`: pressing a tab now emits `tabPress` (screens can block it or react to a re-press) and only navigates when the tab isn't already open; `TAB_FOR_ROUTE` is a plain typed object. `src/components/pill-tab-bar.tsx`: tabs slide with the pill's easing; the bar uses `minWidth: 225` so it grows with large font scale; exports `TAB_BAR_GAP` and `TAB_BAR_CLEARANCE`. New `src/components/screen.tsx` (title header, top safe-area padding, bottom padding clear of the floating bar) used by `index.tsx`, `search.tsx`, `profile.tsx`. `src/app/debug-tags.tsx`: "Back to Profile" button, and release builds redirect to Library. `src/components/app-tabs.web.tsx`: tabs are Library, Search, Profile. Tests added for tabPress, the back button, the release redirect, the bar's min width and `Screen`.
+- Verified: `npm test` 29 passed. `npx tsc --noEmit` and `npx expo lint` show only the known template errors. `npx expo export --platform web` builds.
+- Not done / known issues: not checked on the phone. The easing change can't be unit-tested (the Reanimated mock drops animation config). Web tabs not opened in a browser. Android hardware back on the debug screen still goes to Library, not Profile.
+- Next: check the tab bar on the phone, then build the Library screen.
+- Blocked on: nothing.
+
+## 2026-11-20 · Sliding pill in the tab bar
+
+- Done: `src/components/pill-tab-bar.tsx` draws the cream pill as one Reanimated view behind the tabs. Every tab listens to `onLayout`; when the active tab's frame arrives the pill is placed there on first layout and slides there with `withTiming` (240 ms, ease-out cubic) afterwards. Fixed a bug the user saw on the phone where the pill stopped following after 2–3 switches: only the active tab had `onLayout`, and React Native skips a layout event whose frame equals the last one it sent, so a tab returning to its earlier active frame sent nothing. Regression test added (every tab has a layout listener; fails on the old code). The user saw a brief white flash when switching tabs: `src/app/_layout.tsx` used the light `DefaultTheme` when the phone is in light mode, so the navigator's own near-white background could show for a frame. The navigation theme is now always `DarkTheme` with the design colours (background, card, text, border, primary). That alone did not stop it (the user still saw it on every switch). Second fix: the tabs navigator detaches the old screen and attaches the new one, and on Android there can be a frame where neither is attached, so the white Android window background showed through. `_layout.tsx` now wraps everything in a root `View` painted `Palette.background`. No unit test: a one-frame flash can't be caught in Jest. Tabs use `LinearTransition` so they glide as the active tab widens, and the label fades in. Each tab (new `Tab` sub-component) stacks a light and a dark copy of its icon and crossfades them over the same 240 ms, so colours change as the pill arrives. Added `jest/setup.js` (Worklets and Reanimated official mocks, plus a mock of Reanimated's startup module) and `setupFiles` in `jest.config.js`.
+- Verified: `npm test` 22 passed. `npx tsc --noEmit` 1 error, the known one in template `app-tabs.web.tsx`. `npx expo lint` 1 error, the known one in template `use-color-scheme.web.ts`. `npx expo export --platform android` bundles with no errors. The user saw the slide on the phone before the fix.
+- Verified on phone: the user confirmed the white flash is gone after the root `View` fix, and that the pill follows every switch.
+- Not done / known issues: `app.json` still has `"userInterfaceStyle": "automatic"` (system bars and native views can follow light mode); changing it to `"dark"` is build config and needs a new EAS build, so it was not done. The slide is not unit-tested (the Reanimated mock resets shared values every render). The icon size still switches instantly (22 to 20) and the old tab's label disappears at once rather than fading out.
+- Next: build the Library screen.
+- Blocked on: nothing.
+
+## 2026-11-20 · Pill tab bar wired into the layout
+
+- Done: `src/components/app-tabs.tsx` now uses expo-router's JS `Tabs` (`expo-router/tabs`) with `PillTabBar` as its `tabBar`, centered 24 px above the bottom safe-area inset, scenes on the page background. Routes: `index` (Library, placeholder), new `search.tsx` and `profile.tsx` (placeholders), `debug-tags`. The bar hides on routes that are not tabs. Profile shows a dev-only "Tags (debug)" link. Deleted the template `src/app/explore.tsx`; the template `app-tabs.web.tsx` now links Search instead. Test `src/__tests__/components/app-tabs.test.tsx` (3 tests with `renderRouter`: opens on Library, pressing a tab navigates, bar hidden on the debug screen). Added `standard-navigation` (an ESM dependency of expo-router's tabs) to Jest's transform list in `jest.config.js`.
+- Verified: `npm test` 21 passed. `npx tsc --noEmit` 1 error, the known one in template `app-tabs.web.tsx`. `npx expo lint` 1 error, the known one in template `use-color-scheme.web.ts`. `npx expo export --platform android` bundles with no errors.
+- Not done / known issues: not checked on the phone. Screens are placeholders with only a title and no bottom padding for the bar yet. The tab icon PNGs in `assets/images/tabIcons/` and the rest of the template (`theme.ts`, themed components, `.web` files) are unused or template-only and wait for a cleanup.
+- Next: check the tab bar on the phone in the development build, then build the Library screen.
+- Blocked on: nothing.
+
+## 2026-11-20 · Floating pill tab bar and ESLint
+
+- Done: `src/components/pill-tab-bar.tsx` (`PillTabBar`, controlled by `active` and `onSelect`; Library, Search, Profile; inline SVG icons; the active tab is a cream pill with its label). Sizes from the design's Library artboard (300×64 pill, 48×48 tabs). Test `src/__tests__/components/pill-tab-bar.test.tsx` (3 tests: order and screen-reader names, selected state and label, press reports the tab). Set up ESLint with `npx expo lint`: dev dependencies `eslint` ^9 and `eslint-config-expo` ~58.0.4, new `eslint.config.js`. Ran `npm install` on this machine (node_modules was missing).
+- Verified: `npm test` 18 passed. `npx tsc --noEmit` 3 errors, all in template files (`animated-icon.web.tsx`, `app-tabs.web.tsx`, `constants/theme.ts`). `npx expo lint` 1 error, in template file `use-color-scheme.web.ts` (setState in an effect).
+- Not done / known issues: the tab bar is not wired into the layout yet; `app-tabs.tsx` still uses `NativeTabs` with the template's Home and Explore routes. Not checked on the phone. Positioning (24 px above the bottom plus safe-area inset, centered) belongs to the wiring step. `npm audit` reports 22 moderate issues. eslint 9.39.5 is marked deprecated upstream but is what `eslint-config-expo` 58 asks for.
+- Next: wire `PillTabBar` into the layout with Library, Search and Profile routes, replacing the template tabs.
+- Blocked on: nothing.
+
+## 2026-11-20 · Design tokens and fonts
+
+- Done: `src/constants/design.ts` with colors, type styles, radii, spacing, minimum touch target, and `useDesignFonts()` loading Inter 400/500/600 and Montserrat 700/800 (imported per weight). `src/app/_layout.tsx` waits for fonts before rendering, keeping the splash screen up. Test `src/__tests__/constants/design.test.ts` checks WCAG AA contrast for every text/background pair in use and that every type style uses a loaded font.
+- Verified: `npm test` 15 passed. `npx tsc --noEmit` only the known `app-tabs.web.tsx` template error. `npx expo export --platform android` bundles only the 5 font files used.
+- Not done / known issues: no screen uses the tokens yet. Not checked on the phone. Android development build with the new native dependencies still running on EAS.
+- Next: the custom floating pill tab bar from the design, one component with its test.
+- Blocked on: nothing.
+
+## 2026-11-19 · Native dependencies for the UI
+
+- Done: added `react-native-svg` 15.16.0, `expo-sqlite`, `expo-audio`, `expo-asset` (required by `expo-audio`), `expo-network`, `@expo-google-fonts/montserrat`, `@expo-google-fonts/inter`. Configured the `expo-audio` plugin in `app.json` (background playback on, microphone off). Started a new Android development build on EAS.
+- Verified: `npx expo-doctor` 20/20. Android permissions include background media playback and no `RECORD_AUDIO`. `npm test` 8 passed.
+- Not done / known issues: build not yet installed on the phone. Undesigned screens (Profile, Playlist detail, Now playing's Queue and "This phone" tabs) wait for the user's direction.
+- Next: theme tokens and fonts from the design, one component with its test.
+- Blocked on: nothing.
+
+## 2026-11-19 · Tag reader debug screen
+
+- Done: `src/app/debug-tags.tsx` (pick an audio file with the system picker, show its title, artist and album via `readTags`, or the error). Shown as a "Tags (debug)" tab in development builds only (`src/components/app-tabs.tsx`). Test in `src/__tests__/app/debug-tags.test.tsx` (3 tests). Added dev dependencies `@testing-library/react-native`, `test-renderer`, `@babel/plugin-transform-unicode-sets-regex`. Jest maps `.css` imports to `jest/empty-module.js`. Fixed two Hermes compile errors from `file-type`: regex `v` flag (Babel plugin) and a variable `import()` (local plugin `babel/reject-runtime-imports.js`, 2 tests). First Android development build finished on EAS.
+- Verified: `npm test` 8 passed. `npx tsc --noEmit` shows only 1 known template-file error (`app-tabs.web.tsx`). `npx expo export --platform android` produces a Hermes bundle with no errors.
+- Verified on phone: the user picked a real file in the development build and saw its title, artist and album.
+- Not done / known issues: tested by the user with one file; which formats were covered was not reported. Some songs have incomplete or wrong tags in the files themselves. The dev-only tab has no icon.
+- Next: the local folder scanner (`scan_paths` table and scanning a picked folder), as one component with its test.
+- Blocked on: nothing.
+
+## 2026-11-19 · Android development build
+
+- Done: added `expo-dev-client`. Set `com.seodowa.musika` in `app.json` and linked the EAS project `@seodowa/musika` (project ID and owner added to `app.json` by `eas init`). Added `eas.json` with a `development` profile (dev client, internal distribution, APK). EAS generated and stores the Android signing key. Started the first cloud build. Updated the build command in `AGENTS.md`.
+- Verified: `npx expo-doctor` 20/20 checks passed. Build upload succeeded.
+- Not done / known issues: the first cloud build had not finished at commit time. Not yet installed on a phone.
+- Next: a debug screen that runs `readTags` on real files, then test it on a phone with the development build.
+- Blocked on: nothing.
+
+## 2026-11-19 · Local file tag reader
+
+- Done: `src/models/audio-tags.ts` (`readTags` reads the first 256 KB of a file with `expo-file-system` and parses title, artist and album with `music-metadata`, returning no tags when parsing fails; `parseTags` parses bytes). `src/models/audio-tags.test.ts` (3 tests on a hand-built ID3v2.3 tag). Added `jest.config.js`, `babel.config.js`, `npm test` script. New dependencies: `expo-file-system`, `music-metadata`, dev `jest`, `jest-expo`, `@types/jest`, `@babel/plugin-transform-dynamic-import`. Updated test commands in `AGENTS.md`.
+- Verified: `npm test` 3 passed. `npx tsc --noEmit` shows only the 3 known template-file errors.
+- Not done / known issues: not yet run on a phone, so `music-metadata` under Metro and Hermes is still unproven. Tested only with an mp3 tag, not flac or m4a. `npx expo lint` not run (installs ESLint on first use). `npx expo install` fails with an `--allow-scripts` npm error, so packages were installed with `npm install` at SDK-matched versions. `npm audit` reports 3 moderate issues inside `expo` (via `minimatch`).
+- Next: run `readTags` on a phone in a development build against real mp3, flac and m4a files.
+- Blocked on: nothing.
+
+## 2026-11-19 · Project setup and backend skeleton
+
+- Done: filled `AGENTS.md` placeholders (project, stack, commands, generated paths, branch rule). Added `DECISIONS.md`, `OPEN-QUESTIONS.md`, this file. Scaffolded `backend/` (`pyproject.toml`, `.python-version` 3.12, `app/main.py` with `GET /health` and API docs disabled, `tests/test_health.py`, `.env.example`, `.gitignore`).
+- Verified: `cd backend && uv run pytest` 2 passed. `uv run ruff check` and `uv run ruff format --check` clean.
+- Not done / known issues: `npx tsc --noEmit` fails with 3 errors, all in Expo template files (`animated-icon.web.tsx`, `app-tabs.web.tsx`, `constants/theme.ts`) that the planned UI replaces. `npx expo lint` not run because it installs ESLint on first use. App test runner (`jest-expo`) not added yet.
+- Next: add `jest-expo` and the first app component with its test: a device check that `music-metadata` parses tags under Metro and Hermes.
+- Blocked on: nothing.

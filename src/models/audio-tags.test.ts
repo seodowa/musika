@@ -1,0 +1,72 @@
+import { beforeEach, expect, jest, test } from '@jest/globals';
+
+import { parseTags, readTags, TAG_READ_BYTES } from './audio-tags';
+
+const mockHandle = {
+  readBytes: jest.fn<(length: number) => Promise<Uint8Array>>(),
+  close: jest.fn(),
+};
+
+jest.mock('expo-file-system', () => ({
+  File: jest.fn().mockImplementation(() => ({ open: () => mockHandle })),
+}));
+
+function latin1(text: string): number[] {
+  return [...text].map((char) => char.charCodeAt(0));
+}
+
+function textFrame(id: string, text: string): number[] {
+  const body = [0x00, ...latin1(text)];
+  const size = body.length;
+  return [
+    ...latin1(id),
+    (size >>> 24) & 0xff,
+    (size >>> 16) & 0xff,
+    (size >>> 8) & 0xff,
+    size & 0xff,
+    0x00,
+    0x00,
+    ...body,
+  ];
+}
+
+function id3v23(frames: number[][]): Uint8Array {
+  const body = frames.flat();
+  const size = body.length;
+  const syncsafe = [21, 14, 7, 0].map((shift) => (size >>> shift) & 0x7f);
+  return Uint8Array.from([...latin1('ID3'), 0x03, 0x00, 0x00, ...syncsafe, ...body]);
+}
+
+const taggedMp3 = id3v23([
+  textFrame('TIT2', 'Glass Hours'),
+  textFrame('TPE1', 'Northbound Static'),
+  textFrame('TALB', 'Low Tide'),
+]);
+
+beforeEach(() => {
+  mockHandle.readBytes.mockReset();
+  mockHandle.close.mockReset();
+});
+
+test('parseTags reads title, artist and album from an ID3v2.3 tag', async () => {
+  await expect(parseTags(taggedMp3, 'song.mp3')).resolves.toEqual({
+    title: 'Glass Hours',
+    artist: 'Northbound Static',
+    album: 'Low Tide',
+  });
+});
+
+test('readTags reads only the start of the file and closes it', async () => {
+  mockHandle.readBytes.mockResolvedValue(taggedMp3);
+
+  await expect(readTags('file:///music/song.mp3')).resolves.toMatchObject({ title: 'Glass Hours' });
+  expect(mockHandle.readBytes).toHaveBeenCalledWith(TAG_READ_BYTES);
+  expect(mockHandle.close).toHaveBeenCalledTimes(1);
+});
+
+test('readTags returns no tags for unreadable bytes and still closes the file', async () => {
+  mockHandle.readBytes.mockResolvedValue(Uint8Array.from([1, 2, 3, 4]));
+
+  await expect(readTags('file:///music/notes.mp3')).resolves.toEqual({});
+  expect(mockHandle.close).toHaveBeenCalledTimes(1);
+});

@@ -1,0 +1,43 @@
+# Decisions
+
+Newest first. Date, decision, reason, who made it.
+
+## 2026-11-20
+
+- **The debug tag screen redirects to Library in release builds.** Reason: it is a dev tool and the route was still reachable by deep link. Made by: agent, from a code review the user asked to fix.
+
+- **The navigation theme is always dark, built from the design palette, whatever the phone's light/dark setting.** Reason: the design is dark only, and the light theme's near-white background flashed between screens. Made by: agent, after the user reported the flash.
+
+- **Library is the `index` route; Search and Profile are `search` and `profile`. The template Explore screen is deleted.** Made by: user.
+- **The debug tag screen is reached through a dev-only "Tags (debug)" link on Profile, not a tab.** The pill bar keeps the design's three tabs. Made by: user.
+- **Tabs use expo-router's JS `Tabs` with a custom `tabBar`, replacing `NativeTabs`.** The bar is hidden on routes that are not one of the three tabs. Reason: `NativeTabs` draws the platform's own bar and cannot show the design's pill. Made by: agent.
+
+- **App linting uses ESLint 9 with `eslint-config-expo` (flat config in `eslint.config.js`), set up by `npx expo lint`.** Made by: user.
+- **The pill tab bar is 225 dp wide instead of the design's 300 px.** Reason: it has three tabs instead of the design's four (there is no Home tab). Made by: user.
+- **The active tab's cream pill slides between tabs with Reanimated (240 ms ease-out), the other tabs glide with a layout transition, and the icon colours and label fade over the same time.** Reanimated follows the system "reduce motion" setting. Made by: user (sliding pill), agent (timing).
+- **Jest uses Reanimated's and Worklets' official mocks (`jest/setup.js`), with Reanimated's startup module mocked out.** Reason: Reanimated 4.7.1's startup calls `setCSSEventHandler`, which throws under Jest. The mock does not keep shared values between renders, so animation positions are checked on the phone, not in unit tests. Made by: agent.
+
+- **Screens with no design (Profile, Playlist detail, the Queue and "This phone" tabs in Now playing) are designed by the agent from the existing six screens, for the user to review later.** Made by: user.
+- **Muted text is `#8197b3` instead of the design's `#748cab`.** Reason: `#748cab` on the card color `#1d2d44` is 4.02:1, below the 4.5:1 WCAG AA minimum. `#8197b3` is the smallest lightening of the same hue that passes (4.64:1 on cards, 6.19:1 on the page background). Made by: agent.
+- **Design tokens live in `src/constants/design.ts`, separate from the template's `src/constants/theme.ts`.** Reason: template screens still import `theme.ts`; it is removed together with them. Made by: agent.
+
+## 2026-11-19
+
+- **The app does not request microphone access.** `expo-audio` is configured with `microphonePermission: false` and `recordAudioAndroid: false`. Background playback is enabled. Reason: least privilege; the app only plays audio. Made by: agent.
+- **App bundles transform the regex `v` flag with `@babel/plugin-transform-unicode-sets-regex`, and a local Babel plugin (`babel/reject-runtime-imports.js`) replaces variable `import()` calls inside `file-type` with a rejected promise.** Reason: `file-type`, a dependency of `music-metadata`, uses both, and Hermes cannot compile them. The variable `import()` is only in Node-only code the app never calls. Made by: user (regex plugin), agent (local plugin).
+- **The app ID is `com.seodowa.musika` for both the Android package and the iOS bundle identifier.** Made by: user.
+- **Development builds run on EAS cloud, Android only for now, as an installable APK.** Reason: this Linux machine has no Android SDK and cannot build iOS. An iOS build on a real device needs a paid Apple Developer account. Made by: user.
+- **App tests run on Jest 30 with `jest-expo`, configured in `jest.config.js`.** Reason: `jest-expo` 58 is built on Jest 30. Made by: agent.
+- **`@babel/plugin-transform-dynamic-import` is enabled in `babel.config.js` only when tests run.** Reason: `music-metadata` loads its format parsers with `import()`, which Jest cannot run without converting it to `require()`. App bundles are not affected. Made by: user.
+- **In Jest, `music-metadata` resolves to `lib/core.js`.** Reason: it is the file Metro picks on a phone, and the package exports no `require` entry for Jest to find. Made by: agent.
+- **Google sign-in uses OpenID Connect for identity, plus a separate one-time "Link YouTube Music" step using the OAuth device-code flow.** Reason: ytmusicapi only accepts tokens from a "TVs and Limited Input devices" Google client, so normal sign-in tokens do not reliably reach the YouTube Music library. Made by: user.
+- **The backend is stateless with no server database.** Tokens live in the phone's secure storage and are sent per request. The server only holds the Google client secret and refreshes tokens. Reason: library and downloads live on the device, and nothing needs cross-device sync. Made by: user.
+- **Audio only.** Search never returns videos, and downloads never fetch a video stream. Only the audio file, artwork and metadata are stored. Made by: user.
+- **Downloads go through the backend, which runs yt-dlp and streams the file to the phone.** Reason: YouTube stream URLs are tied to the requesting IP, so handing them to the phone is unreliable. Made by: agent, approved by user.
+- **Download quality options are Normal (about 128 kbps AAC) and High (about 160 kbps Opus).** Reason: YouTube serves nothing higher without Premium. 256 kbps AAC needs Premium plus browser cookies, which our OAuth tokens cannot provide. 320 kbps and lossless are not served, and re-encoding to a higher bitrate only grows the file. Made by: agent, approved by user.
+- **MVC layout.** App: models are SQLite and files (`src/models`), controllers are hooks and services (`src/controllers`), views are routes and components (`src/app`, `src/components`). Backend: models are gateways to ytmusicapi and yt-dlp, controllers are FastAPI routers, views are Pydantic response schemas. Made by: user.
+- **There is no Home tab.** Tabs are Library, Search and Profile, with Library first. Reason: the design shows a Home icon but only Library is drawn for it. Made by: user.
+- **The backend is self-hosted on the user's own server, possibly a free VPS later.** It runs as a single instance behind a reverse proxy with TLS, so an in-memory rate limiter is enough. Made by: user.
+- **Local file tags are read with `music-metadata`, parsing only the first ~256 KB of each file.** Reason: actively maintained pure-JS parser that works on Android and iOS. `@missingcore/audio-metadata` was rejected because it calls `expo-file-system` methods that throw on SDK 58. If `music-metadata` does not run under Metro and Hermes, fall back to a native Expo module using Android `MediaMetadataRetriever` and iOS `AVAsset`. Made by: user.
+- **The Local folders screen reuses the Downloads screen's list style**, since it has no design. Made by: user.
+- **Backend tests use `httpx2` instead of `httpx`.** Reason: Starlette deprecated `httpx` for its test client. Made by: agent.

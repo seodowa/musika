@@ -1,7 +1,8 @@
 import { beforeEach, expect, jest, test } from '@jest/globals';
 
 import { openMemoryDb } from '../../../jest/node-sqlite';
-import { syncScanPath, type AudioFile } from '@/controllers/folder-sync';
+import { syncScanPath } from '@/controllers/folder-sync';
+import type { AudioFile } from '@/models/audio-files';
 import type { AudioTags } from '@/models/audio-tags';
 import type { Db } from '@/models/db';
 import { migrate } from '@/models/migrations';

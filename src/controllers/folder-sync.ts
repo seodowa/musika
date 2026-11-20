@@ -1,10 +1,9 @@
 import { findOrCreateAlbum } from '@/models/albums';
+import type { AudioFile } from '@/models/audio-files';
 import { findOrCreateArtist } from '@/models/artists';
 import type { AudioTags } from '@/models/audio-tags';
 import { inTransaction, type Db } from '@/models/db';
 import { addSong } from '@/models/songs';
-
-export type AudioFile = { uri: string; name: string };
 
 export type SyncResult = { added: number; removed: number; failed: number };
 

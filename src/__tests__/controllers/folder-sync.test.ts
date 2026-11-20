@@ -101,3 +101,16 @@ test('a file that cannot be read is counted and the rest still added', async () 
   expect(result).toEqual({ added: 1, removed: 0, failed: 1 });
   expect(songs().map((s) => (s as { title: string }).title)).toEqual(['fine']);
 });
+
+test('files that are gone take their now-empty artists and albums with them', async () => {
+  const readTags = tagsBy({
+    'glass.mp3': { title: 'Glass Hours', artist: 'Northbound Static', album: 'Low Tide' },
+    'drift.mp3': { title: 'Drift', artist: 'Pale Harbor', album: 'Shoreline' },
+  });
+  await syncScanPath(db, music, [file('glass.mp3'), file('drift.mp3')], readTags, 1);
+
+  await syncScanPath(db, music, [file('drift.mp3')], readTags, 2);
+
+  expect(raw.prepare('SELECT name FROM artists').all()).toEqual([{ name: 'Pale Harbor' }]);
+  expect(raw.prepare('SELECT title FROM albums').all()).toEqual([{ title: 'Shoreline' }]);
+});

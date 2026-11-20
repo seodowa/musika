@@ -1,4 +1,4 @@
-import { findOrCreateAlbum } from '@/models/albums';
+import { findOrCreateAlbum, removeEmptyAlbumsAndArtists } from '@/models/albums';
 import type { AudioFile } from '@/models/audio-files';
 import { findOrCreateArtist } from '@/models/artists';
 import type { AudioTags } from '@/models/audio-tags';
@@ -57,5 +57,6 @@ export async function syncScanPath(
     }
   }
 
+  await removeEmptyAlbumsAndArtists(db);
   return { added, removed: gone.length, failed };
 }

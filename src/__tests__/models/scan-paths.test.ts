@@ -5,6 +5,9 @@ import type { Db } from '@/models/db';
 import { migrate } from '@/models/migrations';
 import { addScanPath, folderName, isInside, listScanPaths, removeScanPath } from '@/models/scan-paths';
 import { addSong } from '@/models/songs';
+import { findOrCreateAlbum } from '@/models/albums';
+import { findOrCreateArtist } from '@/models/artists';
+import { listRecentlyPlayed, recordPlay } from '@/models/plays';
 
 const MUSIC = 'content://com.android.externalstorage.documents/tree/primary%3AMusic';
 
@@ -45,6 +48,20 @@ test('removing a folder removes its songs from the library', async () => {
 
   expect(await listScanPaths(db)).toEqual([]);
   expect(await db.getAllAsync('SELECT id FROM songs', [])).toEqual([]);
+});
+
+test('removing a folder drops its albums and artists from the library and Recently played', async () => {
+  const music = await addScanPath(db, MUSIC, 1);
+  const artistId = await findOrCreateArtist(db, 'Northbound Static');
+  const albumId = await findOrCreateAlbum(db, 'Low Tide', artistId);
+  await addSong(db, { source: 'local', title: 'Glass Hours', fileUri: `${MUSIC}/document/a.mp3`, scanPathId: music, artistId, albumId, addedAt: 1 });
+  await recordPlay(db, 'album', albumId, 5);
+
+  await removeScanPath(db, music);
+
+  expect(await listRecentlyPlayed(db)).toEqual([]);
+  expect(await db.getAllAsync('SELECT id FROM albums', [])).toEqual([]);
+  expect(await db.getAllAsync('SELECT id FROM artists', [])).toEqual([]);
 });
 
 describe('folderName', () => {

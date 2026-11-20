@@ -73,3 +73,13 @@ export async function listAlbums(db: Db, sort: LibrarySort): Promise<AlbumRow[]>
     [],
   );
 }
+
+export async function removeEmptyAlbumsAndArtists(db: Db) {
+  await db.runAsync('DELETE FROM albums WHERE id NOT IN (SELECT album_id FROM songs WHERE album_id IS NOT NULL)', []);
+  await db.runAsync(
+    `DELETE FROM artists
+     WHERE id NOT IN (SELECT artist_id FROM songs WHERE artist_id IS NOT NULL)
+       AND id NOT IN (SELECT artist_id FROM albums WHERE artist_id IS NOT NULL)`,
+    [],
+  );
+}

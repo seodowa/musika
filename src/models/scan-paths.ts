@@ -1,3 +1,4 @@
+import { removeEmptyAlbumsAndArtists } from '@/models/albums';
 import type { Db } from '@/models/db';
 
 export type ScanPathRow = {
@@ -26,6 +27,7 @@ export async function listScanPaths(db: Db): Promise<ScanPathRow[]> {
 
 export async function removeScanPath(db: Db, id: number) {
   await db.runAsync('DELETE FROM scan_paths WHERE id = ?', [id]);
+  await removeEmptyAlbumsAndArtists(db);
 }
 
 function decode(text: string) {

@@ -1,7 +1,4 @@
-export type Db = {
-  execAsync(sql: string): Promise<void>;
-  getFirstAsync<T>(sql: string): Promise<T | null>;
-};
+import type { Db } from '@/models/db';
 
 const V1_LIBRARY = `
 CREATE TABLE artists (
@@ -87,7 +84,7 @@ export const MIGRATIONS: readonly string[] = [V1_LIBRARY];
 
 export async function migrate(db: Db, migrations: readonly string[] = MIGRATIONS) {
   await db.execAsync('PRAGMA foreign_keys = ON;');
-  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;');
+  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;', []);
   const current = row?.user_version ?? 0;
 
   for (let version = current + 1; version <= migrations.length; version++) {

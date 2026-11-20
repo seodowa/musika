@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-20 · Songs model
+
+- Done: `src/models/db.ts` holds the `Db` interface (exec, get first, get all, run, always with a parameter list) that `expo-sqlite` and the Jest helper both satisfy; `migrations.ts` and `jest/node-sqlite.ts` use it. `src/models/sort-key.ts` (`sortKey`: trim, collapse spaces, lowercase). `src/models/songs.ts`: `addSong` stores a downloaded song (video id, quality) or a scanned file (scan folder) with its sort key and `added_at` (now by default); `listSongs` returns songs with artist and album names, sorted by name, artist (no-artist songs last), recently played (latest solo play first, never-played last by name) or recently added (newest first). Each sort is a fixed `ORDER BY`; all values are bound parameters. Test `src/__tests__/models/songs.test.ts` (9 tests on real SQLite).
+- Verified: `npm test` 67 passed. `npx tsc --noEmit` and `npx expo lint` show only the known template errors. `npx expo export --platform android` bundles with no errors.
+- Not done / known issues: nothing calls the model yet; the Library screen still shows no songs. "Recently played" for songs only counts plays of a song on its own, since starting a playlist or album records the playlist or album (decision of 2026-11-20); songs heard inside a playlist won't move up in this sort. No paging yet; fine for now, needed for large libraries.
+- Next: albums and artists (find-or-create by name for scanned tags and downloads), one component with its test.
+- Blocked on: nothing.
+
 ## 2026-11-20 · Library database setup
 
 - Done: designed the Library database with the user (ERD artifact "Musika Library Database", revision 3, approved; answers in `DECISIONS.md`). `src/models/migrations.ts`: migration 1 creates the 7 tables with foreign keys, CHECK rules and sorting indexes; `migrate()` turns foreign keys on, runs each pending migration in a transaction and records it in `PRAGMA user_version`. `src/app/_layout.tsx` opens `musika.db` with `SQLiteProvider` and runs `migrate` before the app renders. Test helper `jest/node-sqlite.ts` (Node's built-in SQLite behind the same `Db` interface) with types in `jest/node-sqlite-types.d.ts`. Test `src/__tests__/models/migrations.test.ts` (12 tests on real SQLite: tables and version, re-run is a no-op, failed migration rolls back, cascades on deleting songs, scan folders and artists, song CHECK rules, unique files, foreign keys, unique album per artist, plays point at exactly one thing).

@@ -1,5 +1,5 @@
 import type { Db } from '@/models/db';
-import { sortKey } from '@/models/sort-key';
+import { sortKey, type LibrarySort } from '@/models/sort-key';
 
 type SongDetails = {
   title: string;
@@ -15,8 +15,6 @@ export type NewSong =
   | (SongDetails & { source: 'youtube'; ytVideoId: string; quality: 'normal' | 'high' })
   | (SongDetails & { source: 'local'; scanPathId: number });
 
-export type SongSort = 'name' | 'artist' | 'recentlyPlayed' | 'recentlyAdded';
-
 export type SongRow = {
   id: number;
   title: string;
@@ -27,7 +25,7 @@ export type SongRow = {
   fileUri: string;
 };
 
-const ORDER: Record<SongSort, string> = {
+const ORDER: Record<LibrarySort, string> = {
   name: 's.title_key, s.id',
   artist: 'a.name_key IS NULL, a.name_key, s.title_key, s.id',
   recentlyPlayed: 'p.last_played IS NULL, p.last_played DESC, s.title_key, s.id',
@@ -58,13 +56,16 @@ export async function addSong(db: Db, song: NewSong): Promise<number> {
   return lastInsertRowId;
 }
 
-export async function listSongs(db: Db, sort: SongSort): Promise<SongRow[]> {
+export const SONG_ROWS = `
+  SELECT s.id, s.title, a.name AS artistName, al.title AS albumTitle,
+    s.duration_ms AS durationMs, s.artwork_path AS artworkPath, s.file_uri AS fileUri
+  FROM songs s
+  LEFT JOIN artists a ON a.id = s.artist_id
+  LEFT JOIN albums al ON al.id = s.album_id`;
+
+export async function listSongs(db: Db, sort: LibrarySort): Promise<SongRow[]> {
   return db.getAllAsync<SongRow>(
-    `SELECT s.id, s.title, a.name AS artistName, al.title AS albumTitle,
-       s.duration_ms AS durationMs, s.artwork_path AS artworkPath, s.file_uri AS fileUri
-     FROM songs s
-     LEFT JOIN artists a ON a.id = s.artist_id
-     LEFT JOIN albums al ON al.id = s.album_id
+    `${SONG_ROWS}
      LEFT JOIN (
        SELECT song_id, MAX(played_at) AS last_played FROM plays WHERE song_id IS NOT NULL GROUP BY song_id
      ) p ON p.song_id = s.id

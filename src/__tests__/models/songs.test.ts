@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, test } from '@jest/globals';
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import type { Db } from '@/models/db';
 import { migrate } from '@/models/migrations';
-import { addSong, listSongs, type SongSort } from '@/models/songs';
-import { sortKey } from '@/models/sort-key';
+import { addSong, listSongs } from '@/models/songs';
+import { sortKey, type LibrarySort } from '@/models/sort-key';
 
 let db: Db;
 let raw: ReturnType<typeof openMemoryDb>['raw'];
@@ -28,7 +28,7 @@ function play(songId: number, at: number) {
   raw.prepare('INSERT INTO plays (played_at, song_id) VALUES (?, ?)').run(at, songId);
 }
 
-const titles = async (sort: SongSort) => (await listSongs(db, sort)).map((song) => song.title);
+const titles = async (sort: LibrarySort) => (await listSongs(db, sort)).map((song) => song.title);
 
 test('sort keys ignore case and extra spaces', () => {
   expect(sortKey('  Glass   Hours ')).toBe('glass hours');

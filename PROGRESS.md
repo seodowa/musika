@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-20 · Playlists model
+
+- Done: `src/models/playlists.ts`: `createPlaylist` (tidied name, refuses a blank one), `addSongsToPlaylist` (appends in the order given, all or nothing in one transaction, bumps `updated_at`), `listPlaylists` (with song count; sorted by name, recently played, recently added; the artist sort falls back to name) and `listPlaylistSongs` (songs in playlist order). `src/models/db.ts` gains `inTransaction`, now also used by `migrate`. `SongSort` is renamed `LibrarySort` and lives in `src/models/sort-key.ts`. `src/models/songs.ts` exports `SONG_ROWS`, the shared song select used by both song lists. Test `src/__tests__/models/playlists.test.ts` (9 tests on real SQLite).
+- Verified: `npm test` 86 passed. `npx tsc --noEmit` and `npx expo lint` show only the known template errors. `npx expo export --platform android` bundles with no errors.
+- Not done / known issues: nothing calls these yet. Removing, reordering and renaming playlist songs aren't built. Deleted songs leave gaps in `position`; order is still correct.
+- Next: play history (record a play, list "Recently played" up to 10), one component with its test.
+- Blocked on: nothing.
+
 ## 2026-11-20 · Artists and albums models
 
 - Done: `src/models/artists.ts` (`findOrCreateArtist`) and `src/models/albums.ts` (`findOrCreateAlbum`): take a name or title from tags or a download and return the row's id, creating it only the first time (matched by sort key; albums per artist, including no artist). A YouTube channel or browse id is matched first and filled in on rows first seen from tags; album artwork is filled in only when missing. Blank names return no artist or album. Inserts use `ON CONFLICT DO NOTHING` so concurrent scans can't create duplicates. `src/models/sort-key.ts` gains `tidyName` (trim, collapse spaces), shared by both. Test `src/__tests__/models/artists-albums.test.ts` (10 tests on real SQLite).

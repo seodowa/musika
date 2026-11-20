@@ -1,4 +1,4 @@
-import type { Db } from '@/models/db';
+import { inTransaction, type Db } from '@/models/db';
 
 const V1_LIBRARY = `
 CREATE TABLE artists (
@@ -88,14 +88,9 @@ export async function migrate(db: Db, migrations: readonly string[] = MIGRATIONS
   const current = row?.user_version ?? 0;
 
   for (let version = current + 1; version <= migrations.length; version++) {
-    await db.execAsync('BEGIN;');
-    try {
+    await inTransaction(db, async () => {
       await db.execAsync(migrations[version - 1]);
       await db.execAsync(`PRAGMA user_version = ${version};`);
-      await db.execAsync('COMMIT;');
-    } catch (error) {
-      await db.execAsync('ROLLBACK;');
-      throw error;
-    }
+    });
   }
 }

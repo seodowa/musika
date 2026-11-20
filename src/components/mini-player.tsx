@@ -11,13 +11,15 @@ type Props = {
   playing: boolean;
   progress: number;
   onToggle: () => void;
+  onPrevious: () => void;
+  onNext: () => void;
 };
 
 export const MINI_PLAYER_HEIGHT = 60;
 export const MINI_PLAYER_GAP = 12;
 export const MINI_PLAYER_CLEARANCE = MINI_PLAYER_HEIGHT + MINI_PLAYER_GAP;
 
-export function MiniPlayer({ title, artist, artworkPath, playing, progress, onToggle }: Props) {
+export function MiniPlayer({ title, artist, artworkPath, playing, progress, onToggle, onPrevious, onNext }: Props) {
   const artistName = artist ?? 'Unknown artist';
   const filled = Number.isFinite(progress) ? Math.min(Math.max(progress, 0), 1) : 0;
 
@@ -34,18 +36,32 @@ export function MiniPlayer({ title, artist, artworkPath, playing, progress, onTo
           </Text>
         </View>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={playing ? 'Pause' : 'Play'} onPress={onToggle} style={styles.button}>
-        <Svg width={18} height={18} viewBox="0 0 24 24" fill={Palette.onAccent}>
-          {playing ? (
-            <>
-              <Rect x={6} y={5} width={4} height={14} rx={1} />
-              <Rect x={14} y={5} width={4} height={14} rx={1} />
-            </>
-          ) : (
-            <Path d="M8 5l11 7-11 7z" />
-          )}
-        </Svg>
-      </Pressable>
+      <View style={styles.controls}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Previous song" onPress={onPrevious} style={styles.skip}>
+          <Svg width={20} height={20} viewBox="0 0 24 24" fill={Palette.text} stroke={Palette.text} strokeWidth={2} strokeLinecap="round">
+            <Path d="M18 6l-8 6 8 6z" />
+            <Path d="M6 6v12" />
+          </Svg>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={playing ? 'Pause' : 'Play'} onPress={onToggle} style={styles.button}>
+          <Svg width={18} height={18} viewBox="0 0 24 24" fill={Palette.onAccent}>
+            {playing ? (
+              <>
+                <Rect x={6} y={5} width={4} height={14} rx={1} />
+                <Rect x={14} y={5} width={4} height={14} rx={1} />
+              </>
+            ) : (
+              <Path d="M8 5l11 7-11 7z" />
+            )}
+          </Svg>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Next song" onPress={onNext} style={styles.skip}>
+          <Svg width={20} height={20} viewBox="0 0 24 24" fill={Palette.text} stroke={Palette.text} strokeWidth={2} strokeLinecap="round">
+            <Path d="M6 6l8 6-8 6z" />
+            <Path d="M18 6v12" />
+          </Svg>
+        </Pressable>
+      </View>
       <View style={styles.track} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <View testID="mini-player-progress" style={[styles.fill, { width: `${Math.round(filled * 100)}%` }]} />
       </View>
@@ -68,6 +84,8 @@ const styles = StyleSheet.create({
   text: { flex: 1, minWidth: 0, gap: 2 },
   title: { ...Type.label, fontSize: 14, color: Palette.text },
   artist: { ...Type.meta, fontSize: 12, lineHeight: 16, color: Palette.text },
+  controls: { flexDirection: 'row', alignItems: 'center' },
+  skip: { width: MinTouchTarget, height: MinTouchTarget, alignItems: 'center', justifyContent: 'center' },
   button: {
     width: MinTouchTarget,
     height: MinTouchTarget,

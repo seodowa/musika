@@ -19,7 +19,7 @@ const TAB_FOR_ROUTE: Partial<Record<string, TabName>> = {
 };
 
 function NowPlayingBar({ bottom }: { bottom: number }) {
-  const { current, playing, position, duration, toggle } = usePlayer();
+  const { current, playing, position, duration, toggle, previous, next } = usePlayer();
   if (!current) return null;
   return (
     <View style={[styles.miniPlayer, { bottom }]}>
@@ -30,6 +30,8 @@ function NowPlayingBar({ bottom }: { bottom: number }) {
         playing={playing}
         progress={duration > 0 ? position / duration : 0}
         onToggle={toggle}
+        onPrevious={previous}
+        onNext={next}
       />
     </View>
   );

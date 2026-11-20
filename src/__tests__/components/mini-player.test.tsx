@@ -11,6 +11,8 @@ const props = {
   playing: true,
   progress: 0.38,
   onToggle: () => {},
+  onPrevious: () => {},
+  onNext: () => {},
 };
 
 test('reads the song and its artist as one item', async () => {
@@ -49,4 +51,17 @@ test('the progress line fills to how far the song has played, kept between empty
 
   await rerender(<MiniPlayer {...props} progress={1.4} />);
   expect(fill()).toBe('100%');
+});
+
+test('previous and next skip through the queue', async () => {
+  const onPrevious = jest.fn();
+  const onNext = jest.fn();
+  const user = userEvent.setup();
+  await render(<MiniPlayer {...props} onPrevious={onPrevious} onNext={onNext} />);
+
+  await user.press(screen.getByRole('button', { name: 'Previous song' }));
+  await user.press(screen.getByRole('button', { name: 'Next song' }));
+
+  expect(onPrevious).toHaveBeenCalledTimes(1);
+  expect(onNext).toHaveBeenCalledTimes(1);
 });

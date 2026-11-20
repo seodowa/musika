@@ -1,0 +1,62 @@
+import { findOrCreateAlbum } from '@/models/albums';
+import { findOrCreateArtist } from '@/models/artists';
+import type { AudioTags } from '@/models/audio-tags';
+import { inTransaction, type Db } from '@/models/db';
+import { addSong } from '@/models/songs';
+
+export type AudioFile = { uri: string; name: string };
+
+export type SyncResult = { added: number; removed: number; failed: number };
+
+type ReadTags = (uri: string) => Promise<AudioTags>;
+
+function titleFromFileName(name: string) {
+  return name.replace(/\.[^.]+$/, '').trim() || name;
+}
+
+export async function syncScanPath(
+  db: Db,
+  scanPathId: number,
+  files: AudioFile[],
+  readTags: ReadTags,
+  now = Date.now(),
+): Promise<SyncResult> {
+  const found = new Set(files.map((file) => file.uri));
+  const stored = await db.getAllAsync<{ id: number; uri: string }>(
+    'SELECT id, file_uri AS uri FROM songs WHERE scan_path_id = ?',
+    [scanPathId],
+  );
+
+  const gone = stored.filter((song) => !found.has(song.uri));
+  await inTransaction(db, async () => {
+    for (const song of gone) await db.runAsync('DELETE FROM songs WHERE id = ?', [song.id]);
+  });
+
+  const known = new Set((await db.getAllAsync<{ uri: string }>('SELECT file_uri AS uri FROM songs', [])).map((s) => s.uri));
+  let added = 0;
+  let failed = 0;
+
+  for (const file of files) {
+    if (known.has(file.uri)) continue;
+    try {
+      const tags = await readTags(file.uri);
+      const artistId = await findOrCreateArtist(db, tags.artist);
+      const albumId = await findOrCreateAlbum(db, tags.album, artistId);
+      await addSong(db, {
+        source: 'local',
+        title: tags.title?.trim() || titleFromFileName(file.name),
+        fileUri: file.uri,
+        scanPathId,
+        artistId,
+        albumId,
+        addedAt: now,
+      });
+      known.add(file.uri);
+      added++;
+    } catch {
+      failed++;
+    }
+  }
+
+  return { added, removed: gone.length, failed };
+}

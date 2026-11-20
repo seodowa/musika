@@ -105,5 +105,7 @@ export function useLocalFolders() {
     [db, reload],
   );
 
-  return { folders, busy, status, addFolder, rescan: (f: ScanPathRow) => scan(f.id, f.uri), remove };
+  const clearStatus = useCallback(() => setStatus(null), []);
+
+  return { folders, busy, status, clearStatus, addFolder, rescan: (f: ScanPathRow) => scan(f.id, f.uri), remove };
 }

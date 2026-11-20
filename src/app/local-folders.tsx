@@ -1,5 +1,6 @@
-import { router } from 'expo-router';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
+import { Alert, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/screen';
 import { songCount } from '@/controllers/library';
@@ -8,7 +9,20 @@ import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design
 import { folderName, type ScanPathRow } from '@/models/scan-paths';
 
 export default function LocalFoldersScreen() {
-  const { folders, busy, status, addFolder, rescan, remove } = useLocalFolders();
+  const { folders, busy, status, clearStatus, addFolder, rescan, remove } = useLocalFolders();
+
+  useFocusEffect(
+    useCallback(() => {
+      const back = BackHandler.addEventListener('hardwareBackPress', () => {
+        router.navigate('/profile');
+        return true;
+      });
+      return () => {
+        back.remove();
+        clearStatus();
+      };
+    }, [clearStatus]),
+  );
 
   const confirmRemove = (folder: ScanPathRow) => {
     const name = folderName(folder.uri);
@@ -23,7 +37,7 @@ export default function LocalFoldersScreen() {
   };
 
   return (
-    <Screen title="Local folders">
+    <Screen title="Local folders" withTabBar={false}>
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <Pressable accessibilityRole="button" onPress={() => router.navigate('/profile')} style={styles.back}>
           <Text style={styles.backText}>Back to Profile</Text>

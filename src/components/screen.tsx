@@ -10,17 +10,18 @@ export const SCREEN_GUTTER = Space.xl;
 type Props = {
   title: string;
   eyebrow?: string;
+  withTabBar?: boolean;
   action?: ReactNode;
   children?: ReactNode;
 };
 
-export function Screen({ title, eyebrow, action, children }: Props) {
+export function Screen({ title, eyebrow, withTabBar = true, action, children }: Props) {
   const insets = useSafeAreaInsets();
   return (
     <View
       style={[
         styles.screen,
-        { paddingTop: insets.top, paddingBottom: insets.bottom + TAB_BAR_CLEARANCE },
+        { paddingTop: insets.top, paddingBottom: insets.bottom + (withTabBar ? TAB_BAR_CLEARANCE : 0) },
       ]}>
       <View style={styles.header}>
         <View style={styles.headings}>

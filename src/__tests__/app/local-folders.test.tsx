@@ -18,7 +18,7 @@ let mockDb: Db;
 const mockListing = jest.fn<(uri: string) => Entry[]>();
 
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
-jest.mock('expo-router', () => ({ router: { navigate: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { navigate: jest.fn() }, useFocusEffect: jest.fn() }));
 jest.mock('@/models/audio-tags', () => ({ readTags: async () => ({}) }));
 jest.mock('expo-file-system', () => {
   class MockDirectory {

@@ -76,7 +76,7 @@ test('adding a folder scans it and lists it with its songs', async () => {
   await user.press(screen.getByRole('button', { name: 'Add folder' }));
 
   expect(await screen.findByText('Added 2 songs from Music.')).toBeTruthy();
-  expect(screen.getByLabelText('Music, 2 songs')).toBeTruthy();
+  expect(await screen.findByLabelText('Music, 2 songs')).toBeTruthy();
 });
 
 test('cancelling the picker changes nothing and shows no error', async () => {
@@ -100,7 +100,7 @@ test('scanning again picks up new files and drops missing ones', async () => {
   await user.press(screen.getByRole('button', { name: 'Scan Music again' }));
 
   expect(await screen.findByText('Added 2 songs from Music. Removed 1 song no longer in Music.')).toBeTruthy();
-  expect(screen.getByLabelText('Music, 3 songs')).toBeTruthy();
+  expect(await screen.findByLabelText('Music, 3 songs')).toBeTruthy();
 });
 
 test('a folder that can no longer be read says what to do', async () => {

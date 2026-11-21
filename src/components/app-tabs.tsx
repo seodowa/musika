@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Tabs, type BottomTabBarProps } from 'expo-router/tabs';
 import { startTransition, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { MINI_PLAYER_GAP, MiniPlayer } from '@/components/mini-player';
 import { PillTabBar, TAB_BAR_CLEARANCE, TAB_BAR_GAP } from '@/components/pill-tab-bar';
@@ -10,7 +11,7 @@ import { TABS, tabForRoute, type TabName } from '@/constants/tabs';
 import { PlayerProvider, usePlayer } from '@/controllers/player';
 
 function NowPlayingBar({ bottom, onOpen }: { bottom: number; onOpen: () => void }) {
-  const { current, playing, position, duration, canSkip, toggle, previous, next } = usePlayer();
+  const { current, playing, position, duration, canSkip, toggle, previous, next, stop } = usePlayer();
   if (!current) return null;
   return (
     <View style={[styles.miniPlayer, { bottom }]}>
@@ -25,6 +26,7 @@ function NowPlayingBar({ bottom, onOpen }: { bottom: number; onOpen: () => void 
         onPrevious={previous}
         onNext={next}
         onOpen={onOpen}
+        onStop={stop}
       />
     </View>
   );
@@ -65,22 +67,25 @@ function AppTabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps)
 
 export default function AppTabs() {
   return (
-    <PlayerProvider>
-      <Tabs
-        tabBar={(props) => <AppTabBar {...props} />}
-        screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: Palette.background } }}>
-        {TABS.map((tab) => (
-          <Tabs.Screen key={tab.route} name={tab.route} />
-        ))}
-        <Tabs.Screen name="now-playing" />
-        <Tabs.Screen name="local-folders" />
-        <Tabs.Screen name="debug-tags" />
-      </Tabs>
-    </PlayerProvider>
+    <GestureHandlerRootView style={styles.root}>
+      <PlayerProvider>
+        <Tabs
+          tabBar={(props) => <AppTabBar {...props} />}
+          screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: Palette.background } }}>
+          {TABS.map((tab) => (
+            <Tabs.Screen key={tab.route} name={tab.route} />
+          ))}
+          <Tabs.Screen name="now-playing" />
+          <Tabs.Screen name="local-folders" />
+          <Tabs.Screen name="debug-tags" />
+        </Tabs>
+      </PlayerProvider>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   miniPlayer: { position: 'absolute', left: Space.xl, right: Space.xl },
   dock: {
     position: 'absolute',

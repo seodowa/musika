@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-21 · Swipe the mini player away
+
+- Done: `src/components/mini-player.tsx`: a horizontal pan (`usePanGesture` from react-native-gesture-handler 3, `testID` `mini-player-swipe`) moves the card with the finger; past 120 dp or faster than 800 dp/s it slides off screen and calls the new `onStop` prop (`scheduleOnRN` from react-native-worklets), otherwise it springs back. Vertical moves fail the gesture. The song button has a "Stop playback" screen reader action. `src/components/app-tabs.tsx` wraps everything in `GestureHandlerRootView` and passes the player's `stop`. `jest/setup.js` loads `react-native-gesture-handler/jestSetup`. Tests in `components/mini-player.test.tsx`: swipe either way stops, a short slow swipe doesn't, a quick flick does, the screen reader action stops (all fail on the old component); the other tests render with `GestureHandlerRootView` as wrapper.
+- Verified: `npm test` 270 passed. `npx tsc --noEmit` and `npx expo lint` clean. react-native-gesture-handler has been in `package.json` since the first commit, so the current development build already has it.
+- Not done / known issues: not checked on the phone; the feel of the thresholds and whether the card's buttons still take taps cleanly need a try. The swipe gesture's position isn't animated in tests (Reanimated mock).
+- Next: the Lyrics and Queue pill.
+- Blocked on: nothing.
+
 ## 2026-11-21 · Tapping the playing song opens Now playing
 
 - Done: `src/app/index.tsx`: both song taps go through one `choose(songId, start)`: the current song opens Now playing without restarting; any other song plays, and opens Now playing only if nothing was playing. Tests in `app/library.test.tsx`: a new test for the current song (fails on the old screen); the switching test now switches between two different songs.

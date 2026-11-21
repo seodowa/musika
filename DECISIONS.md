@@ -4,6 +4,7 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-21
 
+- **Tapping a song in Your songs or a song tile in Recently played opens Now playing only when nothing is playing (no mini player). Otherwise it switches songs and stays on Library.** Made by: user.
 - **After a seek, the seek bar's handle stays where it was dropped until the player reaches it, for at most 1 second.** Reason: it jumped back to the old position before the player reported the new one. Made by: agent.
 - **Cover art is read from each file's tags during a scan and copied into the app's own `artwork` folder, one file per distinct image, named by a hash of its content. An album takes the first cover found among its songs.** Reason: the song files live in folders the app only reads, and songs on one album usually share the same image. Made by: agent.
 - **Now playing opens when the mini player's song is tapped and slides up over the tabs, with the tab bar and mini player hidden. The close button and Android back return to the tab it was opened from (Library if that tab is unknown).** It is a route inside the tabs navigator, not a modal stack. Made by: user (slide over tabs), agent (return to the opening tab).

@@ -1,6 +1,6 @@
 import { beforeEach, expect, jest, test } from '@jest/globals';
 import { userEvent } from '@testing-library/react-native';
-import { Slot } from 'expo-router';
+import { router, Slot } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
@@ -60,7 +60,7 @@ function WithPlayer() {
 
 async function openLibrary() {
   const user = userEvent.setup();
-  await renderRouter({ _layout: WithPlayer, index: LibraryScreen });
+  await renderRouter({ _layout: WithPlayer, index: LibraryScreen, 'now-playing': () => null });
   return user;
 }
 
@@ -171,6 +171,22 @@ test('tapping a song plays the Songs list from that song, in the order shown', a
   expect(playlist.sources.map((s) => s.uri)).toEqual(['content://music/a.mp3', 'content://music/glass.mp3']);
   expect(playlist.currentIndex).toBe(1);
   expect(playlist.playing).toBe(true);
+  expect(screen).toHavePathname('/now-playing');
+  expect(screen).toHaveSearchParams({ from: 'index' });
+});
+
+test('tapping a song while one is already playing switches songs without opening Now playing', async () => {
+  await seedPlayedSong();
+  const user = await openLibrary();
+  await user.press(await screen.findByRole('button', { name: /^Afterglow,/ }));
+  await act(() => router.navigate('/'));
+
+  await user.press(await screen.findByRole('button', { name: 'Glass Hours, Northbound Static' }));
+  await user.press(screen.getByRole('button', { name: 'Glass Hours, Song' }));
+
+  await waitFor(() => expect(fakeAudio.latest!.sources.map((s) => s.uri)).toEqual(['content://music/a.mp3', 'content://music/glass.mp3']));
+  expect(fakeAudio.latest!.currentIndex).toBe(1);
+  expect(screen).toHavePathname('/');
 });
 
 async function seedPlayedSong() {
@@ -187,9 +203,11 @@ test('every Recently played tile can be pressed, and a song tile plays the libra
   await user.press(screen.getByRole('button', { name: 'Late Drive, Playlist' }));
   await user.press(screen.getByRole('button', { name: 'Glass Hours, Song' }));
 
-  await waitFor(() => expect(fakeAudio.latest!.playing).toBe(true));
+  await waitFor(() => expect(screen).toHavePathname('/now-playing'));
+  expect(fakeAudio.latest!.playing).toBe(true);
   expect(fakeAudio.latest!.sources.map((s) => s.uri)).toEqual(['content://music/a.mp3', 'content://music/glass.mp3']);
   expect(fakeAudio.latest!.currentIndex).toBe(1);
+  expect(screen).toHaveSearchParams({ from: 'index' });
 });
 
 test('a Recently played song queues the library in the chosen sort', async () => {

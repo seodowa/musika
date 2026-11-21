@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-21 · Open Now playing for the first song
+
+- Done: `src/app/index.tsx`: tapping a song in Your songs or a song tile in Recently played opens Now playing (`from` = Library) when nothing was playing; with the mini player already showing, it only switches songs. `playSong` in `src/controllers/player.tsx` returns whether it found the song, so a song no longer in the library opens nothing. Tests in `app/library.test.tsx` (opens for the first song, not when one is playing; the second fails on an always-open version) and `controllers/player.test.tsx` (`playSong` result).
+- Verified: `npm test` 250 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: not checked on the phone.
+- Next: draw Now playing before the mini player when the first song is tapped.
+- Blocked on: nothing.
+
 ## 2026-11-21 · Steadier seek bar
 
 - Done:

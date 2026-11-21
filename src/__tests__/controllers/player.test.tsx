@@ -62,8 +62,12 @@ test('plays the list in its order from the chosen song', async () => {
 test('playing one song queues the whole library in the chosen sort from that song', async () => {
   const player = await startPlayer();
 
-  await act(async () => player.current.playSong(4, 'name'));
+  let found: boolean | undefined;
+  await act(async () => {
+    found = await player.current.playSong(4, 'name');
+  });
 
+  expect(found).toBe(true);
   expect(titles()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
   expect(player.current.current?.title).toBe('Drift');
 });
@@ -94,8 +98,12 @@ test('playing one song with shuffle on plays it first and shuffles the rest of t
 test('playing a song that is no longer in the library does nothing', async () => {
   const player = await startPlayer();
 
-  await act(async () => player.current.playSong(99, 'name'));
+  let found: boolean | undefined;
+  await act(async () => {
+    found = await player.current.playSong(99, 'name');
+  });
 
+  expect(found).toBe(false);
   expect(titles()).toEqual([]);
   expect(player.current.current).toBeNull();
 });

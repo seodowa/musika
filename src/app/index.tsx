@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { FlatList, Platform, StyleSheet, Text, View } from 'react-native';
 
@@ -26,6 +26,8 @@ const SORTS = {
 type FilterLabel = keyof typeof FILTERS;
 type SortLabel = keyof typeof SORTS;
 
+const openNowPlaying = () => router.navigate({ pathname: '/now-playing', params: { from: 'index' } });
+
 const LIST_WINDOW = { initial: 12, batch: 12, screens: 7 } as const;
 
 const FILTER_LABELS = Object.keys(FILTERS) as FilterLabel[];
@@ -42,7 +44,7 @@ export default function LibraryScreen() {
   const [filterLabel, setFilterLabel] = useState<FilterLabel>('Songs');
   const [sortLabel, setSortLabel] = useState<SortLabel>('Name');
   const { data, recent, error, reload } = useLibrary(FILTERS[filterLabel], SORTS[sortLabel]);
-  const { play, playSong } = usePlayer();
+  const { current, play, playSong } = usePlayer();
   const bottomBars = useBottomBarSpace();
 
   const focusedBefore = useRef(false);
@@ -58,8 +60,10 @@ export default function LibraryScreen() {
       <FilterChips label="Show" options={FILTER_LABELS} selected={filterLabel} onSelect={setFilterLabel} bleed={SCREEN_GUTTER} />
       <RecentlyPlayed
         items={recent}
-        onPress={(item) => {
-          if (item.kind === 'song') playSong(item.id, SORTS[sortLabel]);
+        onPress={async (item) => {
+          if (item.kind !== 'song') return;
+          const firstSong = !current;
+          if ((await playSong(item.id, SORTS[sortLabel])) && firstSong) openNowPlaying();
         }}
       />
       {data && data.items.length > 0 && (
@@ -85,7 +89,15 @@ export default function LibraryScreen() {
             subtitle={item.subtitle}
             artworkPath={item.artworkPath}
             round={item.kind === 'artist'}
-            onPress={item.kind === 'song' && data ? () => play(data.songs, index) : undefined}
+            onPress={
+              item.kind === 'song' && data
+                ? () => {
+                    const firstSong = !current;
+                    play(data.songs, index);
+                    if (firstSong) openNowPlaying();
+                  }
+                : undefined
+            }
           />
         )}
         ListHeaderComponent={header}

@@ -89,7 +89,9 @@ function usePlayerState() {
     async (id: number, sort: LibrarySort) => {
       const songs = await listSongs(db, sort);
       const start = songs.findIndex((song) => song.id === id);
-      if (start >= 0) play(songs, start);
+      if (start < 0) return false;
+      play(songs, start);
+      return true;
     },
     [db, play],
   );

@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-21 · Now playing slides down on close
+
+- Done: `src/app/now-playing.tsx`: `close()` animates the screen down (`SLIDE_DOWN`, 190 ms ease-in, timing set by the user) and navigates to the opening tab when the slide finishes (`scheduleOnRN`). Losing focus puts the screen back below the bottom edge. That fixes the "Now playing" header flashing at the top when reopening: the screen used to stay mounted at its open position after an instant close and showed there for a frame before the slide-up started. `now-playing.test.tsx` waits for the navigation after closing.
+- Verified: `npm test` 270 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: not checked on the phone. Neither the slide nor the flash fix can be tested in Jest (the Reanimated mock doesn't keep shared values). The page background shows behind the screen while it slides; the tab appears when the slide ends.
+- Next: the Lyrics and Queue pill.
+- Blocked on: nothing.
+
 ## 2026-11-21 · Swipe the mini player away
 
 - Done: `src/components/mini-player.tsx`: a horizontal pan (`usePanGesture` from react-native-gesture-handler 3, `testID` `mini-player-swipe`) moves the card with the finger; past 120 dp or faster than 800 dp/s it slides off screen and calls the new `onStop` prop (`scheduleOnRN` from react-native-worklets), otherwise it springs back. Vertical moves fail the gesture. The song button has a "Stop playback" screen reader action. `src/components/app-tabs.tsx` wraps everything in `GestureHandlerRootView` and passes the player's `stop`. `jest/setup.js` loads `react-native-gesture-handler/jestSetup`. Tests in `components/mini-player.test.tsx`: swipe either way stops, a short slow swipe doesn't, a quick flick does, the screen reader action stops (all fail on the old component); the other tests render with `GestureHandlerRootView` as wrapper.

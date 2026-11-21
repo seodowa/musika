@@ -1,7 +1,7 @@
 import { expect, jest, test } from '@jest/globals';
 import { fireEvent, userEvent } from '@testing-library/react-native';
 import { router as appRouter } from 'expo-router';
-import { act, renderRouter, screen } from 'expo-router/testing-library';
+import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { Pressable, Text } from 'react-native';
 
 import { fakeAudio } from '../../../jest/fake-audio';
@@ -68,7 +68,7 @@ test('closing goes back to the tab it was opened from', async () => {
 
   await user.press(screen.getByRole('button', { name: 'Close Now playing' }));
 
-  expect(router.getPathname()).toBe('/search');
+  await waitFor(() => expect(router.getPathname()).toBe('/search'));
   expect(screen.getByRole('tab', { name: 'Search', selected: true })).toBeTruthy();
 });
 
@@ -78,7 +78,7 @@ test('an unknown starting point closes to Library', async () => {
 
   await user.press(screen.getByRole('button', { name: 'Close Now playing' }));
 
-  expect(router.getPathname()).toBe('/');
+  await waitFor(() => expect(router.getPathname()).toBe('/'));
 });
 
 test('the controls drive the player', async () => {

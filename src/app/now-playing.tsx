@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { BackHandler, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Path } from 'react-native-svg';
 
 import { Artwork } from '@/components/artwork';
@@ -14,7 +15,8 @@ import { TABS, tabForRoute, tabHref } from '@/constants/tabs';
 import { usePlayer } from '@/controllers/player';
 
 const GUTTER = Space.xl;
-const SLIDE = { duration: 280, easing: Easing.out(Easing.cubic) };
+const SLIDE_UP = { duration: 280, easing: Easing.out(Easing.cubic) };
+const SLIDE_DOWN = { duration: 190, easing: Easing.in(Easing.cubic) };
 
 export default function NowPlayingScreen() {
   const { from } = useLocalSearchParams<{ from?: string }>();
@@ -24,17 +26,26 @@ export default function NowPlayingScreen() {
   const offset = useSharedValue(height);
   const slide = useAnimatedStyle(() => ({ transform: [{ translateY: offset.get() }] }));
 
-  const close = useCallback(() => router.navigate(tabHref(tabForRoute(from ?? '') ?? TABS[0])), [from]);
+  const close = useCallback(() => {
+    const goBack = () => router.navigate(tabHref(tabForRoute(from ?? '') ?? TABS[0]));
+    offset.set(
+      withTiming(height, SLIDE_DOWN, (finished) => {
+        if (finished) scheduleOnRN(goBack);
+      }),
+    );
+  }, [from, offset, height]);
 
   useFocusEffect(
     useCallback(() => {
-      offset.set(height);
-      offset.set(withTiming(0, SLIDE));
+      offset.set(withTiming(0, SLIDE_UP));
       const back = BackHandler.addEventListener('hardwareBackPress', () => {
         close();
         return true;
       });
-      return () => back.remove();
+      return () => {
+        back.remove();
+        offset.set(height);
+      };
     }, [offset, height, close]),
   );
 

@@ -28,7 +28,7 @@ export function MiniPlayer({ title, artist, artworkPath, playing, progress, onTo
   return (
     <View style={styles.card}>
       <Touchable
-        tone="surface"
+        tone="background"
         accessibilityRole="button"
         accessibilityLabel={`${title}, ${artistName}`}
         accessibilityHint="Opens Now playing"

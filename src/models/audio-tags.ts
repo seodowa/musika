@@ -34,20 +34,28 @@ export async function parseTags(bytes: Uint8Array, path?: string): Promise<Audio
   return { title: common.title, artist: common.artist, album: common.album, cover, lyrics: lyricsFrom(common.lyrics) };
 }
 
-export async function readTags(uri: string): Promise<AudioTags> {
+const hasNames = (tags: AudioTags) => Boolean(tags.title || tags.artist || tags.album);
+
+export async function readTagsOrThrow(uri: string): Promise<AudioTags> {
   const handle = new File(uri).open();
   try {
     const head = await handle.readBytes(TAG_READ_BYTES);
-    try {
-      return await parseTags(head, uri);
-    } catch {}
+    const fromHead = await parseTags(head, uri).catch((error: unknown) => error);
+    if (!(fromHead instanceof Error) && hasNames(fromHead as AudioTags)) return fromHead as AudioTags;
     const size = handle.size ?? 0;
-    if (size <= head.length || size > MAX_FULL_READ_BYTES) return {};
+    if (size <= head.length || size > MAX_FULL_READ_BYTES) {
+      const why = fromHead instanceof Error ? fromHead.message : 'no title, artist or album';
+      throw new Error(`First ${head.length} bytes: ${why}. File size ${handle.size}, so the whole file wasn't read.`);
+    }
     const whole = new Uint8Array(size);
     whole.set(head);
     whole.set(await handle.readBytes(size - head.length), head.length);
-    return await parseTags(whole, uri).catch(() => ({}));
+    return await parseTags(whole, uri);
   } finally {
     handle.close();
   }
+}
+
+export function readTags(uri: string): Promise<AudioTags> {
+  return readTagsOrThrow(uri).catch(() => ({}));
 }

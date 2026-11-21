@@ -1,6 +1,6 @@
 import { beforeEach, expect, jest, test } from '@jest/globals';
 
-import { parseTags, readTags, TAG_READ_BYTES } from './audio-tags';
+import { parseTags, readTags, readTagsOrThrow, TAG_READ_BYTES } from './audio-tags';
 
 const mockHandle = {
   readBytes: jest.fn<(length: number) => Promise<Uint8Array>>(),
@@ -130,5 +130,29 @@ test('readTags reads the whole file when the tag is bigger than the first read',
   mockHandle.readBytes.mockImplementationOnce(async (n) => file.slice(0, n)).mockImplementationOnce(async (n) => file.slice(TAG_READ_BYTES, TAG_READ_BYTES + n));
 
   await expect(readTags('file:///music/cover.mp3')).resolves.toMatchObject({ artist: 'Northbound Static', album: 'Low Tide' });
+  expect(mockHandle.close).toHaveBeenCalledTimes(1);
+});
+
+function mp3WithId3v1AtEnd(frames: number): Uint8Array {
+  const field = (text: string, size: number) => [...latin1(text), ...new Array(size - text.length).fill(0)];
+  const tag = [...latin1('TAG'), ...field('Glass Hours', 30), ...field('Northbound Static', 30), ...field('Low Tide', 30), ...field('2026', 4), ...field('', 30), 255];
+  const mpegFrame = [0xff, 0xfb, 0x90, 0x64, ...new Array(413).fill(0)];
+  return Uint8Array.from([...Array.from({ length: frames }, () => mpegFrame).flat(), ...tag]);
+}
+
+test('readTags reads the whole file when the start has no names, for tags kept at the end', async () => {
+  const file = mp3WithId3v1AtEnd(700);
+  mockHandle.size = file.length;
+  mockHandle.readBytes.mockImplementationOnce(async (n) => file.slice(0, n)).mockImplementationOnce(async (n) => file.slice(TAG_READ_BYTES, TAG_READ_BYTES + n));
+
+  await expect(readTags('file:///music/old.mp3')).resolves.toMatchObject({ title: 'Glass Hours', artist: 'Northbound Static', album: 'Low Tide' });
+  expect(mockHandle.close).toHaveBeenCalledTimes(1);
+});
+
+test('readTagsOrThrow says why a file could not be read, and still closes it', async () => {
+  mockHandle.size = 4;
+  mockHandle.readBytes.mockResolvedValue(Uint8Array.from([1, 2, 3, 4]));
+
+  await expect(readTagsOrThrow('file:///music/notes.mp3')).rejects.toThrow(/First 4 bytes: .*File size 4, so the whole file wasn't read/);
   expect(mockHandle.close).toHaveBeenCalledTimes(1);
 });

@@ -3,16 +3,16 @@ import { render, screen, userEvent } from '@testing-library/react-native';
 import { File } from 'expo-file-system';
 import { Redirect, router } from 'expo-router';
 
-import { readTags } from '@/models/audio-tags';
+import { readTagsOrThrow } from '@/models/audio-tags';
 
 import DebugTagsScreen from '@/app/debug-tags';
 
 jest.mock('expo-file-system', () => ({ File: { pickFileAsync: jest.fn() } }));
 jest.mock('expo-router', () => ({ router: { navigate: jest.fn() }, Redirect: jest.fn(() => null) }));
-jest.mock('@/models/audio-tags', () => ({ readTags: jest.fn() }));
+jest.mock('@/models/audio-tags', () => ({ readTagsOrThrow: jest.fn() }));
 
 const pickFileAsync = File.pickFileAsync as unknown as jest.Mock<(...args: unknown[]) => Promise<unknown>>;
-const mockedReadTags = readTags as jest.MockedFunction<typeof readTags>;
+const mockedReadTags = readTagsOrThrow as jest.MockedFunction<typeof readTagsOrThrow>;
 
 beforeEach(() => {
   pickFileAsync.mockReset();

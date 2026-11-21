@@ -8,7 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
-import { readTags, type AudioTags } from '@/models/audio-tags';
+import { readTagsOrThrow, type AudioTags } from '@/models/audio-tags';
 
 type Result = { name: string; tags: AudioTags } | { error: string };
 
@@ -27,7 +27,7 @@ export default function DebugTagsScreen() {
     try {
       const picked = await File.pickFileAsync({ mimeTypes: ['audio/*'] });
       if (picked.canceled) return;
-      setResult({ name: picked.result.name, tags: await readTags(picked.result.uri) });
+      setResult({ name: picked.result.name, tags: await readTagsOrThrow(picked.result.uri) });
     } catch (error) {
       setResult({ error: error instanceof Error ? error.message : String(error) });
     }

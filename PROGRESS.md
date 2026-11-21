@@ -1,5 +1,15 @@
 # Progress
 
+## 2026-11-21 · Tag reader tries the whole file when the start has no names
+
+- Done: `src/models/audio-tags.ts`: `readTagsOrThrow` parses the first 256 KB; if that throws or gives no title, artist or album, it reads and parses the whole file (up to 64 MB), and throws with the reason when it can't (including the file size the handle reported). `readTags` is `readTagsOrThrow` with errors turned into no tags, as before. `src/app/debug-tags.tsx` uses `readTagsOrThrow`, so the dev-only Tags screen on Profile shows why a file gave no tags. Tests in `src/models/audio-tags.test.ts`: an MP3 with only an ID3v1 tag at the end now gives its names (fails on the old code); the strict reader explains a failure.
+- Cause: the user saw every song as Unknown artist. Found in Jest that music-metadata returns empty tags, without an error, for bytes where it finds none, so the old reader returned the empty result from the first 256 KB and never tried the whole file. The new reader shows the right artist for an affected song on the phone; the old one wasn't run against the same file, so the exact layout of those files isn't known.
+- Verified: `npm test` 278 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: songs already in the library keep their missing names, because a scan skips files it already has; re-adding the folder rereads them (and drops them from playlists and Recently played). Untagged files now get a whole-file read during scans (slower scans for those). If the handle reports no size on the phone, the whole file still can't be read: the Tags screen would say "File size null".
+- Verified on phone: the user picked an affected song on Profile → Tags (debug) (dev bundle; the link is hidden with `--no-dev`) and it showed the artist correctly with the new reader.
+- Next: re-add the folder (or a rescan that rereads songs with no artist) so existing songs get their names; then the Lyrics view.
+- Blocked on: nothing.
+
 ## 2026-11-21 · Scanning status survives leaving Local folders
 
 - Done: `src/controllers/local-folders.ts`: the running scan is its own state (`scanning`, the folder name), separate from the message (`status`). While a scan runs the status line shows "Scanning X…" and the buttons stay disabled; `clearStatus` (called when the screen loses focus) only clears finished messages. Before, "Scanning…" was the message itself, so leaving to Profile and coming back erased it while the scan kept running. Tests in `app/local-folders.test.tsx`: leaving mid-scan keeps "Scanning Music…" and then shows the result (fails on the old code); leaving after a scan clears its result. The tests capture the screen's focus effect to simulate leaving and can hold `readTags` open.

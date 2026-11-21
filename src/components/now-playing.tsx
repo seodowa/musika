@@ -1,5 +1,4 @@
-import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { BackHandler, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,15 +10,37 @@ import { PlayerControls } from '@/components/player-controls';
 import { SeekBar } from '@/components/seek-bar';
 import { Touchable } from '@/components/touchable';
 import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
-import { TABS, tabForRoute, tabHref } from '@/constants/tabs';
 import { usePlayer } from '@/controllers/player';
+import type { SongRow } from '@/models/songs';
 
 const GUTTER = Space.xl;
 const SLIDE_UP = { duration: 280, easing: Easing.out(Easing.cubic) };
 const SLIDE_DOWN = { duration: 190, easing: Easing.in(Easing.cubic) };
 
-export default function NowPlayingScreen() {
-  const { from } = useLocalSearchParams<{ from?: string }>();
+const OpenNowPlayingContext = createContext<() => void>(() => {});
+
+export function useOpenNowPlaying() {
+  return useContext(OpenNowPlayingContext);
+}
+
+export function NowPlayingHost({ children }: { children: ReactNode }) {
+  const { current } = usePlayer();
+  const [open, setOpen] = useState(false);
+  if (open && !current) setOpen(false);
+  const show = useCallback(() => setOpen(true), []);
+  const hide = useCallback(() => setOpen(false), []);
+
+  return (
+    <OpenNowPlayingContext value={show}>
+      <View style={styles.page} importantForAccessibility={open ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={open}>
+        {children}
+      </View>
+      {open && current && <NowPlaying song={current} onClosed={hide} />}
+    </OpenNowPlayingContext>
+  );
+}
+
+function NowPlaying({ song, onClosed }: { song: SongRow; onClosed: () => void }) {
   const player = usePlayer();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -27,35 +48,31 @@ export default function NowPlayingScreen() {
   const slide = useAnimatedStyle(() => ({ transform: [{ translateY: offset.get() }] }));
 
   const close = useCallback(() => {
-    const goBack = () => router.navigate(tabHref(tabForRoute(from ?? '') ?? TABS[0]));
     offset.set(
       withTiming(height, SLIDE_DOWN, (finished) => {
-        if (finished) scheduleOnRN(goBack);
+        if (finished) scheduleOnRN(onClosed);
       }),
     );
-  }, [from, offset, height]);
+  }, [offset, height, onClosed]);
 
-  useFocusEffect(
-    useCallback(() => {
-      offset.set(withTiming(0, SLIDE_UP));
-      const back = BackHandler.addEventListener('hardwareBackPress', () => {
-        close();
-        return true;
-      });
-      return () => {
-        back.remove();
-        offset.set(height);
-      };
-    }, [offset, height, close]),
-  );
+  useEffect(() => {
+    offset.set(withTiming(0, SLIDE_UP));
+  }, [offset]);
 
-  const song = player.current;
-  if (!song) return <Redirect href="/" />;
+  useEffect(() => {
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      close();
+      return true;
+    });
+    return () => back.remove();
+  }, [close]);
 
   const artSize = Math.min(width - GUTTER * 2, height * 0.42);
 
   return (
-    <Animated.View style={[styles.screen, { paddingTop: insets.top + Space.md, paddingBottom: insets.bottom + Space.xxl }, slide]}>
+    <Animated.View
+      accessibilityViewIsModal
+      style={[styles.screen, { paddingTop: insets.top + Space.md, paddingBottom: insets.bottom + Space.xxl }, slide]}>
       <View style={styles.header}>
         <Touchable tone="surface" accessibilityRole="button" accessibilityLabel="Close Now playing" onPress={close} style={styles.close}>
           <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={Palette.text} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
@@ -97,7 +114,8 @@ export default function NowPlayingScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background, paddingHorizontal: GUTTER, gap: 26 },
+  page: { flex: 1 },
+  screen: { position: 'absolute', inset: 0, backgroundColor: Palette.background, paddingHorizontal: GUTTER, gap: 26 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   close: {
     width: MinTouchTarget,

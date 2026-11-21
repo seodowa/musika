@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-21 · Now playing as an overlay
+
+- Done: `src/app/now-playing.tsx` moved to `src/components/now-playing.tsx`. `NowPlayingHost` owns whether Now playing is open, gives `useOpenNowPlaying()` to the Library and the mini player, hides the page from screen readers while open, and draws `NowPlaying` (absolutely positioned, `accessibilityViewIsModal`) on top. It mounts at the bottom and slides up; close and Android back slide it down, then unmount. It closes when the current song goes away. `src/components/app-tabs.tsx` wraps the tabs in the host and drops the `now-playing` route; `src/app/index.tsx` uses `useOpenNowPlaying()`. `tabHref` in `src/constants/tabs.ts` was only used for closing and is removed. Tests: `src/__tests__/app/now-playing.test.tsx` moved to `src/__tests__/components/now-playing.test.tsx` (opens over the tab, which stays drawn; closing leaves the tab as it was; Android back; stopping closes it; controls; seek bar); `app/library.test.tsx` checks for the overlay instead of the `/now-playing` path.
+- Verified: `npm test` 269 passed (the `tabHref` test was removed). `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: not checked on the phone. The slide itself can't be checked in Jest. There is no `/now-playing` link any more.
+- Next: the Lyrics and Queue pill.
+- Blocked on: nothing.
+
 ## 2026-11-21 · Now playing slides down on close
 
 - Done: `src/app/now-playing.tsx`: `close()` animates the screen down (`SLIDE_DOWN`, 190 ms ease-in, timing set by the user) and navigates to the opening tab when the slide finishes (`scheduleOnRN`). Losing focus puts the screen back below the bottom edge. That fixes the "Now playing" header flashing at the top when reopening: the screen used to stay mounted at its open position after an instant close and showed there for a frame before the slide-up started. `now-playing.test.tsx` waits for the navigation after closing.

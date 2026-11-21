@@ -1,12 +1,10 @@
 import { expect, jest, test } from '@jest/globals';
 import { fireEvent, userEvent } from '@testing-library/react-native';
-import { router as appRouter } from 'expo-router';
 import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library';
-import { Pressable, Text } from 'react-native';
+import { BackHandler, Pressable, Text } from 'react-native';
 
 import { fakeAudio } from '../../../jest/fake-audio';
 import { openMemoryDb } from '../../../jest/node-sqlite';
-import NowPlayingScreen from '@/app/now-playing';
 import AppTabs from '@/components/app-tabs';
 import { usePlayer } from '@/controllers/player';
 import type { SongRow } from '@/models/songs';
@@ -40,7 +38,6 @@ function routes() {
     queue: () => <Start name="Queue" />,
     search: () => <Start name="Search" />,
     profile: () => <Start name="Profile" />,
-    'now-playing': NowPlayingScreen,
   };
 }
 
@@ -52,33 +49,43 @@ async function openFrom(initialUrl = '/') {
   return { user, router };
 }
 
-test('tapping the mini player opens Now playing for the current song, without the tab bar', async () => {
-  const { router } = await openFrom();
+const nowPlaying = () => screen.queryByRole('header', { name: 'Now playing' });
 
-  expect(router.getPathname()).toBe('/now-playing');
-  expect(screen.getByRole('header', { name: 'Now playing' })).toBeTruthy();
+test('tapping the mini player opens Now playing on top of the tab, which stays drawn underneath', async () => {
+  const { router } = await openFrom('/search');
+
+  expect(nowPlaying()).toBeTruthy();
   expect(screen.getByText('Glass Hours')).toBeTruthy();
   expect(screen.getByText('Northbound Static')).toBeTruthy();
+  expect(router.getPathname()).toBe('/search');
+  expect(screen.queryByText('Search screen')).toBeNull();
+  expect(screen.getByText('Search screen', { includeHiddenElements: true })).toBeTruthy();
   expect(screen.queryByRole('tablist')).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Glass Hours, Northbound Static' })).toBeNull();
 });
 
-test('closing goes back to the tab it was opened from', async () => {
+test('closing slides it away and leaves the tab as it was', async () => {
   const { user, router } = await openFrom('/search');
 
   await user.press(screen.getByRole('button', { name: 'Close Now playing' }));
 
-  await waitFor(() => expect(router.getPathname()).toBe('/search'));
+  await waitFor(() => expect(nowPlaying()).toBeNull());
+  expect(router.getPathname()).toBe('/search');
   expect(screen.getByRole('tab', { name: 'Search', selected: true })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Glass Hours, Northbound Static' })).toBeTruthy();
 });
 
-test('an unknown starting point closes to Library', async () => {
-  const { user, router } = await openFrom('/search');
-  await act(() => appRouter.navigate('/now-playing?from=debug-tags'));
+test('Android back closes it', async () => {
+  const handlers: ((...args: never[]) => unknown)[] = [];
+  const spy = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+    handlers.push(handler);
+    return { remove: () => handlers.splice(handlers.indexOf(handler), 1) };
+  });
+  await openFrom();
 
-  await user.press(screen.getByRole('button', { name: 'Close Now playing' }));
+  await act(async () => expect(handlers.at(-1)?.()).toBe(true));
 
-  await waitFor(() => expect(router.getPathname()).toBe('/'));
+  await waitFor(() => expect(nowPlaying()).toBeNull());
+  spy.mockRestore();
 });
 
 test('the controls drive the player', async () => {
@@ -116,9 +123,12 @@ test('the seek bar moves through the song', async () => {
   expect(playlist.seekTo).toHaveBeenCalledWith(40);
 });
 
-test('with nothing playing, Now playing goes to Library', async () => {
-  const router = await renderRouter(routes(), { initialUrl: '/now-playing' });
+test('stopping playback while it is open closes it', async () => {
+  await openFrom();
+  const playlist = fakeAudio.latest!;
 
-  expect(router.getPathname()).toBe('/');
+  await act(async () => playlist.stopFromSystem());
+
+  expect(nowPlaying()).toBeNull();
   expect(screen.getByText('Library screen')).toBeTruthy();
 });

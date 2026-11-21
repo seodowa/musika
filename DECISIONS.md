@@ -4,6 +4,7 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-21
 
+- **Now playing is an overlay drawn on top of the tabs (`NowPlayingHost` in `AppTabs`), not a route. The tab, tab bar and mini player stay drawn underneath and show while it slides up and down; screen readers can't reach them while it is open. It closes by itself when playback stops.** Replaces the decision that Now playing is a route inside the tabs navigator that returns to the tab it was opened from: the tab never changes now. Reason: as a route, the tab underneath stopped drawing, so the screen went blank behind the slide. Made by: user (overlay), agent (host component).
 - **Closing Now playing (close button or Android back) slides it down (190 ms, ease-in, timing set by the user) before returning to the tab.** It slides over the page background, because the tab underneath isn't drawn while Now playing is open. A fade like the sort menu was considered and dropped. Made by: user.
 - **Swiping the mini player sideways, either way, stops playback: past 120 dp, or a flick faster than 800 dp/s; anything less springs back. Screen readers get a "Stop playback" action on the mini player's song.** The gesture root (`GestureHandlerRootView`) wraps the tabs in `AppTabs`, around everything the user can touch. Made by: user (swipe, both directions), agent (thresholds, screen reader action, root placement).
 - **Tapping the song that is already playing (in Your songs or Recently played) opens Now playing and leaves playback as it is, instead of starting it over.** Made by: user.

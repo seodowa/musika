@@ -1,17 +1,18 @@
-import { router } from 'expo-router';
 import { Tabs, type BottomTabBarProps } from 'expo-router/tabs';
 import { startTransition, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { MINI_PLAYER_GAP, MiniPlayer } from '@/components/mini-player';
+import { NowPlayingHost, useOpenNowPlaying } from '@/components/now-playing';
 import { PillTabBar, TAB_BAR_CLEARANCE, TAB_BAR_GAP } from '@/components/pill-tab-bar';
 import { Palette, Space } from '@/constants/design';
 import { TABS, tabForRoute, type TabName } from '@/constants/tabs';
 import { PlayerProvider, usePlayer } from '@/controllers/player';
 
-function NowPlayingBar({ bottom, onOpen }: { bottom: number; onOpen: () => void }) {
+function NowPlayingBar({ bottom }: { bottom: number }) {
   const { current, playing, position, duration, canSkip, toggle, previous, next, stop } = usePlayer();
+  const openNowPlaying = useOpenNowPlaying();
   if (!current) return null;
   return (
     <View style={[styles.miniPlayer, { bottom }]}>
@@ -25,7 +26,7 @@ function NowPlayingBar({ bottom, onOpen }: { bottom: number; onOpen: () => void 
         onToggle={toggle}
         onPrevious={previous}
         onNext={next}
-        onOpen={onOpen}
+        onOpen={openNowPlaying}
         onStop={stop}
       />
     </View>
@@ -54,10 +55,7 @@ function AppTabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps)
 
   return (
     <>
-      <NowPlayingBar
-        bottom={insets.bottom + TAB_BAR_CLEARANCE + MINI_PLAYER_GAP}
-        onOpen={() => router.navigate({ pathname: '/now-playing', params: { from: focused.name } })}
-      />
+      <NowPlayingBar bottom={insets.bottom + TAB_BAR_CLEARANCE + MINI_PLAYER_GAP} />
       <View pointerEvents="box-none" style={[styles.dock, { bottom: insets.bottom + TAB_BAR_GAP }]}>
         <PillTabBar active={pressed ?? active} onSelect={select} />
       </View>
@@ -69,16 +67,17 @@ export default function AppTabs() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <PlayerProvider>
-        <Tabs
-          tabBar={(props) => <AppTabBar {...props} />}
-          screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: Palette.background } }}>
-          {TABS.map((tab) => (
-            <Tabs.Screen key={tab.route} name={tab.route} />
-          ))}
-          <Tabs.Screen name="now-playing" />
-          <Tabs.Screen name="local-folders" />
-          <Tabs.Screen name="debug-tags" />
-        </Tabs>
+        <NowPlayingHost>
+          <Tabs
+            tabBar={(props) => <AppTabBar {...props} />}
+            screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: Palette.background } }}>
+            {TABS.map((tab) => (
+              <Tabs.Screen key={tab.route} name={tab.route} />
+            ))}
+            <Tabs.Screen name="local-folders" />
+            <Tabs.Screen name="debug-tags" />
+          </Tabs>
+        </NowPlayingHost>
       </PlayerProvider>
     </GestureHandlerRootView>
   );

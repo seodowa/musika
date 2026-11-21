@@ -1,9 +1,10 @@
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { FlatList, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { FilterChips } from '@/components/filter-chips';
 import { LibraryRow } from '@/components/library-row';
+import { useOpenNowPlaying } from '@/components/now-playing';
 import { LibrarySkeleton } from '@/components/library-skeleton';
 import { RecentlyPlayed } from '@/components/recently-played';
 import { SCREEN_GUTTER, Screen, useBottomBarSpace } from '@/components/screen';
@@ -26,8 +27,6 @@ const SORTS = {
 type FilterLabel = keyof typeof FILTERS;
 type SortLabel = keyof typeof SORTS;
 
-const openNowPlaying = () => router.navigate({ pathname: '/now-playing', params: { from: 'index' } });
-
 const LIST_WINDOW = { initial: 12, batch: 12, screens: 7 } as const;
 
 const FILTER_LABELS = Object.keys(FILTERS) as FilterLabel[];
@@ -46,6 +45,7 @@ export default function LibraryScreen() {
   const { data, recent, error, reload } = useLibrary(FILTERS[filterLabel], SORTS[sortLabel]);
   const { current, play, playSong } = usePlayer();
   const bottomBars = useBottomBarSpace();
+  const openNowPlaying = useOpenNowPlaying();
 
   const choose = async (songId: number, start: () => boolean | Promise<boolean>) => {
     if (current?.id === songId) return openNowPlaying();

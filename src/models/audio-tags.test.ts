@@ -36,6 +36,19 @@ function coverFrame(size: number): number[] {
   return [...latin1('APIC'), ...[24, 16, 8, 0].map((shift) => (body.length >>> shift) & 0xff), 0x00, 0x00, ...body];
 }
 
+function frame(id: string, body: number[]): number[] {
+  return [...latin1(id), ...[24, 16, 8, 0].map((shift) => (body.length >>> shift) & 0xff), 0x00, 0x00, ...body];
+}
+
+function plainLyrics(text: string): number[] {
+  return frame('USLT', [0x00, ...latin1('eng'), 0x00, ...latin1(text)]);
+}
+
+function timedLyrics(lines: [string, number][]): number[] {
+  const body = lines.flatMap(([text, ms]) => [...latin1(text), 0x00, ...[24, 16, 8, 0].map((shift) => (ms >>> shift) & 0xff)]);
+  return frame('SYLT', [0x00, ...latin1('eng'), 0x02, 0x01, 0x00, ...body]);
+}
+
 function id3v23(frames: number[][]): Uint8Array {
   const body = frames.flat();
   const size = body.length;
@@ -66,6 +79,34 @@ test('parseTags returns the front cover with its image type', async () => {
   const tags = await parseTags(id3v23([textFrame('TIT2', 'Glass Hours'), coverFrame(4)]), 'song.mp3');
 
   expect(tags.cover).toEqual({ format: 'image/jpeg', data: Uint8Array.from([0x55, 0x55, 0x55, 0x55]) });
+});
+
+test('parseTags splits plain lyrics into lines', async () => {
+  const tags = await parseTags(id3v23([textFrame('TIT2', 'Glass Hours'), plainLyrics('Streetlights counting down\nEvery window holds a different blue\n')]), 'song.mp3');
+
+  expect(tags.lyrics).toEqual({
+    synced: false,
+    lines: [
+      { text: 'Streetlights counting down', at: null },
+      { text: 'Every window holds a different blue', at: null },
+    ],
+  });
+});
+
+test('parseTags returns timed lyrics in seconds, in order', async () => {
+  const tags = await parseTags(id3v23([timedLyrics([['Glass hours', 62000], ['Streetlights', 1500]])]), 'song.mp3');
+
+  expect(tags.lyrics).toEqual({
+    synced: true,
+    lines: [
+      { text: 'Streetlights', at: 1.5 },
+      { text: 'Glass hours', at: 62 },
+    ],
+  });
+});
+
+test('parseTags returns no lyrics when the file has none', async () => {
+  await expect(parseTags(taggedMp3, 'song.mp3')).resolves.toMatchObject({ lyrics: undefined });
 });
 
 test('readTags reads only the start of the file and closes it', async () => {

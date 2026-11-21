@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-21 · Lyrics from the tag reader
+
+- Done: `src/models/audio-tags.ts`: `parseTags`/`readTags` also return `lyrics` (`Lyrics`: `synced` and `lines` of `{ text, at }`). Timed lyrics (`SYLT`, or LRC that music-metadata turns into timed lines, with millisecond timestamps) come back sorted, `at` in seconds; otherwise the first plain lyrics text is split into lines with `at: null`. Tests in `src/models/audio-tags.test.ts`: plain lines, timed lines in order, none.
+- Verified: `npm test` 272 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: nothing shows lyrics yet. Timed lyrics counted in MPEG frames are treated as missing. Only tested on hand-built ID3 frames, not FLAC/M4A lyrics.
+- Next: the player views pill (Lyrics toggle, Queue) in Now playing.
+- Blocked on: nothing.
+
 ## 2026-11-21 · Now playing as an overlay
 
 - Done: `src/app/now-playing.tsx` moved to `src/components/now-playing.tsx`. `NowPlayingHost` owns whether Now playing is open, gives `useOpenNowPlaying()` to the Library and the mini player, hides the page from screen readers while open, and draws `NowPlaying` (absolutely positioned, `accessibilityViewIsModal`) on top. It mounts at the bottom and slides up; close and Android back slide it down, then unmount. It closes when the current song goes away. `src/components/app-tabs.tsx` wraps the tabs in the host and drops the `now-playing` route; `src/app/index.tsx` uses `useOpenNowPlaying()`. `tabHref` in `src/constants/tabs.ts` was only used for closing and is removed. Tests: `src/__tests__/app/now-playing.test.tsx` moved to `src/__tests__/components/now-playing.test.tsx` (opens over the tab, which stays drawn; closing leaves the tab as it was; Android back; stopping closes it; controls; seek bar); `app/library.test.tsx` checks for the overlay instead of the `/now-playing` path.

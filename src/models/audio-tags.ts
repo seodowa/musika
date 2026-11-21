@@ -1,5 +1,5 @@
 import { File } from 'expo-file-system';
-import { parseBuffer, selectCover } from 'music-metadata';
+import { parseBuffer, selectCover, TimestampFormat, type ILyricsTag } from 'music-metadata';
 
 export const TAG_READ_BYTES = 256 * 1024;
 export const MAX_FULL_READ_BYTES = 64 * 1024 * 1024;
@@ -9,15 +9,29 @@ export type AudioTags = {
   artist?: string;
   album?: string;
   cover?: Cover;
+  lyrics?: Lyrics;
 };
 
 export type Cover = { format: string; data: Uint8Array };
+export type LyricLine = { text: string; at: number | null };
+export type Lyrics = { synced: boolean; lines: LyricLine[] };
+
+function lyricsFrom(tags: ILyricsTag[] = []): Lyrics | undefined {
+  const timed = tags.find((tag) => tag.timeStampFormat === TimestampFormat.milliseconds && tag.syncText.length > 0);
+  if (timed) {
+    const lines = timed.syncText.map((line) => ({ text: line.text.trim(), at: (line.timestamp ?? 0) / 1000 }));
+    return { synced: true, lines: lines.sort((a, b) => a.at - b.at) };
+  }
+  const text = tags.find((tag) => tag.text?.trim())?.text;
+  if (!text) return undefined;
+  return { synced: false, lines: text.trim().split(/\r\n|\r|\n/).map((line) => ({ text: line.trim(), at: null })) };
+}
 
 export async function parseTags(bytes: Uint8Array, path?: string): Promise<AudioTags> {
   const { common } = await parseBuffer(bytes, { path }, { duration: false });
   const picture = selectCover(common.picture);
   const cover = picture ? { format: picture.format, data: picture.data } : undefined;
-  return { title: common.title, artist: common.artist, album: common.album, cover };
+  return { title: common.title, artist: common.artist, album: common.album, cover, lyrics: lyricsFrom(common.lyrics) };
 }
 
 export async function readTags(uri: string): Promise<AudioTags> {

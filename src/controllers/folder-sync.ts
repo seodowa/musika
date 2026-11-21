@@ -1,6 +1,7 @@
 import { findOrCreateAlbum, removeEmptyAlbumsAndArtists } from '@/models/albums';
 import type { AudioFile } from '@/models/audio-files';
 import { findOrCreateArtist } from '@/models/artists';
+import { saveArtwork } from '@/models/artwork-files';
 import type { AudioTags } from '@/models/audio-tags';
 import { inTransaction, type Db } from '@/models/db';
 import { addSong } from '@/models/songs';
@@ -39,8 +40,9 @@ export async function syncScanPath(
     if (known.has(file.uri)) continue;
     try {
       const tags = await readTags(file.uri);
+      const artworkPath = await saveArtwork(tags.cover).catch(() => null);
       const artistId = await findOrCreateArtist(db, tags.artist);
-      const albumId = await findOrCreateAlbum(db, tags.album);
+      const albumId = await findOrCreateAlbum(db, tags.album, { artworkPath });
       await addSong(db, {
         source: 'local',
         title: tags.title?.trim() || titleFromFileName(file.name),
@@ -48,6 +50,7 @@ export async function syncScanPath(
         scanPathId,
         artistId,
         albumId,
+        artworkPath,
         addedAt: now,
       });
       known.add(file.uri);

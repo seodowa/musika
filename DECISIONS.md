@@ -4,6 +4,7 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-21
 
+- **Cover art is read from each file's tags during a scan and copied into the app's own `artwork` folder, one file per distinct image, named by a hash of its content. An album takes the first cover found among its songs.** Reason: the song files live in folders the app only reads, and songs on one album usually share the same image. Made by: agent.
 - **Now playing opens when the mini player's song is tapped and slides up over the tabs, with the tab bar and mini player hidden. The close button and Android back return to the tab it was opened from (Library if that tab is unknown).** It is a route inside the tabs navigator, not a modal stack. Made by: user (slide over tabs), agent (return to the opening tab).
 - **Now playing follows the design's "D · Hybrid · Now playing" artboard with these changes: the header says just "Now playing" (the player doesn't track where a queue came from); no heart or "More options" until those features exist; the bottom pill has only Lyrics and Queue (no "This phone").** Made by: user.
 - **Queue in Now playing's pill opens the Queue tab, so there is one queue page. Lyrics come from the song file's own tags.** Made by: user.

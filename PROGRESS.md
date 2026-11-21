@@ -1,5 +1,17 @@
 # Progress
 
+## 2026-11-21 · Cover art from file tags
+
+- Done:
+  - `src/models/audio-tags.ts`: `parseTags` and `readTags` also return the front cover (`cover`: image type and bytes, via `selectCover`). `src/app/debug-tags.tsx` lists only the text fields.
+  - `src/models/artwork-files.ts` `saveArtwork`: writes a cover to `<documents>/artwork/<content hash>-<bytes>.<jpg|png|webp>` and returns its address. The same image is stored once; unknown image types and empty covers are not saved.
+  - `src/controllers/folder-sync.ts`: each new song gets its cover's address in `artwork_path`, and its album gets the first cover found. A cover that fails to save leaves the song without art instead of failing it.
+  - Tests: a cover test in `models/audio-tags.test.ts`, `models/artwork-files.test.ts` (4), 2 cover tests in `controllers/folder-sync.test.ts`.
+- Verified: `npm test` 246 passed. `npx expo lint` clean. `npx tsc --noEmit` shows 2 errors, both stale generated route types in `.expo/types` (`/queue`, `/now-playing`), in files this change doesn't touch.
+- Not done / known issues: songs already in the library keep no art, because a scan skips files it already has; removing and re-adding the folder brings the art but also drops the songs from playlists and Recently played. Cover files are never deleted when their songs go. Covers in files over 64 MB, or in tags the reader can't parse, are not found. Not checked on the phone.
+- Next: decide how existing songs get their art, then A1 (the twitchy seek bar).
+- Blocked on: the backfill choice for existing songs.
+
 ## 2026-11-21 · Now playing
 
 - Done:

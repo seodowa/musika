@@ -62,6 +62,12 @@ test('parseTags reads title, artist and album from an ID3v2.3 tag', async () => 
   });
 });
 
+test('parseTags returns the front cover with its image type', async () => {
+  const tags = await parseTags(id3v23([textFrame('TIT2', 'Glass Hours'), coverFrame(4)]), 'song.mp3');
+
+  expect(tags.cover).toEqual({ format: 'image/jpeg', data: Uint8Array.from([0x55, 0x55, 0x55, 0x55]) });
+});
+
 test('readTags reads only the start of the file and closes it', async () => {
   mockHandle.readBytes.mockResolvedValue(taggedMp3);
 

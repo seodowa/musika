@@ -31,6 +31,7 @@ const metadata = (song: SongRow): AudioMetadata => ({
   title: song.title,
   artist: song.artistName ?? undefined,
   albumTitle: song.albumTitle ?? undefined,
+  artworkUrl: song.artworkPath ?? undefined
 });
 
 function usePlayerState() {

@@ -12,7 +12,7 @@ import { readTags, type AudioTags } from '@/models/audio-tags';
 
 type Result = { name: string; tags: AudioTags } | { error: string };
 
-const FIELDS: { key: keyof AudioTags; label: string }[] = [
+const FIELDS: { key: 'title' | 'artist' | 'album'; label: string }[] = [
   { key: 'title', label: 'Title' },
   { key: 'artist', label: 'Artist' },
   { key: 'album', label: 'Album' },

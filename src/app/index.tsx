@@ -59,7 +59,7 @@ export default function LibraryScreen() {
       <RecentlyPlayed
         items={recent}
         onPress={(item) => {
-          if (item.kind === 'song') playSong(item.id);
+          if (item.kind === 'song') playSong(item.id, SORTS[sortLabel]);
         }}
       />
       {data && data.items.length > 0 && (

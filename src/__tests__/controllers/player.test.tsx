@@ -59,6 +59,47 @@ test('plays the list in its order from the chosen song', async () => {
   expect(player.current.playing).toBe(true);
 });
 
+test('playing one song queues the whole library in the chosen sort from that song', async () => {
+  const player = await startPlayer();
+
+  await act(async () => player.current.playSong(4, 'name'));
+
+  expect(titles()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
+  expect(player.current.current?.title).toBe('Drift');
+});
+
+test('playing one song follows the sort, newest first for recently added', async () => {
+  await mockDb.runAsync('UPDATE songs SET added_at = id', []);
+  const player = await startPlayer();
+
+  await act(async () => player.current.playSong(2, 'recentlyAdded'));
+
+  expect(titles()).toEqual(['Ember', 'Drift', 'Coast', 'Bloom', 'Afterglow']);
+  expect(player.current.current?.title).toBe('Bloom');
+});
+
+test('playing one song with shuffle on plays it first and shuffles the rest of the library', async () => {
+  jest.spyOn(Math, 'random').mockReturnValue(0);
+  const player = await startPlayer();
+  await act(async () => player.current.setShuffle(true));
+
+  await act(async () => player.current.playSong(3, 'name'));
+
+  expect(titles()[0]).toBe('Coast');
+  expect([...titles()].sort()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
+  expect(player.current.current?.title).toBe('Coast');
+  jest.mocked(Math.random).mockRestore();
+});
+
+test('playing a song that is no longer in the library does nothing', async () => {
+  const player = await startPlayer();
+
+  await act(async () => player.current.playSong(99, 'name'));
+
+  expect(titles()).toEqual([]);
+  expect(player.current.current).toBeNull();
+});
+
 test('next, previous and pause go through to the playlist', async () => {
   const player = await startPlayer();
   await act(async () => player.current.play(songs, 2));

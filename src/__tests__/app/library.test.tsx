@@ -176,10 +176,14 @@ test('tapping a song plays the Songs list from that song, in the order shown', a
   expect(playlist.playing).toBe(true);
 });
 
-test('every Recently played tile can be pressed, and a song tile plays that song', async () => {
+async function seedPlayedSong() {
   await seed();
   const glass = (await mockDb.getFirstAsync<{ id: number }>("SELECT id FROM songs WHERE title = 'Glass Hours'", []))!.id;
   await recordPlay(mockDb, 'song', glass, 20);
+}
+
+test('every Recently played tile can be pressed, and a song tile plays the library from that song', async () => {
+  await seedPlayedSong();
   const user = await openLibrary();
   await screen.findByRole('header', { name: 'Your playlists' });
 
@@ -187,7 +191,22 @@ test('every Recently played tile can be pressed, and a song tile plays that song
   await user.press(screen.getByRole('button', { name: 'Glass Hours, Song' }));
 
   await waitFor(() => expect(fakeAudio.latest!.playing).toBe(true));
-  expect(fakeAudio.latest!.sources.map((s) => s.uri)).toEqual(['content://music/glass.mp3']);
+  expect(fakeAudio.latest!.sources.map((s) => s.uri)).toEqual(['content://music/a.mp3', 'content://music/glass.mp3']);
+  expect(fakeAudio.latest!.currentIndex).toBe(1);
+});
+
+test('a Recently played song queues the library in the chosen sort', async () => {
+  await seedPlayedSong();
+  const user = await openLibrary();
+  await screen.findByRole('header', { name: 'Your playlists' });
+  await user.press(screen.getByRole('button', { name: 'Sort' }));
+  await user.press(screen.getByRole('radio', { name: 'Artist' }));
+
+  await user.press(screen.getByRole('button', { name: 'Glass Hours, Song' }));
+
+  await waitFor(() => expect(fakeAudio.latest!.playing).toBe(true));
+  expect(fakeAudio.latest!.sources.map((s) => s.uri)).toEqual(['content://music/glass.mp3', 'content://music/a.mp3']);
+  expect(fakeAudio.latest!.currentIndex).toBe(0);
 });
 
 test('the list runs under the floating bars and ends with room to scroll its last row clear of them', async () => {

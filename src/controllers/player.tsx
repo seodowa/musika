@@ -9,7 +9,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { libraryChanged } from '@/controllers/library';
 import { recordPlay } from '@/models/plays';
-import { findSong, type SongRow } from '@/models/songs';
+import { listSongs, type SongRow } from '@/models/songs';
+import type { LibrarySort } from '@/models/sort-key';
 
 export type Repeat = 'off' | 'all' | 'one';
 
@@ -82,9 +83,10 @@ function usePlayerState() {
   );
 
   const playSong = useCallback(
-    async (id: number) => {
-      const song = await findSong(db, id);
-      if (song) play([song], 0);
+    async (id: number, sort: LibrarySort) => {
+      const songs = await listSongs(db, sort);
+      const start = songs.findIndex((song) => song.id === id);
+      if (start >= 0) play(songs, start);
     },
     [db, play],
   );

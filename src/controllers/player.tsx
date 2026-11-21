@@ -46,6 +46,9 @@ function usePlayerState() {
   const [repeat, setRepeat] = useState<Repeat>('off');
   const lockScreenActive = useRef(false);
   const fillRun = useRef(0);
+  const [loading, setLoading] = useState(false);
+  const [skipFrom, setSkipFrom] = useState<number | null>(null);
+  if (skipFrom !== null && status.currentIndex !== skipFrom) setSkipFrom(null);
   const [index, setIndex] = useState(status.currentIndex);
   const [statusIndex, setStatusIndex] = useState(status.currentIndex);
   if (status.currentIndex !== statusIndex && status.trackCount === queue.length) {
@@ -72,11 +75,14 @@ function usePlayerState() {
 
   const fillInFrames = useCallback(async (steps: (() => void)[]) => {
     const run = ++fillRun.current;
+    setLoading(true);
+    setSkipFrom(null);
     for (let i = 0; i < steps.length; i += FILL_BATCH) {
       await nextFrame();
       if (fillRun.current !== run) return;
       steps.slice(i, i + FILL_BATCH).forEach((step) => step());
     }
+    setLoading(false);
   }, []);
 
   const queueAround = useCallback(
@@ -149,8 +155,20 @@ function usePlayerState() {
   }, [playlist]);
 
   const toggle = useCallback(() => (playlist.playing ? playlist.pause() : playlist.play()), [playlist]);
-  const next = useCallback(() => playlist.next(), [playlist]);
-  const previous = useCallback(() => playlist.previous(), [playlist]);
+  const canSkip = !loading && skipFrom === null;
+  const skip = useCallback(
+    (step: 1 | -1) => {
+      if (!canSkip) return;
+      const at = status.currentIndex;
+      const moves = status.trackCount > 1 && (repeat === 'all' || (step === 1 ? at < status.trackCount - 1 : at > 0));
+      if (moves) setSkipFrom(at);
+      if (step === 1) playlist.next();
+      else playlist.previous();
+    },
+    [playlist, canSkip, status.currentIndex, status.trackCount, repeat],
+  );
+  const next = useCallback(() => skip(1), [skip]);
+  const previous = useCallback(() => skip(-1), [skip]);
   const seekTo = useCallback((seconds: number) => playlist.seekTo(seconds).then(() => true, () => false), [playlist]);
 
   return useMemo(
@@ -161,6 +179,7 @@ function usePlayerState() {
       duration: status.duration,
       shuffle,
       repeat,
+      canSkip,
       play,
       playSong,
       toggle,
@@ -170,7 +189,7 @@ function usePlayerState() {
       setShuffle,
       cycleRepeat,
     }),
-    [current, status.playing, status.currentTime, status.duration, shuffle, repeat, play, playSong, toggle, next, previous, seekTo, setShuffle, cycleRepeat],
+    [current, status.playing, status.currentTime, status.duration, shuffle, repeat, canSkip, play, playSong, toggle, next, previous, seekTo, setShuffle, cycleRepeat],
   );
 }
 

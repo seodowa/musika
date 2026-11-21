@@ -11,6 +11,7 @@ type Props = {
   artworkPath: string | null;
   playing: boolean;
   progress: number;
+  canSkip?: boolean;
   onToggle: () => void;
   onPrevious: () => void;
   onNext: () => void;
@@ -21,8 +22,9 @@ export const MINI_PLAYER_HEIGHT = 60;
 export const MINI_PLAYER_GAP = 12;
 export const MINI_PLAYER_CLEARANCE = MINI_PLAYER_HEIGHT + MINI_PLAYER_GAP;
 
-export function MiniPlayer({ title, artist, artworkPath, playing, progress, onToggle, onPrevious, onNext, onOpen }: Props) {
+export function MiniPlayer({ title, artist, artworkPath, playing, progress, canSkip = true, onToggle, onPrevious, onNext, onOpen }: Props) {
   const artistName = artist ?? 'Unknown artist';
+  const skipColor = canSkip ? Palette.text : Palette.textMuted;
   const filled = Number.isFinite(progress) ? Math.min(Math.max(progress, 0), 1) : 0;
 
   return (
@@ -45,8 +47,15 @@ export function MiniPlayer({ title, artist, artworkPath, playing, progress, onTo
         </View>
       </Touchable>
       <View style={styles.controls}>
-        <Touchable tone="surface" accessibilityRole="button" accessibilityLabel="Previous song" onPress={onPrevious} style={styles.skip}>
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill={Palette.text} stroke={Palette.text} strokeWidth={2} strokeLinecap="round">
+        <Touchable
+          tone="surface"
+          accessibilityRole="button"
+          accessibilityLabel="Previous song"
+          accessibilityState={{ disabled: !canSkip }}
+          disabled={!canSkip}
+          onPress={onPrevious}
+          style={styles.skip}>
+          <Svg width={20} height={20} viewBox="0 0 24 24" fill={skipColor} stroke={skipColor} strokeWidth={2} strokeLinecap="round">
             <Path d="M18 6l-8 6 8 6z" />
             <Path d="M6 6v12" />
           </Svg>
@@ -63,8 +72,15 @@ export function MiniPlayer({ title, artist, artworkPath, playing, progress, onTo
             )}
           </Svg>
         </Touchable>
-        <Touchable tone="surface" accessibilityRole="button" accessibilityLabel="Next song" onPress={onNext} style={styles.skip}>
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill={Palette.text} stroke={Palette.text} strokeWidth={2} strokeLinecap="round">
+        <Touchable
+          tone="surface"
+          accessibilityRole="button"
+          accessibilityLabel="Next song"
+          accessibilityState={{ disabled: !canSkip }}
+          disabled={!canSkip}
+          onPress={onNext}
+          style={styles.skip}>
+          <Svg width={20} height={20} viewBox="0 0 24 24" fill={skipColor} stroke={skipColor} strokeWidth={2} strokeLinecap="round">
             <Path d="M6 6l8 6-8 6z" />
             <Path d="M18 6v12" />
           </Svg>

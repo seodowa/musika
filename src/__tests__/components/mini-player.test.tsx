@@ -86,3 +86,16 @@ test('has a thin outline that stands out from the page', async () => {
   expect(card.borderWidth).toBe(1);
   expect(card.borderColor).toBe(Palette.outline);
 });
+
+test('previous and next can be turned off while a song loads', async () => {
+  const onPrevious = jest.fn();
+  const onNext = jest.fn();
+  const user = userEvent.setup();
+  await render(<MiniPlayer {...props} canSkip={false} onPrevious={onPrevious} onNext={onNext} />);
+
+  await user.press(screen.getByRole('button', { name: 'Previous song', disabled: true }));
+  await user.press(screen.getByRole('button', { name: 'Next song', disabled: true }));
+
+  expect(onPrevious).not.toHaveBeenCalled();
+  expect(onNext).not.toHaveBeenCalled();
+});

@@ -10,7 +10,7 @@ import { TABS, tabForRoute, type TabName } from '@/constants/tabs';
 import { PlayerProvider, usePlayer } from '@/controllers/player';
 
 function NowPlayingBar({ bottom, onOpen }: { bottom: number; onOpen: () => void }) {
-  const { current, playing, position, duration, toggle, previous, next } = usePlayer();
+  const { current, playing, position, duration, canSkip, toggle, previous, next } = usePlayer();
   if (!current) return null;
   return (
     <View style={[styles.miniPlayer, { bottom }]}>
@@ -20,6 +20,7 @@ function NowPlayingBar({ bottom, onOpen }: { bottom: number; onOpen: () => void 
         artworkPath={current.artworkPath}
         playing={playing}
         progress={duration > 0 ? position / duration : 0}
+        canSkip={canSkip}
         onToggle={toggle}
         onPrevious={previous}
         onNext={next}

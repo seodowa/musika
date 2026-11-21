@@ -72,6 +72,7 @@ export default function NowPlayingScreen() {
         playing={player.playing}
         shuffle={player.shuffle}
         repeat={player.repeat}
+        canSkip={player.canSkip}
         onToggle={player.toggle}
         onPrevious={player.previous}
         onNext={player.next}

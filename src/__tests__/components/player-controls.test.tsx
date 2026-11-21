@@ -5,7 +5,7 @@ import { StyleSheet } from 'react-native';
 import { PlayerControls } from '@/components/player-controls';
 import type { Repeat } from '@/controllers/player';
 
-async function renderControls(overrides: Partial<{ playing: boolean; shuffle: boolean; repeat: Repeat }> = {}) {
+async function renderControls(overrides: Partial<{ playing: boolean; shuffle: boolean; repeat: Repeat; canSkip: boolean }> = {}) {
   const handlers = {
     onToggle: jest.fn(),
     onPrevious: jest.fn(),
@@ -65,4 +65,16 @@ test('repeat one shows a dot and a 1 on the icon', async () => {
   expect((await screen.findByRole('button', { name: 'Repeat' })).props.accessibilityValue).toEqual({ text: 'One song' });
   expect(dotShown(1)).toBe(true);
   expect(screen.getByTestId('repeat-one')).toBeTruthy();
+});
+
+test('previous and next can be turned off while a song loads', async () => {
+  const { onPrevious, onNext } = await renderControls({ canSkip: false });
+  const user = userEvent.setup();
+
+  await user.press(screen.getByRole('button', { name: 'Previous song', disabled: true }));
+  await user.press(screen.getByRole('button', { name: 'Next song', disabled: true }));
+
+  expect(onPrevious).not.toHaveBeenCalled();
+  expect(onNext).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Pause', disabled: false })).toBeTruthy();
 });

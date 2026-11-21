@@ -190,6 +190,47 @@ test('the songs either side of the chosen one load first, so next and previous w
   expect(titles().slice(9, 12)).toEqual(['Song 24', 'Song 25', 'Song 26']);
 });
 
+test('next and previous are blocked until the queue has loaded', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 2));
+  expect(player.current.canSkip).toBe(false);
+
+  await act(async () => player.current.next());
+  expect(mockPlaylist.currentIndex).toBe(0);
+
+  await frames();
+  expect(player.current.canSkip).toBe(true);
+});
+
+test('after next or previous, both are blocked until the player reports the new song', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 2));
+  await frames();
+  const emit = mockPlaylist.emit;
+  mockPlaylist.emit = () => {};
+
+  await act(async () => player.current.next());
+  await act(async () => player.current.next());
+  expect(mockPlaylist.currentIndex).toBe(3);
+  expect(player.current.canSkip).toBe(false);
+
+  mockPlaylist.emit = emit;
+  await act(async () => mockPlaylist.emit());
+  expect(player.current.current?.title).toBe('Drift');
+  expect(player.current.canSkip).toBe(true);
+});
+
+test('next on the last song with repeat off does not block the buttons', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 4));
+  await frames();
+
+  await act(async () => player.current.next());
+
+  expect(player.current.current?.title).toBe('Ember');
+  expect(player.current.canSkip).toBe(true);
+});
+
 test('picking another song while the queue is still loading stops the old load', async () => {
   const player = await startPlayer();
   await act(async () => player.current.play(songs, 0));

@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-21 · Next and Previous wait for the song
+
+- Done: `src/controllers/player.tsx` exposes `canSkip`: false while `fillInFrames` is loading a queue or shuffle reorder, and after Next or Previous until the native status reports a different `currentIndex` (no timer). A press that can't move (last song with Repeat off, first song for Previous, one-song queue) doesn't block. `src/components/player-controls.tsx` and `src/components/mini-player.tsx` take `canSkip` (default `true`) and disable, dim and mark the two buttons disabled; `src/app/now-playing.tsx` and `src/components/app-tabs.tsx` pass it. Tests: 3 in `controllers/player.test.tsx` (blocked while loading, blocked after a press until the new song, no block at the end), 1 each in `components/player-controls.test.tsx` and `components/mini-player.test.tsx` (both fail on the old components).
+- Verified: `npm test` 260 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: not checked on the phone. The buttons stay off for the whole load (under a second for a large library), not just until the neighbouring song is in, because native positions shift as earlier songs are inserted. Whether the index out of bounds crash is gone is unknown.
+- Next: check song taps, shuffle and the controls on the phone; get the crash text if it happens again.
+- Blocked on: nothing.
+
 ## 2026-11-21 · Queue loads across frames
 
 - Done: rules in `DECISIONS.md`: optimistic UI by default (not for network results, scans, destructive actions, or the player controls), and avoid `setTimeout`. `src/controllers/player.tsx`: `play()` clears the native playlist, adds and plays the chosen song, and updates the app's queue inside the tap; the other songs load through `fillInFrames`, 20 per frame via `requestAnimationFrame`, alternating next and previous outward from the chosen song (`queueAround`) so both neighbours are there after one frame. `setShuffle` updates the queue and the shuffle state at once and does its removals and re-adds the same way, starting from the native track count, so it also works mid-load. A newer `play` or `setShuffle` stops the older load. `jest/fake-audio.ts` has `trackCount`. Tests in `controllers/player.test.tsx` control frames by hand: the tap loads only the chosen song, shuffle shows at once and reorders over frames (both fail on the old code), neighbours load in the first frame, and a newer pick stops the old load.

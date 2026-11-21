@@ -10,6 +10,7 @@ type Props = {
   playing: boolean;
   shuffle: boolean;
   repeat: Repeat;
+  canSkip?: boolean;
   onToggle: () => void;
   onPrevious: () => void;
   onNext: () => void;
@@ -36,7 +37,8 @@ function ModeButton({ on, children, ...props }: { on: boolean; children: ReactNo
   );
 }
 
-export function PlayerControls({ playing, shuffle, repeat, onToggle, onPrevious, onNext, onShuffle, onRepeat }: Props) {
+export function PlayerControls({ playing, shuffle, repeat, canSkip = true, onToggle, onPrevious, onNext, onShuffle, onRepeat }: Props) {
+  const skipColor = canSkip ? Palette.text : Palette.textMuted;
   const shuffleColor = shuffle ? Palette.accent : Palette.textMuted;
   const repeatColor = repeat === 'off' ? Palette.textMuted : Palette.accent;
 
@@ -52,9 +54,15 @@ export function PlayerControls({ playing, shuffle, repeat, onToggle, onPrevious,
           <Path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
         </Icon>
       </ModeButton>
-      <Touchable accessibilityRole="button" accessibilityLabel="Previous song" onPress={onPrevious} style={styles.skip}>
-        <Icon size={30} color={Palette.text}>
-          <Path d="M18 6l-8 6 8 6z" fill={Palette.text} />
+      <Touchable
+        accessibilityRole="button"
+        accessibilityLabel="Previous song"
+        accessibilityState={{ disabled: !canSkip }}
+        disabled={!canSkip}
+        onPress={onPrevious}
+        style={styles.skip}>
+        <Icon size={30} color={skipColor}>
+          <Path d="M18 6l-8 6 8 6z" fill={skipColor} />
           <Path d="M6 6v12" />
         </Icon>
       </Touchable>
@@ -70,9 +78,15 @@ export function PlayerControls({ playing, shuffle, repeat, onToggle, onPrevious,
           )}
         </Svg>
       </Touchable>
-      <Touchable accessibilityRole="button" accessibilityLabel="Next song" onPress={onNext} style={styles.skip}>
-        <Icon size={30} color={Palette.text}>
-          <Path d="M6 6l8 6-8 6z" fill={Palette.text} />
+      <Touchable
+        accessibilityRole="button"
+        accessibilityLabel="Next song"
+        accessibilityState={{ disabled: !canSkip }}
+        disabled={!canSkip}
+        onPress={onNext}
+        style={styles.skip}>
+        <Icon size={30} color={skipColor}>
+          <Path d="M6 6l8 6-8 6z" fill={skipColor} />
           <Path d="M18 6v12" />
         </Icon>
       </Touchable>

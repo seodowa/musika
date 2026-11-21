@@ -16,7 +16,12 @@ import { TABS, type TabName } from '@/constants/tabs';
 
 const ICON_SHAPES: Record<TabName, ReactNode> = {
   library: <Path d="M4 4v16M9 4v16M14 4l5 16" />,
-  queue: null,
+  queue: (
+    <>
+      <Path d="M3 6h13M3 12h13M3 18h8" />
+      <Path d="M16 15l5 3-5 3z" fill="currentColor" />
+    </>
+  ),
   search: (
     <>
       <Circle cx={11} cy={11} r={7} />
@@ -39,6 +44,7 @@ function TabIcon({ name, color, size }: { name: TabName; color: string; size: nu
       viewBox="0 0 24 24"
       fill="none"
       stroke={color}
+      color={color}
       strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"

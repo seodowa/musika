@@ -1,5 +1,18 @@
 # Progress
 
+## 2026-11-21 · Lyrics view (with .lrc files) and player views pill in Now playing
+
+- Done:
+  - `src/models/lrc.ts`: `parseLrc` (timed lines in order, several timestamps per line, `[ar:]`-style tag lines skipped, BOM stripped; plain text if there are no timestamps), `lrcUrisFor` (the song's address with `.lrc`/`.LRC`, also for percent-encoded SAF document ids) and `readLrcFor` (reads the first that exists). Test `models/lrc.test.ts` (4).
+  - `src/controllers/lyrics.ts`: `useLyrics(fileUri)` reads the song's tags and its `.lrc` file while Lyrics is on (`off`, `loading`, `none`, `ready`), and again when the song changes, preferring timed embedded lyrics, then the `.lrc` file, then plain embedded lyrics; `currentLine(lines, position)` gives the last timed line that has started.
+  - `src/components/lyrics.tsx` (`Lyrics`): "Loading lyrics…", "No lyrics in this file", or the lines in Montserrat 22/29. Timed lyrics: current line cream, others muted, each line a button ("Plays from this line") that seeks, and the list scrolls to keep the current line a third of the way down. Plain lyrics: one block in cream, not buttons. Empty lines are stanza gaps.
+  - `src/components/now-playing.tsx`: the player views pill at the bottom; Lyrics toggles the lyrics view (header "Lyrics", a 48 dp artwork row with title, artist and a "Synced" badge for timed lyrics, the lyrics, then the seek bar and controls); Android back leaves Lyrics first; Queue switches to the Queue tab underneath and slides Now playing away. The artwork now fills the space left (measured with `onLayout`, capped at the screen width minus the gutters) instead of 42% of the screen height, so the pill fits on short screens.
+  - Tests: `controllers/lyrics.test.tsx` (8, including the lyrics order), `components/lyrics.test.tsx` (3), 4 more in `components/now-playing.test.tsx` (lyrics toggle, Synced badge and none, back leaves Lyrics first, Queue).
+- Verified: `npm test` 297 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: not checked on the phone (layout on short screens, scroll-to-current feel, and whether the `.lrc` file beside a song can be opened through the folder's access grant on Android). LRC `[offset:]` tags are ignored. The Queue tab is still an empty page. Scrolling lyrics by hand while timed lyrics play gets pulled back to the current line at the next line change. Lyrics are read from the file each time Lyrics is opened for a song (no cache).
+- Next: the Queue page (what it lists and does is still an open question in `OPEN-QUESTIONS.md`).
+- Blocked on: the queue plan.
+
 ## 2026-11-21 · Tag reader tries the whole file when the start has no names
 
 - Done: `src/models/audio-tags.ts`: `readTagsOrThrow` parses the first 256 KB; if that throws or gives no title, artist or album, it reads and parses the whole file (up to 64 MB), and throws with the reason when it can't (including the file size the handle reported). `readTags` is `readTagsOrThrow` with errors turned into no tags, as before. `src/app/debug-tags.tsx` uses `readTagsOrThrow`, so the dev-only Tags screen on Profile shows why a file gave no tags. Tests in `src/models/audio-tags.test.ts`: an MP3 with only an ID3v1 tag at the end now gives its names (fails on the old code); the strict reader explains a failure.

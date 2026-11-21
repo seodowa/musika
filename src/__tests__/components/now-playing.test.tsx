@@ -11,6 +11,8 @@ import type { SongRow } from '@/models/songs';
 
 const mockDb = openMemoryDb().db;
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
+const mockReadTags = jest.fn(async (_uri: string) => ({}));
+jest.mock('@/models/audio-tags', () => ({ readTags: (uri: string) => mockReadTags(uri) }));
 
 const songs: SongRow[] = ['Glass Hours', 'Afterglow'].map((title, i) => ({
   id: i + 1,
@@ -131,4 +133,61 @@ test('stopping playback while it is open closes it', async () => {
 
   expect(nowPlaying()).toBeNull();
   expect(screen.getByText('Library screen')).toBeTruthy();
+});
+
+const lyricsToggle = () => screen.getByRole('togglebutton', { name: 'Lyrics' });
+
+test('Lyrics shows the song\u2019s lyrics under a small song row, and pressing it again goes back', async () => {
+  mockReadTags.mockResolvedValueOnce({ lyrics: { synced: false, lines: [{ text: 'Streetlights counting down', at: null }] } });
+  const { user } = await openFrom();
+
+  await user.press(lyricsToggle());
+
+  expect(await screen.findByText('Streetlights counting down')).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'Lyrics' })).toBeTruthy();
+  expect(mockReadTags).toHaveBeenCalledWith('content://music/0.mp3');
+  expect(lyricsToggle().props.accessibilityState).toMatchObject({ checked: true });
+  expect(screen.queryByText('Synced')).toBeNull();
+
+  await user.press(lyricsToggle());
+  expect(screen.getByRole('header', { name: 'Now playing' })).toBeTruthy();
+  expect(screen.queryByText('Streetlights counting down')).toBeNull();
+});
+
+test('timed lyrics show the Synced badge; a song without lyrics says so', async () => {
+  mockReadTags.mockResolvedValueOnce({ lyrics: { synced: true, lines: [{ text: 'Glass hours', at: 0 }] } });
+  const { user } = await openFrom();
+  await user.press(lyricsToggle());
+  expect(await screen.findByText('Synced')).toBeTruthy();
+
+  mockReadTags.mockResolvedValueOnce({});
+  await user.press(screen.getByRole('button', { name: 'Next song' }));
+  expect(await screen.findByText('No lyrics in this file')).toBeTruthy();
+});
+
+test('Android back leaves Lyrics before it closes Now playing', async () => {
+  const handlers: ((...args: never[]) => unknown)[] = [];
+  const spy = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+    handlers.push(handler);
+    return { remove: () => handlers.splice(handlers.indexOf(handler), 1) };
+  });
+  const { user } = await openFrom();
+  await user.press(lyricsToggle());
+
+  await act(async () => expect(handlers.at(-1)?.()).toBe(true));
+  expect(screen.getByRole('header', { name: 'Now playing' })).toBeTruthy();
+
+  await act(async () => expect(handlers.at(-1)?.()).toBe(true));
+  await waitFor(() => expect(nowPlaying()).toBeNull());
+  spy.mockRestore();
+});
+
+test('Queue switches to the Queue tab and closes Now playing', async () => {
+  const { user, router } = await openFrom();
+
+  await user.press(screen.getByRole('button', { name: 'Queue' }));
+
+  await waitFor(() => expect(nowPlaying()).toBeNull());
+  expect(router.getPathname()).toBe('/queue');
+  expect(screen.getByRole('tab', { name: 'Queue', selected: true })).toBeTruthy();
 });

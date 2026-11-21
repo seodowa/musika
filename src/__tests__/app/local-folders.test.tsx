@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
-import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { Directory } from 'expo-file-system';
 import { Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -19,8 +19,10 @@ let mockDb: Db;
 const mockListing = jest.fn<(uri: string) => Entry[]>();
 
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
-jest.mock('expo-router', () => ({ router: { navigate: jest.fn() }, useFocusEffect: jest.fn() }));
-jest.mock('@/models/audio-tags', () => ({ readTags: async () => ({}) }));
+const mockFocus = jest.fn<(effect: () => (() => void) | void) => void>();
+const mockReadTags = jest.fn(async (_uri: string) => ({}));
+jest.mock('expo-router', () => ({ router: { navigate: jest.fn() }, useFocusEffect: (effect: () => (() => void) | void) => mockFocus(effect) }));
+jest.mock('@/models/audio-tags', () => ({ readTags: (uri: string) => mockReadTags(uri) }));
 jest.mock('expo-file-system', () => {
   class MockDirectory {
     static pickDirectoryAsync = jest.fn();
@@ -44,7 +46,14 @@ beforeEach(async () => {
   await migrate(mockDb);
   pickDirectoryAsync.mockReset();
   mockListing.mockReset();
+  mockFocus.mockClear();
+  mockReadTags.mockClear();
 });
+
+async function leaveScreen() {
+  const cleanup = mockFocus.mock.lastCall?.[0]();
+  await act(async () => cleanup?.());
+}
 
 async function open() {
   const user = userEvent.setup();
@@ -77,6 +86,36 @@ test('adding a folder scans it and lists it with its songs', async () => {
 
   expect(await screen.findByText('Added 2 songs from Music.')).toBeTruthy();
   expect(await screen.findByLabelText('Music, 2 songs')).toBeTruthy();
+});
+
+test('leaving and coming back during a scan still shows it is scanning', async () => {
+  let finish = () => {};
+  mockReadTags.mockImplementationOnce(() => new Promise((resolve) => (finish = () => resolve({}))));
+  pickDirectoryAsync.mockResolvedValue({ uri: MUSIC });
+  mockListing.mockReturnValue([song('a.mp3')]);
+  const user = await open();
+
+  await user.press(screen.getByRole('button', { name: 'Add folder' }));
+  await waitFor(() => expect(mockReadTags).toHaveBeenCalled());
+  await leaveScreen();
+
+  expect(screen.getByText('Scanning Music…')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Add folder' }).props.accessibilityState).toMatchObject({ disabled: true });
+
+  await act(async () => finish());
+  expect(await screen.findByText('Added 1 song from Music.')).toBeTruthy();
+});
+
+test('leaving after a scan clears its result', async () => {
+  pickDirectoryAsync.mockResolvedValue({ uri: MUSIC });
+  mockListing.mockReturnValue([song('a.mp3')]);
+  const user = await open();
+  await user.press(screen.getByRole('button', { name: 'Add folder' }));
+  await screen.findByText('Added 1 song from Music.');
+
+  await leaveScreen();
+
+  expect(screen.queryByText('Added 1 song from Music.')).toBeNull();
 });
 
 test('cancelling the picker changes nothing and shows no error', async () => {

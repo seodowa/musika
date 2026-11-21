@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-21 · Scanning status survives leaving Local folders
+
+- Done: `src/controllers/local-folders.ts`: the running scan is its own state (`scanning`, the folder name), separate from the message (`status`). While a scan runs the status line shows "Scanning X…" and the buttons stay disabled; `clearStatus` (called when the screen loses focus) only clears finished messages. Before, "Scanning…" was the message itself, so leaving to Profile and coming back erased it while the scan kept running. Tests in `app/local-folders.test.tsx`: leaving mid-scan keeps "Scanning Music…" and then shows the result (fails on the old code); leaving after a scan clears its result. The tests capture the screen's focus effect to simulate leaving and can hold `readTags` open.
+- Verified: `npm test` 276 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: not checked on the phone. A scan's result that finishes while you're away still shows when you come back (only leaving again clears it).
+- Next: the Lyrics view in Now playing, with the player views pill at the bottom.
+- Blocked on: nothing.
+
 ## 2026-11-21 · Player views pill
 
 - Done: `src/components/player-views.tsx` (`PlayerViews`, `PLAYER_VIEWS_HEIGHT`): the design's pill (64 dp, card colour, 1 px outline like the other floating bars) with a Lyrics toggle (cream with its label when on, `togglebutton` with checked state) and a Queue button ("Opens the Queue tab"). Not placed in Now playing yet. Test `components/player-views.test.tsx` (2).

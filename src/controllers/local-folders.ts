@@ -24,7 +24,7 @@ function isPickerCancel(error: unknown) {
 export function useLocalFolders() {
   const db = useSQLiteContext();
   const [folders, setFolders] = useState<ScanPathRow[] | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [scanning, setScanning] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
 
   const [version, setVersion] = useState(0);
@@ -48,15 +48,15 @@ export function useLocalFolders() {
   const scan = useCallback(
     async (id: number, uri: string) => {
       const name = folderName(uri);
-      setBusy(true);
-      setStatus(`Scanning ${name}…`);
+      setScanning(name);
+      setStatus(null);
       try {
         const files = await findAudioFiles(new Directory(uri));
         setStatus(scanSummary(name, await syncScanPath(db, id, files, readTags)));
       } catch {
         setStatus(`Couldn’t read ${name}. If it was moved or deleted, remove it and add it again.`);
       } finally {
-        setBusy(false);
+        setScanning(null);
         reload();
         libraryChanged();
       }
@@ -109,5 +109,13 @@ export function useLocalFolders() {
 
   const clearStatus = useCallback(() => setStatus(null), []);
 
-  return { folders, busy, status, clearStatus, addFolder, rescan: (f: ScanPathRow) => scan(f.id, f.uri), remove };
+  return {
+    folders,
+    busy: scanning !== null,
+    status: scanning ? `Scanning ${scanning}…` : status,
+    clearStatus,
+    addFolder,
+    rescan: (f: ScanPathRow) => scan(f.id, f.uri),
+    remove,
+  };
 }

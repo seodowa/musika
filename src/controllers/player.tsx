@@ -44,7 +44,7 @@ function usePlayerState() {
   const lockScreenActive = useRef(false);
   const [index, setIndex] = useState(status.currentIndex);
   const [statusIndex, setStatusIndex] = useState(status.currentIndex);
-  if (status.currentIndex !== statusIndex) {
+  if (status.currentIndex !== statusIndex && status.trackCount === queue.length) {
     setStatusIndex(status.currentIndex);
     setIndex(status.currentIndex);
   }
@@ -71,13 +71,15 @@ function usePlayerState() {
       const start = songs[startIndex];
       if (!start) return;
       const order = shuffle ? [start, ...shuffled(songs.filter((_, i) => i !== startIndex))] : songs;
+      const at = shuffle ? 0 : startIndex;
       playlist.clear();
-      order.forEach((song) => playlist.add(source(song)));
-      playlist.skipTo(shuffle ? 0 : startIndex);
+      playlist.add(source(start));
       playlist.play();
+      order.slice(at + 1).forEach((song) => playlist.add(source(song)));
+      order.slice(0, at).forEach((song, i) => playlist.insert(source(song), i));
       setList(songs);
       setQueue(order);
-      setIndex(playlist.currentIndex);
+      setIndex(at);
     },
     [playlist, shuffle],
   );

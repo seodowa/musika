@@ -100,6 +100,45 @@ test('playing a song that is no longer in the library does nothing', async () =>
   expect(player.current.current).toBeNull();
 });
 
+test('plays the chosen song on its own first, then fills the queue around it without skipping', async () => {
+  const player = await startPlayer();
+  const play = mockPlaylist.play.bind(mockPlaylist);
+  let queuedAtPlay: string[] = [];
+  jest.spyOn(mockPlaylist, 'play').mockImplementation(() => {
+    queuedAtPlay = titles();
+    play();
+  });
+
+  await act(async () => player.current.play(songs, 3));
+
+  expect(queuedAtPlay).toEqual(['Drift']);
+  expect(mockPlaylist.skipTo).not.toHaveBeenCalled();
+  expect(titles()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
+  expect(mockPlaylist.currentIndex).toBe(3);
+  expect(player.current.current?.title).toBe('Drift');
+});
+
+test('ignores the playlist position while the queue is still filling', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 3));
+  const full = mockPlaylist.sources;
+
+  await act(async () => {
+    mockPlaylist.sources = full.slice(2);
+    mockPlaylist.currentIndex = 1;
+    mockPlaylist.emit();
+  });
+  expect(player.current.current?.title).toBe('Drift');
+
+  await act(async () => {
+    mockPlaylist.sources = full;
+    mockPlaylist.currentIndex = 3;
+    mockPlaylist.emit();
+  });
+  expect(player.current.current?.title).toBe('Drift');
+  await waitFor(async () => expect(await mockDb.getAllAsync('SELECT song_id FROM plays', [])).toEqual([{ song_id: 4 }]));
+});
+
 test('next, previous and pause go through to the playlist', async () => {
   const player = await startPlayer();
   await act(async () => player.current.play(songs, 2));

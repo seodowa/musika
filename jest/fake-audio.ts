@@ -18,14 +18,17 @@ export class FakePlaylist {
   });
   add(source: Source) {
     this.sources.push(source);
+    this.emit();
   }
   insert(source: Source, index: number) {
     this.sources.splice(index, 0, source);
-    if (index <= this.currentIndex) this.currentIndex++;
+    if (index <= this.currentIndex && this.sources.length > 1) this.currentIndex++;
+    this.emit();
   }
   remove(index: number) {
     this.sources.splice(index, 1);
     if (index < this.currentIndex) this.currentIndex--;
+    this.emit();
   }
   skipTo = jest.fn((index: number) => {
     this.currentIndex = index;
@@ -56,6 +59,7 @@ export const fakeAudio = { latest: null as FakePlaylist | null };
 
 const snapshot = (playlist: FakePlaylist) => ({
   currentIndex: playlist.currentIndex,
+  trackCount: playlist.sources.length,
   playing: playlist.playing,
   currentTime: 0,
   duration: 0,

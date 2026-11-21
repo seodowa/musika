@@ -73,6 +73,11 @@ type TabProps = {
 function Tab({ name, label, selected, onPress, onLayout }: TabProps) {
   const on = useSharedValue(selected ? 1 : 0);
   const [pressed, setPressed] = useState(false);
+  const [wasSelected, setWasSelected] = useState(selected);
+  if (selected !== wasSelected) {
+    setWasSelected(selected);
+    setPressed(false);
+  }
 
   useEffect(() => {
     on.set(withTiming(selected ? 1 : 0, SLIDE));

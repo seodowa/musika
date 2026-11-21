@@ -61,6 +61,17 @@ test('a tab changes colour while it is held', async () => {
   expect(background()).toBeUndefined();
 });
 
+test('a held tab drops its pressed colour once it is selected, so the pill shows at once', async () => {
+  const { rerender } = await render(<PillTabBar active="search" onSelect={() => {}} />);
+  const background = () => StyleSheet.flatten(screen.getByRole('tab', { name: 'Library' }).props.style).backgroundColor;
+
+  await fireEvent(screen.getByRole('tab', { name: 'Library' }), 'pressIn');
+  expect(background()).toBe(Palette.surfaceStrong);
+
+  await rerender(<PillTabBar active="library" onSelect={() => {}} />);
+  expect(background()).toBeUndefined();
+});
+
 test('has a thin outline that stands out from the page', async () => {
   await render(<PillTabBar active="library" onSelect={() => {}} />);
   const bar = StyleSheet.flatten(screen.getByRole('tab', { name: 'Library' }).parent?.props.style);

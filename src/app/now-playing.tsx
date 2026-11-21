@@ -67,18 +67,20 @@ export default function NowPlayingScreen() {
           {song.artistName ?? 'Unknown artist'}
         </Text>
       </View>
-      <SeekBar position={player.position} duration={player.duration} onSeek={player.seekTo} />
-      <PlayerControls
-        playing={player.playing}
-        shuffle={player.shuffle}
-        repeat={player.repeat}
-        canSkip={player.canSkip}
-        onToggle={player.toggle}
-        onPrevious={player.previous}
-        onNext={player.next}
-        onShuffle={player.setShuffle}
-        onRepeat={player.cycleRepeat}
-      />
+      <View style={styles.controls}>
+        <SeekBar position={player.position} duration={player.duration} onSeek={player.seekTo} />
+        <PlayerControls
+          playing={player.playing}
+          shuffle={player.shuffle}
+          repeat={player.repeat}
+          canSkip={player.canSkip}
+          onToggle={player.toggle}
+          onPrevious={player.previous}
+          onNext={player.next}
+          onShuffle={player.setShuffle}
+          onRepeat={player.cycleRepeat}
+        />
+      </View>
     </Animated.View>
   );
 }
@@ -100,4 +102,5 @@ const styles = StyleSheet.create({
   song: { gap: Space.xs },
   title: { ...Type.title, fontSize: 26, lineHeight: 32, color: Palette.text },
   artist: { ...Type.body, color: Palette.textMuted },
+  controls: { marginTop: 'auto', marginBottom: 16, gap: 26 },
 });

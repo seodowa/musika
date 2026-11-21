@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-21 · Now playing controls stay at the bottom
+
+- Done: `src/app/now-playing.tsx`: the seek bar and controls are in one view with `marginTop: 'auto'` (and `marginBottom: 16`, added by the user), so they stay at the bottom when a title wraps to two lines.
+- Verified: `npm test` 262 passed. `npx tsc --noEmit` and `npx expo lint` clean. No test: Jest doesn't lay out the screen.
+- Not done / known issues: not checked on the phone; on a short screen the artwork still takes its full size.
+- Next: the Lyrics and Queue pill.
+- Blocked on: nothing.
+
 ## 2026-11-21 · Lock screen waits for the queue (crash fix attempt)
 
 - Done: `src/controllers/player.tsx`: recording a play and the lock screen are separate effects. `setActiveForLockScreen` (which makes expo-audio build a new Media3 session) waits until the first queue has loaded; later songs only update the metadata. Tests in `controllers/player.test.tsx`: the lock screen turns on only after loading (fails on the old code), and a play is still recorded while loading.

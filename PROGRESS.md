@@ -1,5 +1,19 @@
 # Progress
 
+## 2026-11-21 · Recently played queue, queue loading fix, optimistic tabs
+
+- Done:
+  - `src/models/audio-files.ts`: the folder walk `visit` is its own function; `nextFrame` renamed `yieldToUi` (it yields the JS thread, it doesn't wait for a frame).
+  - Recently played song tiles play the whole library in the current sort from that song (`playSong(id, sort)` in `src/controllers/player.tsx`, sort passed from `src/app/index.tsx`). `findSong` removed (unused).
+  - Queue loading (`play()` in `src/controllers/player.tsx`): the chosen song is added and played first, songs after it appended, songs before it inserted at the front; no `skipTo`. The index is set from what we know, and the native position is only followed once its `trackCount` matches the queue, so mid-load positions don't flash earlier songs or record plays for them. `jest/fake-audio.ts` now reports `trackCount` and emits on add, insert and remove like the native playlist.
+  - `src/components/app-tabs.tsx`: the pressed tab is selected at once and navigation runs in `startTransition`.
+  - `src/components/pill-tab-bar.tsx`: a tab drops its pressed colour when it becomes selected. The user saw a grey shape slide before the pill turned cream when switching to Library: `Pressable` keeps the pressed state at least 130 ms (`DEFAULT_MIN_PRESS_DURATION`), so `onPress` fires before `onPressOut`, and the tab's pressed background, drawn above the pill, covered it while the tab widened.
+  - Tests: 4 `playSong` tests and 2 queue loading tests in `controllers/player.test.tsx`, 2 Recently played tests in `app/library.test.tsx`, a tab-selected-before-the-screen-draws test and a blocked-press check in `components/app-tabs.test.tsx`, a pressed-colour test in `components/pill-tab-bar.test.tsx`. The loading, tab and pressed-colour tests fail on the old code.
+- Verified: `npm test` 218 passed. Type-check and lint show only the known template errors.
+- Not done / known issues: nothing here is checked on the phone. Whether the PlayerInfo crash is gone can only be seen there, and it was never reproduced on purpose. If a song's file can't be loaded natively, the native track count never matches the queue and the mini player would stop following the position. `setShuffle` still removes and re-adds one by one and reads `playlist.currentIndex` right after, which may be stale on Android. Pressing a tab and then the old tab before the first switch lands ends on the first tab pressed. Tapping a Recently played song that is no longer in the library does nothing.
+- Next: on the phone, check the pill moves at once with no grey before it, a Recently played song queues the library, and the crash no longer appears. Then the rest of the queue or Now playing.
+- Blocked on: the rest of the queue plan (`OPEN-QUESTIONS.md`).
+
 ## 2026-11-20 · Floating bars, and the queue left for planning
 
 - Done: Library content scrolls under the mini player and pill tab bar (`useBottomBarSpace()` in `src/components/screen.tsx`, list end padding in `src/app/index.tsx`). Both bars have a 1 px `Palette.outline` (`#8197b3`) border; the sliding pill is offset by the border width (`src/components/pill-tab-bar.tsx`).

@@ -2,6 +2,12 @@
 
 Newest first. Date, decision, reason, who made it.
 
+## 2026-11-21
+
+- **Tapping a song tile in Recently played plays the whole library in the Library's current sort, starting at that song.** Shuffle and repeat apply as they do from the Songs list; songs sorted before it only play if Repeat all wraps around. Replaces playing the song on its own. Made by: user.
+- **A new queue is loaded around the chosen song: it is added and played first, then the songs after it are appended and the songs before it are inserted at the front one by one. The app follows the native playlist's position only once its track count matches the queue.** Reason: the likely cause of the `Invalid PlayerInfo update` crash was jumping straight to a far index after many single-song changes. Made by: user (to fix it now), agent (approach).
+- **The pill tab bar switches to the pressed tab at once; the navigation follows as a React transition.** Same idea as the optimistic Library filter chips. A tab press a screen blocks does not move the pill. Made by: user (optimistic), agent (transition).
+
 ## 2026-11-20
 
 - **The mini player and the pill tab bar have a 1 px `#8197b3` outline (`Palette.outline`), and Library content scrolls under them.** Reason: so they read as floating over the list; the outline is 6.19:1 against the page and 4.64:1 against the card, above the 3:1 WCAG non-text minimum, where `#3e5c76` would only reach 2.65:1. The design draws neither. Made by: user (floating and outline), agent (colour).

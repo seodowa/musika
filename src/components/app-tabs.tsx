@@ -3,21 +3,10 @@ import { startTransition, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { MINI_PLAYER_GAP, MiniPlayer } from '@/components/mini-player';
-import { PillTabBar, TAB_BAR_CLEARANCE, TAB_BAR_GAP, type TabName } from '@/components/pill-tab-bar';
+import { PillTabBar, TAB_BAR_CLEARANCE, TAB_BAR_GAP } from '@/components/pill-tab-bar';
 import { Palette, Space } from '@/constants/design';
+import { TABS, tabForRoute, type TabName } from '@/constants/tabs';
 import { PlayerProvider, usePlayer } from '@/controllers/player';
-
-const ROUTE_FOR_TAB: Record<TabName, string> = {
-  library: 'index',
-  search: 'search',
-  profile: 'profile',
-};
-
-const TAB_FOR_ROUTE: Partial<Record<string, TabName>> = {
-  index: 'library',
-  search: 'search',
-  profile: 'profile',
-};
 
 function NowPlayingBar({ bottom }: { bottom: number }) {
   const { current, playing, position, duration, toggle, previous, next } = usePlayer();
@@ -40,7 +29,7 @@ function NowPlayingBar({ bottom }: { bottom: number }) {
 
 function AppTabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const focused = state.routes[state.index];
-  const active = TAB_FOR_ROUTE[focused.name];
+  const active = tabForRoute(focused.name)?.name;
   const [pressed, setPressed] = useState<TabName | null>(null);
   const [settled, setSettled] = useState(active);
   if (active !== settled) {
@@ -50,7 +39,7 @@ function AppTabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps)
   if (!active) return null;
 
   const select = (tab: TabName) => {
-    const route = state.routes.find((r) => r.name === ROUTE_FOR_TAB[tab]);
+    const route = state.routes.find((r) => tabForRoute(r.name)?.name === tab);
     if (!route) return;
     const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
     if (route.key === focused.key || event.defaultPrevented) return;
@@ -74,9 +63,9 @@ export default function AppTabs() {
       <Tabs
         tabBar={(props) => <AppTabBar {...props} />}
         screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: Palette.background } }}>
-        <Tabs.Screen name="index" />
-        <Tabs.Screen name="search" />
-        <Tabs.Screen name="profile" />
+        {TABS.map((tab) => (
+          <Tabs.Screen key={tab.route} name={tab.route} />
+        ))}
         <Tabs.Screen name="local-folders" />
         <Tabs.Screen name="debug-tags" />
       </Tabs>

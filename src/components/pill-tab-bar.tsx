@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, {
   Easing,
@@ -12,14 +12,24 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { pressedColor } from '@/components/touchable';
 import { Palette, Radius, Space, Type } from '@/constants/design';
+import { TABS, type TabName } from '@/constants/tabs';
 
-export type TabName = 'library' | 'search' | 'profile';
-
-const TABS: { name: TabName; label: string }[] = [
-  { name: 'library', label: 'Library' },
-  { name: 'search', label: 'Search' },
-  { name: 'profile', label: 'Profile' },
-];
+const ICON_SHAPES: Record<TabName, ReactNode> = {
+  library: <Path d="M4 4v16M9 4v16M14 4l5 16" />,
+  queue: null,
+  search: (
+    <>
+      <Circle cx={11} cy={11} r={7} />
+      <Path d="M21 21l-4.3-4.3" />
+    </>
+  ),
+  profile: (
+    <>
+      <Circle cx={12} cy={8} r={4} />
+      <Path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
+    </>
+  ),
+};
 
 function TabIcon({ name, color, size }: { name: TabName; color: string; size: number }) {
   return (
@@ -34,19 +44,7 @@ function TabIcon({ name, color, size }: { name: TabName; color: string; size: nu
       strokeLinejoin="round"
       aria-hidden
       focusable={false}>
-      {name === 'library' && <Path d="M4 4v16M9 4v16M14 4l5 16" />}
-      {name === 'search' && (
-        <>
-          <Circle cx={11} cy={11} r={7} />
-          <Path d="M21 21l-4.3-4.3" />
-        </>
-      )}
-      {name === 'profile' && (
-        <>
-          <Circle cx={12} cy={8} r={4} />
-          <Path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
-        </>
-      )}
+      {ICON_SHAPES[name]}
     </Svg>
   );
 }

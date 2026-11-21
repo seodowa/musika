@@ -5,11 +5,11 @@ import { StyleSheet } from 'react-native';
 import { PillTabBar } from '@/components/pill-tab-bar';
 import { Palette } from '@/constants/design';
 
-test('shows the three tabs in order, Library first, each named for screen readers', async () => {
+test('shows the tabs in order, Library first, each named for screen readers', async () => {
   await render(<PillTabBar active="library" onSelect={() => {}} />);
 
   const names = screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel);
-  expect(names).toEqual(['Library', 'Search', 'Profile']);
+  expect(names).toEqual(['Library', 'Queue', 'Search', 'Profile']);
 });
 
 test('marks only the active tab as selected and shows only its label', async () => {

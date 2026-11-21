@@ -1,5 +1,15 @@
 # Progress
 
+## 2026-11-21 · Lock screen waits for the queue (crash fix attempt)
+
+- Done: `src/controllers/player.tsx`: recording a play and the lock screen are separate effects. `setActiveForLockScreen` (which makes expo-audio build a new Media3 session) waits until the first queue has loaded; later songs only update the metadata. Tests in `controllers/player.test.tsx`: the lock screen turns on only after loading (fails on the old code), and a play is still recorded while loading.
+- Crash seen by the user when tapping Next/Previous quickly while playing: `IllegalStateException: Invalid PlayerInfo update, old index: 3 (count=4), new index = 4` from `MediaControllerImplBase.onPlayerInfoChanged` → `MediaUtils.mergePlayerInfo`. Same check as the earlier `count=1, new index = 11` crash. The controller's copy of the playlist was shorter than the player's; the likely moment is the controller connecting to the fresh session while songs were still being added. Disabling skips during loading and after a press (previous entry) did not stop it.
+- Verified: `npm test` 262 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Verified on phone: the user tapped Next and Previous rapidly and it no longer crashed.
+- Not done / known issues: the cause is inferred, not proven. If it comes back, the next suspects are Media3 1.9.1's session itself (expo-audio's `MetadataInjectingPlayer` sends its own metadata events) and playlist changes while a controller is connected (shuffle).
+- Next: the Lyrics and Queue pill.
+- Blocked on: nothing.
+
 ## 2026-11-21 · Next and Previous wait for the song
 
 - Done: `src/controllers/player.tsx` exposes `canSkip`: false while `fillInFrames` is loading a queue or shuffle reorder, and after Next or Previous until the native status reports a different `currentIndex` (no timer). A press that can't move (last song with Repeat off, first song for Previous, one-song queue) doesn't block. `src/components/player-controls.tsx` and `src/components/mini-player.tsx` take `canSkip` (default `true`) and disable, dim and mark the two buttons disabled; `src/app/now-playing.tsx` and `src/components/app-tabs.tsx` pass it. Tests: 3 in `controllers/player.test.tsx` (blocked while loading, blocked after a press until the new song, no block at the end), 1 each in `components/player-controls.test.tsx` and `components/mini-player.test.tsx` (both fail on the old components).

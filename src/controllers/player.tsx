@@ -63,15 +63,18 @@ function usePlayerState() {
   }, []);
 
   useEffect(() => {
+    if (current) recordPlay(db, 'song', current.id).then(libraryChanged, () => {});
+  }, [db, current]);
+
+  useEffect(() => {
     if (!current) return;
-    recordPlay(db, 'song', current.id).then(libraryChanged, () => {});
     if (lockScreenActive.current) {
       playlist.updateLockScreenMetadata(metadata(current));
-    } else {
+    } else if (!loading) {
       playlist.setActiveForLockScreen(true, metadata(current));
       lockScreenActive.current = true;
     }
-  }, [db, playlist, current]);
+  }, [playlist, current, loading]);
 
   const fillInFrames = useCallback(async (steps: (() => void)[]) => {
     const run = ++fillRun.current;

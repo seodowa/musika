@@ -370,6 +370,24 @@ test('shows the song on the lock screen and keeps it up to date', async () => {
   });
 });
 
+test('turns on the lock screen only once the first queue has loaded', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 2));
+  expect(mockPlaylist.setActiveForLockScreen).not.toHaveBeenCalled();
+
+  await frames();
+  expect(mockPlaylist.setActiveForLockScreen).toHaveBeenCalledTimes(1);
+  expect(mockPlaylist.setActiveForLockScreen).toHaveBeenCalledWith(true, expect.objectContaining({ title: 'Coast' }));
+  expect(mockPlaylist.sources).toHaveLength(5);
+});
+
+test('a song still goes into Recently played while the queue loads', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 2));
+
+  await waitFor(async () => expect(await mockDb.getAllAsync('SELECT song_id FROM plays', [])).toEqual([{ song_id: 3 }]));
+});
+
 test('plays in the background and never asks for notification permission', async () => {
   const player = await startPlayer();
 

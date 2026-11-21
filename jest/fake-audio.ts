@@ -10,6 +10,9 @@ export class FakePlaylist {
   duration = 0;
   playing = false;
   loop = 'none';
+  isLoaded = true;
+  isBuffering = false;
+  release = jest.fn();
   get trackCount() {
     return this.sources.length;
   }
@@ -59,6 +62,16 @@ export class FakePlaylist {
     if (this.currentIndex > 0) this.currentIndex--;
     this.emit();
   }
+  addListener(_event: string, callback: (status: ReturnType<typeof snapshot>) => void) {
+    const listener = () => callback(snapshot(this));
+    this.listeners.add(listener);
+    return { remove: () => this.listeners.delete(listener) };
+  }
+  stopFromSystem() {
+    this.playing = false;
+    this.isLoaded = false;
+    this.emit();
+  }
   emit() {
     this.listeners.forEach((listener) => listener());
   }
@@ -72,9 +85,17 @@ const snapshot = (playlist: FakePlaylist) => ({
   playing: playlist.playing,
   currentTime: playlist.currentTime,
   duration: playlist.duration,
+  isLoaded: playlist.isLoaded,
+  isBuffering: playlist.isBuffering,
 });
 
 export const expoAudioMock = {
+  createAudioPlaylist: ({ loop = 'none' }: { loop?: string } = {}) => {
+    const playlist = new FakePlaylist();
+    playlist.loop = loop;
+    fakeAudio.latest = playlist;
+    return playlist;
+  },
   useAudioPlaylist: () => {
     const [playlist] = useState(() => new FakePlaylist());
     fakeAudio.latest = playlist;

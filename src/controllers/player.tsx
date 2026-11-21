@@ -1,6 +1,7 @@
+import { useReleasingSharedObject } from 'expo';
 import {
+  createAudioPlaylist,
   setAudioModeAsync,
-  useAudioPlaylist,
   useAudioPlaylistStatus,
   type AudioMetadata,
 } from 'expo-audio';
@@ -38,12 +39,13 @@ const metadata = (song: SongRow): AudioMetadata => ({
 
 function usePlayerState() {
   const db = useSQLiteContext();
-  const playlist = useAudioPlaylist();
+  const [shuffle, setShuffleFlag] = useState(false);
+  const [repeat, setRepeat] = useState<Repeat>('off');
+  const [session, setSession] = useState(0);
+  const playlist = useReleasingSharedObject(() => createAudioPlaylist({ loop: LOOP_FOR[repeat] }), [session]);
   const status = useAudioPlaylistStatus(playlist);
   const [list, setList] = useState<SongRow[]>([]);
   const [queue, setQueue] = useState<SongRow[]>([]);
-  const [shuffle, setShuffleFlag] = useState(false);
-  const [repeat, setRepeat] = useState<Repeat>('off');
   const lockScreenActive = useRef(false);
   const fillRun = useRef(0);
   const [loading, setLoading] = useState(false);
@@ -157,6 +159,30 @@ function usePlayerState() {
     });
   }, [playlist]);
 
+  const stop = useCallback(() => {
+    fillRun.current++;
+    playlist.pause();
+    if (lockScreenActive.current) playlist.setActiveForLockScreen(false);
+    lockScreenActive.current = false;
+    setSession((count) => count + 1);
+    setList([]);
+    setQueue([]);
+    setIndex(0);
+    setStatusIndex(0);
+    setLoading(false);
+    setSkipFrom(null);
+  }, [playlist]);
+
+  useEffect(() => {
+    let stopped = false;
+    const subscription = playlist.addListener('playlistStatusUpdate', (update) => {
+      if (stopped || update.trackCount === 0 || update.isLoaded || update.isBuffering) return;
+      stopped = true;
+      stop();
+    });
+    return () => subscription.remove();
+  }, [playlist, stop]);
+
   const toggle = useCallback(() => (playlist.playing ? playlist.pause() : playlist.play()), [playlist]);
   const canSkip = !loading && skipFrom === null;
   const skip = useCallback(
@@ -191,8 +217,9 @@ function usePlayerState() {
       seekTo,
       setShuffle,
       cycleRepeat,
+      stop,
     }),
-    [current, status.playing, status.currentTime, status.duration, shuffle, repeat, canSkip, play, playSong, toggle, next, previous, seekTo, setShuffle, cycleRepeat],
+    [current, status.playing, status.currentTime, status.duration, shuffle, repeat, canSkip, play, playSong, toggle, next, previous, seekTo, setShuffle, cycleRepeat, stop],
   );
 }
 

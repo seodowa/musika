@@ -1,5 +1,14 @@
 # Progress
 
+## 2026-11-21 · Stop playback
+
+- Done: `src/controllers/player.tsx` has `stop()`: cancels any queue load, pauses, turns off the lock screen, empties the queue (the mini player hides) and swaps in a new native playlist (`useReleasingSharedObject` from `expo` with `createAudioPlaylist`, keyed by a session counter; the old one is released; the new one keeps the repeat mode). A status update with songs queued but neither loaded nor buffering (ExoPlayer idle, which happens when the paused notification is swiped away) calls `stop()` once. `jest/fake-audio.ts`: `createAudioPlaylist`, `release`, `addListener`, `isLoaded`/`isBuffering` and `stopFromSystem()`. Tests in `controllers/player.test.tsx`: stop then play again, a system stop stops the app, repeat carries over.
+- Bug fixed: after swiping the paused notification away, the mini player stayed and no song would play. Cause: Android stops the session, ExoPlayer goes idle, and expo-audio's playlist only calls `prepare()` when created.
+- Verified: `npm test` 265 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: not checked on the phone. A playback error also leaves ExoPlayer idle, so a song that fails to load now stops the queue too. The swipe on the mini player isn't built yet.
+- Next: the swipe on the mini player (left or right), with a screen reader action that does the same.
+- Blocked on: nothing.
+
 ## 2026-11-21 · Now playing controls stay at the bottom
 
 - Done: `src/app/now-playing.tsx`: the seek bar and controls are in one view with `marginTop: 'auto'` (and `marginBottom: 16`, added by the user), so they stay at the bottom when a title wraps to two lines.

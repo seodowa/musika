@@ -388,6 +388,49 @@ test('a song still goes into Recently played while the queue loads', async () =>
   await waitFor(async () => expect(await mockDb.getAllAsync('SELECT song_id FROM plays', [])).toEqual([{ song_id: 3 }]));
 });
 
+test('stopping empties the queue, hides the lock screen and starts a fresh player that can play again', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 2));
+  await frames();
+  const old = mockPlaylist;
+
+  await act(async () => player.current.stop());
+
+  expect(player.current.current).toBeNull();
+  expect(old.setActiveForLockScreen).toHaveBeenLastCalledWith(false);
+  expect(old.release).toHaveBeenCalled();
+  expect(fakeAudio.latest).not.toBe(old);
+
+  mockPlaylist = fakeAudio.latest!;
+  await act(async () => player.current.play(songs, 0));
+  expect(titles()).toEqual(['Afterglow']);
+  expect(mockPlaylist.playing).toBe(true);
+  expect(player.current.current?.title).toBe('Afterglow');
+});
+
+test('when the system stops the player (the notification is swiped away), the app stops too', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 2));
+  await frames();
+  await act(async () => mockPlaylist.pause());
+
+  await act(async () => mockPlaylist.stopFromSystem());
+
+  expect(player.current.current).toBeNull();
+  expect(fakeAudio.latest).not.toBe(mockPlaylist);
+});
+
+test('a fresh player keeps the repeat mode', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.cycleRepeat());
+  await act(async () => player.current.play(songs, 0));
+
+  await act(async () => player.current.stop());
+
+  expect(fakeAudio.latest!.loop).toBe('all');
+  expect(player.current.repeat).toBe('all');
+});
+
 test('plays in the background and never asks for notification permission', async () => {
   const player = await startPlayer();
 

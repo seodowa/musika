@@ -4,6 +4,11 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-21
 
+- **Now playing opens when the mini player's song is tapped and slides up over the tabs, with the tab bar and mini player hidden. The close button and Android back return to the tab it was opened from (Library if that tab is unknown).** It is a route inside the tabs navigator, not a modal stack. Made by: user (slide over tabs), agent (return to the opening tab).
+- **Now playing follows the design's "D · Hybrid · Now playing" artboard with these changes: the header says just "Now playing" (the player doesn't track where a queue came from); no heart or "More options" until those features exist; the bottom pill has only Lyrics and Queue (no "This phone").** Made by: user.
+- **Queue in Now playing's pill opens the Queue tab, so there is one queue page. Lyrics come from the song file's own tags.** Made by: user.
+- **Shuffle and repeat show their state with a dot under the icon as well as the colour, and repeat one adds a small 1, so state isn't shown by colour alone (WCAG 1.4.1).** Made by: agent.
+- **The seek bar seeks once when the finger lifts, and screen readers move it 10 seconds per step.** Made by: agent.
 - **Tapping a song tile in Recently played plays the whole library in the Library's current sort, starting at that song.** Shuffle and repeat apply as they do from the Songs list; songs sorted before it only play if Repeat all wraps around. Replaces playing the song on its own. Made by: user.
 - **A new queue is loaded around the chosen song: it is added and played first, then the songs after it are appended and the songs before it are inserted at the front one by one. The app follows the native playlist's position only once its track count matches the queue.** Reason: the likely cause of the `Invalid PlayerInfo update` crash was jumping straight to a far index after many single-song changes. Made by: user (to fix it now), agent (approach).
 - **There is a Queue tab, second after Library: tabs are Library, Queue, Search and Profile.** It opens a page for the song queue. Replaces the three-tab decision of 2026-11-19 and 2026-11-20; the bar keeps its 225 dp minimum width and grows to fit the fourth tab. Made by: user.
@@ -19,7 +24,7 @@ Newest first. Date, decision, reason, who made it.
 - **Playback uses `expo-audio`'s native playlist (`useAudioPlaylist`).** Reason: it moves to the next track and handles lock-screen controls natively, which keeps working while Android pauses JavaScript in the background. Made by: agent, approved by user.
 - **Tapping a song plays the Songs list in its current sort from that song. Repeat cycles off, all, one. Shuffle plays the chosen song first, then the rest in random order; toggling it while playing reorders the upcoming songs without restarting the current one.** Made by: user (behaviour), agent (details).
 - **The app does not ask for notification permission, and `app.json` does not add `POST_NOTIFICATIONS`.** Reason: Android 13+ exempts media playback notifications from it, so the player's notification and controls already show (confirmed on the phone); least privilege. Made by: user, on the agent's recommendation.
-- **The mini player does nothing when tapped until Now playing is built.** Made by: user.
+- **(Replaced 2026-11-21: tapping opens Now playing.) The mini player does nothing when tapped until Now playing is built.** Made by: user.
 
 - **Albums are one per title, whatever their artists, and an album's artists come from its songs.** `albums.artist_id` is dropped (migration 2 merges albums that shared a title). The Albums list shows the artist of the album's earliest-added song, then "and N others" for the rest. Reason: "Download" and similar albums were split into one row per artist. Made by: user (merge and subtitle), agent (artists from songs, approved by user).
 - **Migrations run with foreign keys off and check them before committing.** Reason: rebuilding a table otherwise sets songs' album to null and deletes plays. Made by: agent.

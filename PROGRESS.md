@@ -1,5 +1,23 @@
 # Progress
 
+## 2026-11-21 · Now playing
+
+- Done:
+  - Queue tab icon from the design's player-views pill (three lines and a filled play triangle) in `src/components/pill-tab-bar.tsx`; tab icons get `color` so `currentColor` works.
+  - `src/components/seek-bar.tsx` (`SeekBar`, `formatTime`): the design's track, fill and round handle with elapsed and total time. Tap or drag to seek (seeks once on release; a cancelled drag doesn't seek); screen readers hear "Song position, 1:24 of 3:41" and adjust it 10 s per step. `seekTo` added to `src/controllers/player.tsx`.
+  - `src/components/player-controls.tsx` (`PlayerControls`): shuffle (a switch), previous, play/pause (80 dp cream), next, repeat (value Off / All songs / One song). Shuffle and repeat show a dot when on; repeat one draws a 1.
+  - `src/app/now-playing.tsx`: close button, "Now playing", artwork, title and artist, seek bar and controls; slides up when focused; Android back and close return to the `from` tab (`tabForRoute`, falling back to Library); redirects to Library when nothing is playing. Registered in `src/components/app-tabs.tsx`; the mini player's song area is now a button ("Opens Now playing") that opens it with `from` set to the current tab. `tabHref` is back in `src/constants/tabs.ts`.
+  - Tests: `components/seek-bar.test.tsx` (6), `components/player-controls.test.tsx` (5), `app/now-playing.test.tsx` (6), a seek test in `controllers/player.test.tsx`, an open test in `components/mini-player.test.tsx`, `tabHref` back in `constants/tabs.test.ts`. `jest/fake-audio.ts` has `seekTo`, `currentTime` and `duration`.
+- Verified: `npm test` 239 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Seen on the phone (user): the seek bar is twitchy; sliding it repeatedly sometimes jumps too far.
+- Not done / known issues: the slide-up and artwork size on short screens are not checked on the phone. The bottom pill (Lyrics, Queue) is not built. After a seek the handle may jump back briefly until the player reports the new position. Long titles wrap to two lines; very long artist names are cut to one.
+- To do (user):
+  - Fix the twitchy seek bar.
+  - Read each song's artwork from its file's tags in the metadata reader (`src/models/audio-tags.ts`), so songs show their cover art.
+  - Tapping a song (Songs list, Recently played) should open Now playing as well as start playback.
+- Next: the Lyrics and Queue pill. Plan to confirm: Queue navigates to `/queue`; Lyrics reads the lyrics tag from the song's file when opened (extend `readTags` in `src/models/audio-tags.ts`), with no database change, and shows the design's Lyrics view or "No lyrics in this file".
+- Blocked on: nothing.
+
 ## 2026-11-21 · Recently played queue, queue loading fix, optimistic tabs
 
 - Done:

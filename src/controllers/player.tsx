@@ -126,6 +126,7 @@ function usePlayerState() {
   const toggle = useCallback(() => (playlist.playing ? playlist.pause() : playlist.play()), [playlist]);
   const next = useCallback(() => playlist.next(), [playlist]);
   const previous = useCallback(() => playlist.previous(), [playlist]);
+  const seekTo = useCallback((seconds: number) => playlist.seekTo(seconds).catch(() => {}), [playlist]);
 
   return useMemo(
     () => ({
@@ -140,10 +141,11 @@ function usePlayerState() {
       toggle,
       next,
       previous,
+      seekTo,
       setShuffle,
       cycleRepeat,
     }),
-    [current, status.playing, status.currentTime, status.duration, shuffle, repeat, play, playSong, toggle, next, previous, setShuffle, cycleRepeat],
+    [current, status.playing, status.currentTime, status.duration, shuffle, repeat, play, playSong, toggle, next, previous, seekTo, setShuffle, cycleRepeat],
   );
 }
 

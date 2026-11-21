@@ -196,6 +196,16 @@ test('turning shuffle on and off keeps the current song playing', async () => {
   jest.mocked(Math.random).mockRestore();
 });
 
+test('seeking moves the playlist to that point in the song', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 0));
+
+  await act(async () => player.current.seekTo(42));
+
+  expect(mockPlaylist.seekTo).toHaveBeenCalledWith(42);
+  expect(player.current.position).toBe(42);
+});
+
 test('repeat goes off, all, one and back to off', async () => {
   const player = await startPlayer();
   const seen: [string, string][] = [];

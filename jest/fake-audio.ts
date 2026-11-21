@@ -6,6 +6,8 @@ type Source = { uri: string };
 export class FakePlaylist {
   sources: Source[] = [];
   currentIndex = 0;
+  currentTime = 0;
+  duration = 0;
   playing = false;
   loop = 'none';
   listeners = new Set<() => void>();
@@ -46,6 +48,10 @@ export class FakePlaylist {
     if (this.currentIndex < this.sources.length - 1) this.currentIndex++;
     this.emit();
   }
+  seekTo = jest.fn(async (seconds: number) => {
+    this.currentTime = seconds;
+    this.emit();
+  });
   previous() {
     if (this.currentIndex > 0) this.currentIndex--;
     this.emit();
@@ -61,8 +67,8 @@ const snapshot = (playlist: FakePlaylist) => ({
   currentIndex: playlist.currentIndex,
   trackCount: playlist.sources.length,
   playing: playlist.playing,
-  currentTime: 0,
-  duration: 0,
+  currentTime: playlist.currentTime,
+  duration: playlist.duration,
 });
 
 export const expoAudioMock = {

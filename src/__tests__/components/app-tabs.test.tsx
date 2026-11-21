@@ -43,6 +43,21 @@ test('pressing a tab goes to its screen', async () => {
   expect(screen.getByRole('tab', { name: 'Search', selected: true })).toBeTruthy();
 });
 
+test('the pressed tab is selected before its screen draws', async () => {
+  let selectedWhenDrawn: boolean | undefined;
+  function Search() {
+    selectedWhenDrawn ??= screen.queryByRole('tab', { name: 'Search', selected: true }) !== null;
+    return <Text>Search screen</Text>;
+  }
+  const user = userEvent.setup();
+  await renderRouter({ ...routes(), search: Search });
+
+  await user.press(screen.getByRole('tab', { name: 'Search' }));
+
+  expect(selectedWhenDrawn).toBe(true);
+  expect(screen.getByText('Search screen')).toBeTruthy();
+});
+
 function GuardedSearch() {
   const navigation = useNavigation();
   useEffect(
@@ -60,6 +75,7 @@ test('a screen can block its tab press', async () => {
   await user.press(screen.getByRole('tab', { name: 'Search' }));
 
   expect(router.getPathname()).toBe('/');
+  expect(screen.getByRole('tab', { name: 'Library', selected: true })).toBeTruthy();
 });
 
 test('pressing the open tab tells its screen', async () => {

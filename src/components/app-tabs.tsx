@@ -1,4 +1,5 @@
 import { Tabs, type BottomTabBarProps } from 'expo-router/tabs';
+import { startTransition, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { MINI_PLAYER_GAP, MiniPlayer } from '@/components/mini-player';
@@ -40,20 +41,28 @@ function NowPlayingBar({ bottom }: { bottom: number }) {
 function AppTabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const focused = state.routes[state.index];
   const active = TAB_FOR_ROUTE[focused.name];
+  const [pressed, setPressed] = useState<TabName | null>(null);
+  const [settled, setSettled] = useState(active);
+  if (active !== settled) {
+    setSettled(active);
+    setPressed(null);
+  }
   if (!active) return null;
 
   const select = (tab: TabName) => {
     const route = state.routes.find((r) => r.name === ROUTE_FOR_TAB[tab]);
     if (!route) return;
     const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-    if (route.key !== focused.key && !event.defaultPrevented) navigateToTab(route.key);
+    if (route.key === focused.key || event.defaultPrevented) return;
+    setPressed(tab);
+    startTransition(() => navigateToTab(route.key));
   };
 
   return (
     <>
       <NowPlayingBar bottom={insets.bottom + TAB_BAR_CLEARANCE + MINI_PLAYER_GAP} />
       <View pointerEvents="box-none" style={[styles.dock, { bottom: insets.bottom + TAB_BAR_GAP }]}>
-        <PillTabBar active={active} onSelect={select} />
+        <PillTabBar active={pressed ?? active} onSelect={select} />
       </View>
     </>
   );

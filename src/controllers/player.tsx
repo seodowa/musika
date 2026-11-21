@@ -27,6 +27,8 @@ function shuffled<T>(items: readonly T[]): T[] {
 }
 
 const source = (song: SongRow) => ({ uri: song.fileUri });
+const FILL_BATCH = 20;
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 const metadata = (song: SongRow): AudioMetadata => ({
   title: song.title,
   artist: song.artistName ?? undefined,
@@ -43,6 +45,7 @@ function usePlayerState() {
   const [shuffle, setShuffleFlag] = useState(false);
   const [repeat, setRepeat] = useState<Repeat>('off');
   const lockScreenActive = useRef(false);
+  const fillRun = useRef(0);
   const [index, setIndex] = useState(status.currentIndex);
   const [statusIndex, setStatusIndex] = useState(status.currentIndex);
   if (status.currentIndex !== statusIndex && status.trackCount === queue.length) {
@@ -67,22 +70,43 @@ function usePlayerState() {
     }
   }, [db, playlist, current]);
 
+  const fillInFrames = useCallback(async (steps: (() => void)[]) => {
+    const run = ++fillRun.current;
+    for (let i = 0; i < steps.length; i += FILL_BATCH) {
+      await nextFrame();
+      if (fillRun.current !== run) return;
+      steps.slice(i, i + FILL_BATCH).forEach((step) => step());
+    }
+  }, []);
+
+  const queueAround = useCallback(
+    (order: SongRow[], at: number) => {
+      const after = order.slice(at + 1);
+      const before = order.slice(0, at).reverse();
+      return Array.from({ length: Math.max(after.length, before.length) }).flatMap((_, k) => [
+        ...(k < after.length ? [() => playlist.add(source(after[k]))] : []),
+        ...(k < before.length ? [() => playlist.insert(source(before[k]), 0)] : []),
+      ]);
+    },
+    [playlist],
+  );
+
   const play = useCallback(
     (songs: SongRow[], startIndex: number) => {
       const start = songs[startIndex];
       if (!start) return;
       const order = shuffle ? [start, ...shuffled(songs.filter((_, i) => i !== startIndex))] : songs;
       const at = shuffle ? 0 : startIndex;
+      fillRun.current++;
       playlist.clear();
       playlist.add(source(start));
       playlist.play();
-      order.slice(at + 1).forEach((song) => playlist.add(source(song)));
-      order.slice(0, at).forEach((song, i) => playlist.insert(source(song), i));
       setList(songs);
       setQueue(order);
       setIndex(at);
+      fillInFrames(queueAround(order, at));
     },
-    [playlist, shuffle],
+    [playlist, shuffle, fillInFrames, queueAround],
   );
 
   const playSong = useCallback(
@@ -99,23 +123,21 @@ function usePlayerState() {
   const setShuffle = useCallback(
     (on: boolean) => {
       setShuffleFlag(on);
-      const playing = queue[playlist.currentIndex];
+      const playing = queue[index];
       if (!playing) return;
-      for (let i = queue.length - 1; i >= 0; i--) if (i !== playlist.currentIndex) playlist.remove(i);
+      const playingAt = playlist.currentIndex;
+      const removals = Array.from({ length: playlist.trackCount }, (_, i) => playlist.trackCount - 1 - i)
+        .filter((i) => i !== playingAt)
+        .map((i) => () => playlist.remove(i));
       const others = list.filter((song) => song !== playing);
-      if (on) {
-        const rest = shuffled(others);
-        rest.forEach((song) => playlist.add(source(song)));
-        setQueue([playing, ...rest]);
-      } else {
-        const at = list.indexOf(playing);
-        list.slice(0, at).forEach((song, i) => playlist.insert(source(song), i));
-        list.slice(at + 1).forEach((song) => playlist.add(source(song)));
-        setQueue(list);
-      }
-      setIndex(playlist.currentIndex);
+      const rest = on ? shuffled(others) : others;
+      const at = on ? 0 : list.indexOf(playing);
+      const order = on ? [playing, ...rest] : list;
+      setQueue(order);
+      setIndex(at);
+      fillInFrames([...removals, ...queueAround(order, at)]);
     },
-    [playlist, list, queue],
+    [playlist, list, queue, index, fillInFrames, queueAround],
   );
 
   const cycleRepeat = useCallback(() => {

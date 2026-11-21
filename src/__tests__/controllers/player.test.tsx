@@ -43,6 +43,24 @@ beforeEach(async () => {
 
 const wrapper = ({ children }: { children: ReactNode }) => <PlayerProvider>{children}</PlayerProvider>;
 
+let pendingFrames: FrameRequestCallback[] = [];
+
+beforeEach(() => {
+  pendingFrames = [];
+  jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((callback: FrameRequestCallback) => {
+    pendingFrames.push(callback);
+    return pendingFrames.length;
+  });
+});
+
+const frames = () =>
+  act(async () => {
+    for (let i = 0; i < 10; i++) {
+      pendingFrames.splice(0).forEach((callback) => callback(0));
+      await Promise.resolve();
+    }
+  });
+
 async function startPlayer() {
   const hook = await renderHook(() => usePlayer(), { wrapper });
   mockPlaylist = fakeAudio.latest!;
@@ -53,6 +71,7 @@ test('plays the list in its order from the chosen song', async () => {
   const player = await startPlayer();
 
   await act(async () => player.current.play(songs, 2));
+  await frames();
 
   expect(titles()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
   expect(player.current.current?.title).toBe('Coast');
@@ -66,6 +85,7 @@ test('playing one song queues the whole library in the chosen sort from that son
   await act(async () => {
     found = await player.current.playSong(4, 'name');
   });
+  await frames();
 
   expect(found).toBe(true);
   expect(titles()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
@@ -77,6 +97,7 @@ test('playing one song follows the sort, newest first for recently added', async
   const player = await startPlayer();
 
   await act(async () => player.current.playSong(2, 'recentlyAdded'));
+  await frames();
 
   expect(titles()).toEqual(['Ember', 'Drift', 'Coast', 'Bloom', 'Afterglow']);
   expect(player.current.current?.title).toBe('Bloom');
@@ -88,6 +109,7 @@ test('playing one song with shuffle on plays it first and shuffles the rest of t
   await act(async () => player.current.setShuffle(true));
 
   await act(async () => player.current.playSong(3, 'name'));
+  await frames();
 
   expect(titles()[0]).toBe('Coast');
   expect([...titles()].sort()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
@@ -118,11 +140,63 @@ test('plays the chosen song on its own first, then fills the queue around it wit
   });
 
   await act(async () => player.current.play(songs, 3));
+  await frames();
 
   expect(queuedAtPlay).toEqual(['Drift']);
   expect(mockPlaylist.skipTo).not.toHaveBeenCalled();
   expect(titles()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
   expect(mockPlaylist.currentIndex).toBe(3);
+  expect(player.current.current?.title).toBe('Drift');
+});
+
+test('the chosen song plays and shows within the tap, and the rest of the queue loads over the next frames', async () => {
+  const player = await startPlayer();
+
+  await act(async () => player.current.play(songs, 3));
+  expect(titles()).toEqual(['Drift']);
+  expect(player.current.current?.title).toBe('Drift');
+  expect(player.current.playing).toBe(true);
+
+  await frames();
+  expect(titles()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
+  expect(player.current.current?.title).toBe('Drift');
+});
+
+test('turning shuffle on shows at once and reorders the queue over the next frames', async () => {
+  jest.spyOn(Math, 'random').mockReturnValue(0);
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 2));
+  await frames();
+
+  await act(async () => player.current.setShuffle(true));
+  expect(player.current.shuffle).toBe(true);
+  expect(titles()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
+
+  await frames();
+  expect(titles()[0]).toBe('Coast');
+  expect(player.current.current?.title).toBe('Coast');
+  jest.mocked(Math.random).mockRestore();
+});
+
+test('the songs either side of the chosen one load first, so next and previous work after one frame', async () => {
+  const player = await startPlayer();
+  pendingFrames = [];
+  const many = Array.from({ length: 50 }, (_, i) => ({ ...songs[0], id: 100 + i, title: `Song ${i}`, fileUri: `content://music/Song ${i}.mp3` }));
+  await act(async () => player.current.play(many, 25));
+
+  await act(async () => pendingFrames.splice(0).forEach((callback) => callback(0)));
+
+  expect(titles()).toHaveLength(21);
+  expect(titles().slice(9, 12)).toEqual(['Song 24', 'Song 25', 'Song 26']);
+});
+
+test('picking another song while the queue is still loading stops the old load', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 0));
+  await act(async () => player.current.play(songs.slice(3), 0));
+  await frames();
+
+  expect(titles()).toEqual(['Drift', 'Ember']);
   expect(player.current.current?.title).toBe('Drift');
 });
 
@@ -150,6 +224,7 @@ test('ignores the playlist position while the queue is still filling', async () 
 test('next, previous and pause go through to the playlist', async () => {
   const player = await startPlayer();
   await act(async () => player.current.play(songs, 2));
+  await frames();
 
   await act(async () => player.current.next());
   expect(player.current.current?.title).toBe('Drift');
@@ -165,6 +240,7 @@ test('next, previous and pause go through to the playlist', async () => {
 test('each song that starts goes into Recently played', async () => {
   const player = await startPlayer();
   await act(async () => player.current.play(songs, 2));
+  await frames();
   await act(async () => player.current.next());
 
   await waitFor(async () =>
@@ -178,6 +254,7 @@ test('with shuffle on, the chosen song plays first and the rest follow in a rand
 
   await act(async () => player.current.setShuffle(true));
   await act(async () => player.current.play(songs, 2));
+  await frames();
 
   expect(titles()[0]).toBe('Coast');
   expect([...titles()].sort()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
@@ -190,13 +267,16 @@ test('turning shuffle on and off keeps the current song playing', async () => {
   jest.spyOn(Math, 'random').mockReturnValue(0);
   const player = await startPlayer();
   await act(async () => player.current.play(songs, 2));
+  await frames();
   mockPlaylist.skipTo.mockClear();
 
   await act(async () => player.current.setShuffle(true));
+  await frames();
   expect(player.current.current?.title).toBe('Coast');
   expect(titles()[0]).toBe('Coast');
 
   await act(async () => player.current.setShuffle(false));
+  await frames();
   expect(titles()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
   expect(player.current.current?.title).toBe('Coast');
   expect(mockPlaylist.clear).toHaveBeenCalledTimes(1);
@@ -233,6 +313,7 @@ test('repeat goes off, all, one and back to off', async () => {
 test('shows the song on the lock screen and keeps it up to date', async () => {
   const player = await startPlayer();
   await act(async () => player.current.play(songs, 0));
+  await frames();
   await act(async () => player.current.next());
 
   expect(mockPlaylist.setActiveForLockScreen).toHaveBeenCalledTimes(1);

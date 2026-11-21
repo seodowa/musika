@@ -1,5 +1,15 @@
 # Progress
 
+## 2026-11-21 · Queue loads across frames
+
+- Done: rules in `DECISIONS.md`: optimistic UI by default (not for network results, scans, destructive actions, or the player controls), and avoid `setTimeout`. `src/controllers/player.tsx`: `play()` clears the native playlist, adds and plays the chosen song, and updates the app's queue inside the tap; the other songs load through `fillInFrames`, 20 per frame via `requestAnimationFrame`, alternating next and previous outward from the chosen song (`queueAround`) so both neighbours are there after one frame. `setShuffle` updates the queue and the shuffle state at once and does its removals and re-adds the same way, starting from the native track count, so it also works mid-load. A newer `play` or `setShuffle` stops the older load. `jest/fake-audio.ts` has `trackCount`. Tests in `controllers/player.test.tsx` control frames by hand: the tap loads only the chosen song, shuffle shows at once and reorders over frames (both fail on the old code), neighbours load in the first frame, and a newer pick stops the old load.
+- Optimistic play/pause and next/previous (`useExpected`) were built and then removed at the user's request: the app sometimes crashed with an index out of bounds error while they were in. The cause wasn't found; native `add`, `insert` and `remove` ignore out-of-range positions, so it isn't those.
+- Verified: `npm test` 255 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Cause found: every expo-audio playlist call (`add`, `insert`, `remove`) uses `runOnMain`, which is `runBlocking` on Android's main thread (`AudioModule.kt`), so a full library meant hundreds of blocking calls before the screen could update.
+- Not done / known issues: not checked on the phone. Next or Previous pressed in the first frame after starting a list does nothing (only the chosen song is loaded). If the song ends mid-load the order of the remaining loads isn't adjusted. Loading a large library still takes the same total time, now spread over frames.
+- Next: check song taps, shuffle and the controls on the phone; get the index out of bounds error text if it happens again.
+- Blocked on: nothing.
+
 ## 2026-11-21 · Seek bar without a timer
 
 - Done: `src/components/seek-bar.tsx`: the 1 s hold timer is gone. After letting go (or a screen reader step), the handle shows the target until the player reports a position within 1 s of it, or, once `onSeek` resolves, until the next position report. If the seek fails, the handle goes back and "Couldn’t move to that point in the song" is announced. `onSeek` now returns whether the seek worked (`seekTo` in `src/controllers/player.tsx` resolves to `true` or `false`). Tests in `components/seek-bar.test.tsx`: the hold test now holds while the seek runs; new tests for a failed seek and a seek that lands elsewhere (both fail on the old code).

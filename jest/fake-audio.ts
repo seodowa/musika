@@ -10,6 +10,9 @@ export class FakePlaylist {
   duration = 0;
   playing = false;
   loop = 'none';
+  get trackCount() {
+    return this.sources.length;
+  }
   listeners = new Set<() => void>();
   setActiveForLockScreen = jest.fn();
   updateLockScreenMetadata = jest.fn();

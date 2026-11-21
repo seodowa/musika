@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-21 · Player views pill
+
+- Done: `src/components/player-views.tsx` (`PlayerViews`, `PLAYER_VIEWS_HEIGHT`): the design's pill (64 dp, card colour, 1 px outline like the other floating bars) with a Lyrics toggle (cream with its label when on, `togglebutton` with checked state) and a Queue button ("Opens the Queue tab"). Not placed in Now playing yet. Test `components/player-views.test.tsx` (2).
+- Verified: `npm test` 274 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: not on screen yet. No animation between the two states (the tab bar's pill slides; this one just switches).
+- Next: the Lyrics view in Now playing, with the pill at the bottom.
+- Blocked on: nothing.
+
 ## 2026-11-21 · Lyrics from the tag reader
 
 - Done: `src/models/audio-tags.ts`: `parseTags`/`readTags` also return `lyrics` (`Lyrics`: `synced` and `lines` of `{ text, at }`). Timed lyrics (`SYLT`, or LRC that music-metadata turns into timed lines, with millisecond timestamps) come back sorted, `at` in seconds; otherwise the first plain lyrics text is split into lines with `at: null`. Tests in `src/models/audio-tags.test.ts`: plain lines, timed lines in order, none.

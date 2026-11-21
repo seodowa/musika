@@ -39,8 +39,8 @@ const EMPTY: Record<LibraryFilter, { title: string; hint: string }> = {
 };
 
 export default function LibraryScreen() {
-  const [filterLabel, setFilterLabel] = useState<FilterLabel>('Playlists');
-  const [sortLabel, setSortLabel] = useState<SortLabel>('Recently added');
+  const [filterLabel, setFilterLabel] = useState<FilterLabel>('Songs');
+  const [sortLabel, setSortLabel] = useState<SortLabel>('Name');
   const { data, recent, error, reload } = useLibrary(FILTERS[filterLabel], SORTS[sortLabel]);
   const { play, playSong } = usePlayer();
   const bottomBars = useBottomBarSpace();

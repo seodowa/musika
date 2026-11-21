@@ -64,53 +64,55 @@ async function openLibrary() {
   return user;
 }
 
-test('opens on your playlists, newest first, with Recently played', async () => {
+const songTitles = () => screen.getAllByText(/^(Afterglow|Glass Hours|Zephyr)$/).map((t) => t.props.children);
+
+test('opens on your songs by name, with their artists and Recently played', async () => {
   await seed();
+  await addSong(mockDb, { source: 'local', title: 'Zephyr', fileUri: 'content://music/z.mp3', scanPathId, addedAt: 3 });
   await openLibrary();
 
-  expect(await screen.findByRole('header', { name: 'Your playlists' })).toBeTruthy();
-  expect(screen.getByLabelText('Rainy Commute, 0 songs')).toBeTruthy();
-  expect(screen.getByLabelText('Late Drive, 1 song')).toBeTruthy();
+  expect(await screen.findByRole('header', { name: 'Your songs' })).toBeTruthy();
+  expect(screen.getByRole('radio', { name: 'Songs', checked: true })).toBeTruthy();
+  expect(screen.getByLabelText('Afterglow, Unknown artist')).toBeTruthy();
+  expect(screen.getByLabelText('Glass Hours, Northbound Static')).toBeTruthy();
+  expect(songTitles()).toEqual(['Afterglow', 'Glass Hours', 'Zephyr']);
   expect(screen.getByRole('header', { name: 'Recently played' })).toBeTruthy();
   expect(screen.getByLabelText('Late Drive, Playlist')).toBeTruthy();
 });
 
-test('switching to Songs lists songs with their artists', async () => {
+test('switching to Playlists lists playlists with their song counts', async () => {
   await seed();
   const user = await openLibrary();
-  await screen.findByRole('header', { name: 'Your playlists' });
+  await screen.findByRole('header', { name: 'Your songs' });
 
-  await user.press(screen.getByRole('radio', { name: 'Songs' }));
+  await user.press(screen.getByRole('radio', { name: 'Playlists' }));
 
-  expect(await screen.findByRole('header', { name: 'Your songs' })).toBeTruthy();
-  expect(screen.getByLabelText('Afterglow, Unknown artist')).toBeTruthy();
-  expect(screen.getByLabelText('Glass Hours, Northbound Static')).toBeTruthy();
+  expect(await screen.findByRole('header', { name: 'Your playlists' })).toBeTruthy();
+  expect(screen.getByLabelText('Rainy Commute, 0 songs')).toBeTruthy();
+  expect(screen.getByLabelText('Late Drive, 1 song')).toBeTruthy();
 });
 
-test('sorting by name reorders the list', async () => {
+test('sorting by artist reorders the list', async () => {
   await seed();
   const user = await openLibrary();
-  await screen.findByRole('header', { name: 'Your playlists' });
+  await screen.findByRole('header', { name: 'Your songs' });
 
   await user.press(screen.getByRole('button', { name: 'Sort' }));
-  await user.press(screen.getByRole('radio', { name: 'Name' }));
+  await user.press(screen.getByRole('radio', { name: 'Artist' }));
 
-  await waitFor(() => {
-    const names = screen.getAllByText(/^(Late Drive|Rainy Commute)$/).map((t) => t.props.children);
-    expect(names.slice(-2)).toEqual(['Late Drive', 'Rainy Commute']);
-  });
+  await waitFor(() => expect(songTitles()).toEqual(['Glass Hours', 'Afterglow']));
 });
 
 test('an empty library says what will appear and where from', async () => {
   const user = await openLibrary();
 
-  expect(await screen.findByText('No playlists yet')).toBeTruthy();
-  expect(screen.queryByRole('header', { name: 'Recently played' })).toBeNull();
-
-  await user.press(screen.getByRole('radio', { name: 'Songs' }));
-
   expect(await screen.findByText('No songs yet')).toBeTruthy();
   expect(screen.getByText('Songs you download from Search will appear here.')).toBeTruthy();
+  expect(screen.queryByRole('header', { name: 'Recently played' })).toBeNull();
+
+  await user.press(screen.getByRole('radio', { name: 'Playlists' }));
+
+  expect(await screen.findByText('No playlists yet')).toBeTruthy();
 });
 
 test('a failed load explains itself and can be retried', async () => {
@@ -122,7 +124,7 @@ test('a failed load explains itself and can be retried', async () => {
   await mockDb.execAsync('ALTER TABLE plays_away RENAME TO plays;');
   await user.press(screen.getByRole('button', { name: 'Try again' }));
 
-  expect(await screen.findByText('No playlists yet')).toBeTruthy();
+  expect(await screen.findByText('No songs yet')).toBeTruthy();
 });
 
 test('a large library draws only the first screenful of rows at once', async () => {
@@ -130,10 +132,7 @@ test('a large library draws only the first screenful of rows at once', async () 
     const n = String(i).padStart(3, '0');
     await addSong(mockDb, { source: 'local', title: `Song ${n}`, fileUri: `content://music/${n}.mp3`, scanPathId, addedAt: i });
   }
-  const user = await openLibrary();
-  await screen.findByText('No playlists yet');
-
-  await user.press(screen.getByRole('radio', { name: 'Songs' }));
+  await openLibrary();
 
   await screen.findByRole('header', { name: 'Your songs' });
   expect(screen.getAllByLabelText(/^Song \d{3}, Unknown artist$/)).toHaveLength(12);
@@ -143,7 +142,7 @@ test('opening the Library loads it once', async () => {
   await seed();
   const getAll = jest.spyOn(mockDb, 'getAllAsync');
   await openLibrary();
-  await screen.findByRole('header', { name: 'Your playlists' });
+  await screen.findByRole('header', { name: 'Your songs' });
   await act(async () => {});
 
   expect(getAll.mock.calls.filter(([sql]) => sql.includes('WITH recent AS'))).toHaveLength(1);
@@ -153,20 +152,18 @@ test('coming back to the Library reloads it', async () => {
   await seed();
   const user = userEvent.setup();
   await renderRouter({ _layout: AppTabs, index: LibraryScreen, search: () => null, profile: () => null });
-  await screen.findByLabelText('Late Drive, 1 song');
+  await screen.findByLabelText('Glass Hours, Northbound Static');
 
   await user.press(screen.getByRole('tab', { name: 'Search' }));
-  await createPlaylist(mockDb, 'Sunday Reset', 3);
+  await addSong(mockDb, { source: 'local', title: 'Sunday Reset', fileUri: 'content://music/sunday.mp3', scanPathId, addedAt: 3 });
   await user.press(screen.getByRole('tab', { name: 'Library' }));
 
-  expect(await screen.findByLabelText('Sunday Reset, 0 songs')).toBeTruthy();
+  expect(await screen.findByLabelText('Sunday Reset, Unknown artist')).toBeTruthy();
 });
 
 test('tapping a song plays the Songs list from that song, in the order shown', async () => {
   await seed();
   const user = await openLibrary();
-  await screen.findByRole('header', { name: 'Your playlists' });
-  await user.press(screen.getByRole('radio', { name: 'Songs' }));
 
   await user.press(await screen.findByRole('button', { name: 'Glass Hours, Northbound Static' }));
 
@@ -185,7 +182,7 @@ async function seedPlayedSong() {
 test('every Recently played tile can be pressed, and a song tile plays the library from that song', async () => {
   await seedPlayedSong();
   const user = await openLibrary();
-  await screen.findByRole('header', { name: 'Your playlists' });
+  await screen.findByRole('header', { name: 'Your songs' });
 
   await user.press(screen.getByRole('button', { name: 'Late Drive, Playlist' }));
   await user.press(screen.getByRole('button', { name: 'Glass Hours, Song' }));
@@ -198,7 +195,7 @@ test('every Recently played tile can be pressed, and a song tile plays the libra
 test('a Recently played song queues the library in the chosen sort', async () => {
   await seedPlayedSong();
   const user = await openLibrary();
-  await screen.findByRole('header', { name: 'Your playlists' });
+  await screen.findByRole('header', { name: 'Your songs' });
   await user.press(screen.getByRole('button', { name: 'Sort' }));
   await user.press(screen.getByRole('radio', { name: 'Artist' }));
 
@@ -212,7 +209,7 @@ test('a Recently played song queues the library in the chosen sort', async () =>
 test('the list runs under the floating bars and ends with room to scroll its last row clear of them', async () => {
   await seed();
   await openLibrary();
-  await screen.findByRole('header', { name: 'Your playlists' });
+  await screen.findByRole('header', { name: 'Your songs' });
 
   const content = StyleSheet.flatten(screen.getByTestId('library-list').props.contentContainerStyle);
   expect(content.paddingBottom).toBe(Space.xl + TAB_BAR_CLEARANCE);

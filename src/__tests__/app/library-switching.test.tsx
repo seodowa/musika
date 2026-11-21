@@ -23,45 +23,45 @@ jest.mock('@/controllers/library', () => ({
 jest.mock('@/controllers/player', () => ({ usePlayer: () => ({ play: () => {}, playSong: () => {} }), useMiniPlayerShown: () => false }));
 
 beforeEach(() => {
-  mockLoaded = { playlists: { filter: 'playlists', recent: mockRecent, items: [], songs: [] } };
+  mockLoaded = { songs: { filter: 'songs', recent: mockRecent, items: [], songs: [] } };
 });
 
 test('switching to a filter that has not loaded shows the skeleton at once, never its empty message', async () => {
   const user = userEvent.setup();
   await renderRouter({ index: LibraryScreen });
-  expect(await screen.findByText('No playlists yet')).toBeTruthy();
+  expect(await screen.findByText('No songs yet')).toBeTruthy();
 
-  await user.press(screen.getByRole('radio', { name: 'Songs' }));
+  await user.press(screen.getByRole('radio', { name: 'Playlists' }));
 
-  expect(screen.getByRole('radio', { name: 'Songs', checked: true })).toBeTruthy();
+  expect(screen.getByRole('radio', { name: 'Playlists', checked: true })).toBeTruthy();
   expect(screen.getByLabelText('Loading your library')).toBeTruthy();
-  expect(screen.queryByText('No songs yet')).toBeNull();
   expect(screen.queryByText('No playlists yet')).toBeNull();
+  expect(screen.queryByText('No songs yet')).toBeNull();
 });
 
 test('Recently played stays while the list loads', async () => {
   const user = userEvent.setup();
   await renderRouter({ index: LibraryScreen });
-  await screen.findByText('No playlists yet');
+  await screen.findByText('No songs yet');
 
-  await user.press(screen.getByRole('radio', { name: 'Songs' }));
+  await user.press(screen.getByRole('radio', { name: 'Playlists' }));
 
   expect(screen.getByLabelText('Late Drive, Playlist')).toBeTruthy();
 });
 
 test('switching to a filter that has loaded shows it at once', async () => {
-  mockLoaded.songs = {
-    filter: 'songs',
+  mockLoaded.playlists = {
+    filter: 'playlists',
     recent: mockRecent,
-    items: [{ key: 'song-1', kind: 'song', id: 1, title: 'Glass Hours', subtitle: 'Northbound Static', artworkPath: null }],
+    items: [{ key: 'playlist-2', kind: 'playlist', id: 2, title: 'Rainy Commute', subtitle: '0 songs', artworkPath: null }],
     songs: [],
   };
   const user = userEvent.setup();
   await renderRouter({ index: LibraryScreen });
-  await screen.findByText('No playlists yet');
+  await screen.findByText('No songs yet');
 
-  await user.press(screen.getByRole('radio', { name: 'Songs' }));
+  await user.press(screen.getByRole('radio', { name: 'Playlists' }));
 
-  expect(screen.getByLabelText('Glass Hours, Northbound Static')).toBeTruthy();
+  expect(screen.getByLabelText('Rainy Commute, 0 songs')).toBeTruthy();
   expect(screen.queryByLabelText('Loading your library')).toBeNull();
 });

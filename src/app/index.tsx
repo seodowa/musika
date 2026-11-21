@@ -47,6 +47,12 @@ export default function LibraryScreen() {
   const { current, play, playSong } = usePlayer();
   const bottomBars = useBottomBarSpace();
 
+  const choose = async (songId: number, start: () => boolean | Promise<boolean>) => {
+    if (current?.id === songId) return openNowPlaying();
+    const firstSong = !current;
+    if ((await start()) && firstSong) openNowPlaying();
+  };
+
   const focusedBefore = useRef(false);
   useFocusEffect(
     useCallback(() => {
@@ -60,10 +66,8 @@ export default function LibraryScreen() {
       <FilterChips label="Show" options={FILTER_LABELS} selected={filterLabel} onSelect={setFilterLabel} bleed={SCREEN_GUTTER} />
       <RecentlyPlayed
         items={recent}
-        onPress={async (item) => {
-          if (item.kind !== 'song') return;
-          const firstSong = !current;
-          if ((await playSong(item.id, SORTS[sortLabel])) && firstSong) openNowPlaying();
+        onPress={(item) => {
+          if (item.kind === 'song') choose(item.id, () => playSong(item.id, SORTS[sortLabel]));
         }}
       />
       {data && data.items.length > 0 && (
@@ -91,11 +95,11 @@ export default function LibraryScreen() {
             round={item.kind === 'artist'}
             onPress={
               item.kind === 'song' && data
-                ? () => {
-                    const firstSong = !current;
-                    play(data.songs, index);
-                    if (firstSong) openNowPlaying();
-                  }
+                ? () =>
+                    choose(item.id, () => {
+                      play(data.songs, index);
+                      return true;
+                    })
                 : undefined
             }
           />

@@ -178,15 +178,34 @@ test('tapping a song plays the Songs list from that song, in the order shown', a
 test('tapping a song while one is already playing switches songs without opening Now playing', async () => {
   await seedPlayedSong();
   const user = await openLibrary();
-  await user.press(await screen.findByRole('button', { name: /^Afterglow,/ }));
+  await user.press(await screen.findByRole('button', { name: 'Glass Hours, Northbound Static' }));
   await act(() => router.navigate('/'));
 
-  await user.press(await screen.findByRole('button', { name: 'Glass Hours, Northbound Static' }));
+  await user.press(await screen.findByRole('button', { name: /^Afterglow,/ }));
+  expect(screen).toHavePathname('/');
   await user.press(screen.getByRole('button', { name: 'Glass Hours, Song' }));
 
   await waitFor(() => expect(fakeAudio.latest!.sources.map((s) => s.uri)).toEqual(['content://music/a.mp3', 'content://music/glass.mp3']));
   expect(fakeAudio.latest!.currentIndex).toBe(1);
   expect(screen).toHavePathname('/');
+});
+
+test('tapping the song that is already playing opens Now playing without starting it over', async () => {
+  await seedPlayedSong();
+  const user = await openLibrary();
+  await user.press(await screen.findByRole('button', { name: 'Glass Hours, Northbound Static' }));
+  await act(() => router.navigate('/'));
+  const playlist = fakeAudio.latest!;
+  const clears = playlist.clear.mock.calls.length;
+
+  await user.press(await screen.findByRole('button', { name: 'Glass Hours, Northbound Static' }));
+  expect(screen).toHavePathname('/now-playing');
+  await act(() => router.navigate('/'));
+  await user.press(screen.getByRole('button', { name: 'Glass Hours, Song' }));
+
+  expect(screen).toHavePathname('/now-playing');
+  expect(playlist.clear).toHaveBeenCalledTimes(clears);
+  expect(fakeAudio.latest).toBe(playlist);
 });
 
 async function seedPlayedSong() {

@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-21 · Tapping the playing song opens Now playing
+
+- Done: `src/app/index.tsx`: both song taps go through one `choose(songId, start)`: the current song opens Now playing without restarting; any other song plays, and opens Now playing only if nothing was playing. Tests in `app/library.test.tsx`: a new test for the current song (fails on the old screen); the switching test now switches between two different songs.
+- Verified: `npm test` 266 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: not checked on the phone. "Current" means the same song, wherever it was tapped from; a different list or sort with that song still opens Now playing rather than replacing the queue.
+- Next: the swipe on the mini player (left or right), with a screen reader action that does the same.
+- Blocked on: nothing.
+
 ## 2026-11-21 · Stop playback
 
 - Done: `src/controllers/player.tsx` has `stop()`: cancels any queue load, pauses, turns off the lock screen, empties the queue (the mini player hides) and swaps in a new native playlist (`useReleasingSharedObject` from `expo` with `createAudioPlaylist`, keyed by a session counter; the old one is released; the new one keeps the repeat mode). A status update with songs queued but neither loaded nor buffering (ExoPlayer idle, which happens when the paused notification is swiped away) calls `stop()` once. `jest/fake-audio.ts`: `createAudioPlaylist`, `release`, `addListener`, `isLoaded`/`isBuffering` and `stopFromSystem()`. Tests in `controllers/player.test.tsx`: stop then play again, a system stop stops the app, repeat carries over.

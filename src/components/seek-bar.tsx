@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 
 import { MinTouchTarget, Palette, Space, Type } from '@/constants/design';
@@ -11,6 +11,8 @@ type Props = {
 
 const STEP_SECONDS = 10;
 const THUMB = 14;
+const SEEK_SETTLE_MS = 1000;
+const CAUGHT_UP_SECONDS = 1;
 
 export function formatTime(seconds: number) {
   const whole = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
@@ -21,12 +23,22 @@ export function formatTime(seconds: number) {
 export function SeekBar({ position, duration, onSeek }: Props) {
   const [width, setWidth] = useState(0);
   const [dragging, setDragging] = useState<number | null>(null);
+  const [seeking, setSeeking] = useState<number | null>(null);
+  const trackLeft = useRef(0);
   const known = Number.isFinite(duration) && duration > 0;
-  const shown = Math.min(Math.max(dragging ?? position, 0), known ? duration : 0);
+
+  if (seeking !== null && Math.abs(position - seeking) < CAUGHT_UP_SECONDS) setSeeking(null);
+  useEffect(() => {
+    if (seeking === null) return;
+    const settle = setTimeout(() => setSeeking(null), SEEK_SETTLE_MS);
+    return () => clearTimeout(settle);
+  }, [seeking]);
+
+  const shown = Math.min(Math.max(dragging ?? seeking ?? position, 0), known ? duration : 0);
   const fraction = known ? shown / duration : 0;
 
   const secondsAt = (event: GestureResponderEvent) =>
-    width > 0 && known ? Math.min(Math.max(event.nativeEvent.locationX / width, 0), 1) * duration : 0;
+    width > 0 && known ? Math.min(Math.max((event.nativeEvent.pageX - trackLeft.current) / width, 0), 1) * duration : 0;
 
   const seekBy = (step: number) => {
     if (known) onSeek(Math.min(Math.max(position + step, 0), duration));
@@ -46,10 +58,15 @@ export function SeekBar({ position, duration, onSeek }: Props) {
         onStartShouldSetResponder={() => known}
         onMoveShouldSetResponder={() => known}
         onResponderTerminationRequest={() => false}
-        onResponderGrant={(event) => setDragging(secondsAt(event))}
+        onResponderGrant={(event) => {
+          trackLeft.current = event.nativeEvent.pageX - event.nativeEvent.locationX;
+          setDragging(secondsAt(event));
+        }}
         onResponderMove={(event) => setDragging(secondsAt(event))}
         onResponderRelease={(event) => {
-          onSeek(secondsAt(event));
+          const target = secondsAt(event);
+          onSeek(target);
+          setSeeking(target);
           setDragging(null);
         }}
         onResponderTerminate={() => setDragging(null)}

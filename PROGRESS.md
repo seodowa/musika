@@ -1,5 +1,15 @@
 # Progress
 
+## 2026-11-21 · Steadier seek bar
+
+- Done:
+  - `src/components/seek-bar.tsx`: drags are measured from the finger's screen position (`pageX`) against where the bar starts, instead of `locationX`, which can jump during a move on Android. After letting go, the handle stays where it was dropped until the player reports a position within 1 s of it, or for at most 1 s.
+  - Tests: 3 seek bar tests (`components/seek-bar.test.tsx`), all failing on the old code.
+- Verified: `npm test` 249 passed (with the uncommitted song-tap change in the tree). `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: whether the twitch is gone can only be seen on the phone; the `locationX` jump is the likely cause but was not reproduced on the phone. Songs scanned before cover art was read still have no art.
+- Next: check the seek bar on the phone. Opening Now playing from a song tap is built but not committed; the user is deciding whether to keep it.
+- Blocked on: nothing.
+
 ## 2026-11-21 · Cover art from file tags
 
 - Done:

@@ -1,5 +1,5 @@
-import { expect, jest, test } from '@jest/globals';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { afterEach, expect, jest, test } from '@jest/globals';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { SeekBar, formatTime } from '@/components/seek-bar';
@@ -7,12 +7,17 @@ import { SeekBar, formatTime } from '@/components/seek-bar';
 const track = () => screen.getByRole('adjustable', { name: 'Song position' });
 const fillWidth = () => StyleSheet.flatten(screen.getByTestId('seek-fill').props.style).width;
 const time = (text: string) => screen.getByText(text, { includeHiddenElements: true });
-const at = (locationX: number) => ({ nativeEvent: { locationX } });
+const TRACK_LEFT = 40;
+const at = (x: number, locationX = x) => ({ nativeEvent: { locationX, pageX: TRACK_LEFT + x } });
+
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 async function renderBar(onSeek = jest.fn(), position = 84, duration = 221) {
-  await render(<SeekBar position={position} duration={duration} onSeek={onSeek} />);
+  const view = await render(<SeekBar position={position} duration={duration} onSeek={onSeek} />);
   await fireEvent(track(), 'layout', { nativeEvent: { layout: { width: 200 } } });
-  return onSeek;
+  return Object.assign(onSeek, { setPosition: (seconds: number) => view.rerender(<SeekBar position={seconds} duration={duration} onSeek={onSeek} />) });
 }
 
 test('formats seconds as minutes and seconds', () => {
@@ -68,4 +73,40 @@ test('cannot be dragged before the song length is known', async () => {
 
   expect(track().props.onStartShouldSetResponder()).toBe(false);
   expect(screen.getAllByText('0:00', { includeHiddenElements: true })).toHaveLength(2);
+});
+
+test('follows the finger across the screen even when the reported spot inside the view jumps', async () => {
+  const onSeek = await renderBar();
+
+  await fireEvent(track(), 'responderGrant', at(20));
+  await fireEvent(track(), 'responderMove', at(100, 7));
+  expect(time('1:50')).toBeTruthy();
+
+  await fireEvent(track(), 'responderRelease', at(100, 180));
+  expect(onSeek).toHaveBeenCalledWith(110.5);
+});
+
+test('after letting go the handle stays where it was dropped until the player gets there', async () => {
+  const onSeek = await renderBar();
+
+  await fireEvent(track(), 'responderGrant', at(100));
+  await fireEvent(track(), 'responderRelease', at(100));
+  await onSeek.setPosition(85);
+  expect(time('1:50')).toBeTruthy();
+
+  await onSeek.setPosition(110.6);
+  await onSeek.setPosition(112);
+  expect(time('1:52')).toBeTruthy();
+});
+
+test('if the player never gets there, the handle goes back to the playing position', async () => {
+  jest.useFakeTimers();
+  await renderBar();
+
+  await fireEvent(track(), 'responderGrant', at(100));
+  await fireEvent(track(), 'responderRelease', at(100));
+  expect(time('1:50')).toBeTruthy();
+
+  await act(() => jest.advanceTimersByTime(1000));
+  expect(time('1:24')).toBeTruthy();
 });

@@ -4,6 +4,8 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-21
 
+- **After a seek, the seek bar's handle stays where it was dropped until the player reports a position near it, or, once the seek has finished, until the player's next position report. A failed seek puts the handle back and says so.** Replaces the same-day 1-second limit (no timer). Made by: agent, following the no-`setTimeout` rule.
+- **Avoid `setTimeout` wherever possible; react to events (status updates, promises, layout) instead of waiting a fixed time.** Made by: user.
 - **Tapping a song in Your songs or a song tile in Recently played opens Now playing only when nothing is playing (no mini player). Otherwise it switches songs and stays on Library.** Made by: user.
 - **After a seek, the seek bar's handle stays where it was dropped until the player reaches it, for at most 1 second.** Reason: it jumped back to the old position before the player reported the new one. Made by: agent.
 - **Cover art is read from each file's tags during a scan and copied into the app's own `artwork` folder, one file per distinct image, named by a hash of its content. An album takes the first cover found among its songs.** Reason: the song files live in folders the app only reads, and songs on one album usually share the same image. Made by: agent.

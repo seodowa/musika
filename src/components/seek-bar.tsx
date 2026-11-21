@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { AccessibilityInfo, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 
 import { MinTouchTarget, Palette, Space, Type } from '@/constants/design';
 
 type Props = {
   position: number;
   duration: number;
-  onSeek: (seconds: number) => void;
+  onSeek: (seconds: number) => Promise<boolean>;
 };
 
 const STEP_SECONDS = 10;
 const THUMB = 14;
-const SEEK_SETTLE_MS = 1000;
 const CAUGHT_UP_SECONDS = 1;
 
 export function formatTime(seconds: number) {
@@ -23,25 +22,37 @@ export function formatTime(seconds: number) {
 export function SeekBar({ position, duration, onSeek }: Props) {
   const [width, setWidth] = useState(0);
   const [dragging, setDragging] = useState<number | null>(null);
-  const [seeking, setSeeking] = useState<number | null>(null);
+  const [held, setHeld] = useState<{ target: number; settledAt?: number } | null>(null);
   const trackLeft = useRef(0);
+  const latestPosition = useRef(position);
+  useEffect(() => {
+    latestPosition.current = position;
+  });
   const known = Number.isFinite(duration) && duration > 0;
 
-  if (seeking !== null && Math.abs(position - seeking) < CAUGHT_UP_SECONDS) setSeeking(null);
-  useEffect(() => {
-    if (seeking === null) return;
-    const settle = setTimeout(() => setSeeking(null), SEEK_SETTLE_MS);
-    return () => clearTimeout(settle);
-  }, [seeking]);
+  if (
+    held &&
+    (Math.abs(position - held.target) < CAUGHT_UP_SECONDS || (held.settledAt !== undefined && position !== held.settledAt))
+  ) {
+    setHeld(null);
+  }
 
-  const shown = Math.min(Math.max(dragging ?? seeking ?? position, 0), known ? duration : 0);
+  const shown = Math.min(Math.max(dragging ?? held?.target ?? position, 0), known ? duration : 0);
   const fraction = known ? shown / duration : 0;
 
   const secondsAt = (event: GestureResponderEvent) =>
     width > 0 && known ? Math.min(Math.max((event.nativeEvent.pageX - trackLeft.current) / width, 0), 1) * duration : 0;
 
+  const seek = (target: number) => {
+    setHeld({ target });
+    onSeek(target).then((done) => {
+      setHeld((now) => (now?.target !== target ? now : done ? { target, settledAt: latestPosition.current } : null));
+      if (!done) AccessibilityInfo.announceForAccessibility('Couldn’t move to that point in the song');
+    });
+  };
+
   const seekBy = (step: number) => {
-    if (known) onSeek(Math.min(Math.max(position + step, 0), duration));
+    if (known) seek(Math.min(Math.max(position + step, 0), duration));
   };
 
   return (
@@ -64,9 +75,7 @@ export function SeekBar({ position, duration, onSeek }: Props) {
         }}
         onResponderMove={(event) => setDragging(secondsAt(event))}
         onResponderRelease={(event) => {
-          const target = secondsAt(event);
-          onSeek(target);
-          setSeeking(target);
+          seek(secondsAt(event));
           setDragging(null);
         }}
         onResponderTerminate={() => setDragging(null)}

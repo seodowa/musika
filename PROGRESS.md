@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-21 · Seek bar without a timer
+
+- Done: `src/components/seek-bar.tsx`: the 1 s hold timer is gone. After letting go (or a screen reader step), the handle shows the target until the player reports a position within 1 s of it, or, once `onSeek` resolves, until the next position report. If the seek fails, the handle goes back and "Couldn’t move to that point in the song" is announced. `onSeek` now returns whether the seek worked (`seekTo` in `src/controllers/player.tsx` resolves to `true` or `false`). Tests in `components/seek-bar.test.tsx`: the hold test now holds while the seek runs; new tests for a failed seek and a seek that lands elsewhere (both fail on the old code).
+- Verified: `npm test` 259 passed. `npx tsc --noEmit` and `npx expo lint` clean. The only `setTimeout` left in `src` is `yieldToUi` in `src/models/audio-files.ts`, kept on purpose.
+- Not done / known issues: not checked on the phone. If the seek lands away from the target while paused, the handle stays at the target until the next position report (pressing play or seeking again).
+- Next: check the controls and seek bar on the phone, then the Lyrics and Queue pill.
+- Blocked on: nothing.
+
 ## 2026-11-21 · Open Now playing for the first song
 
 - Done: `src/app/index.tsx`: tapping a song in Your songs or a song tile in Recently played opens Now playing (`from` = Library) when nothing was playing; with the mini player already showing, it only switches songs. `playSong` in `src/controllers/player.tsx` returns whether it found the song, so a song no longer in the library opens nothing. Tests in `app/library.test.tsx` (opens for the first song, not when one is playing; the second fails on an always-open version) and `controllers/player.test.tsx` (`playSong` result).

@@ -14,7 +14,19 @@ const props = {
   onToggle: () => {},
   onPrevious: () => {},
   onNext: () => {},
+  onOpen: () => {},
 };
+
+test('tapping the song opens Now playing', async () => {
+  const onOpen = jest.fn();
+  await render(<MiniPlayer {...props} onOpen={onOpen} />);
+  const song = screen.getByRole('button', { name: 'Glass Hours, Northbound Static' });
+
+  await userEvent.setup().press(song);
+
+  expect(song.props.accessibilityHint).toBe('Opens Now playing');
+  expect(onOpen).toHaveBeenCalledTimes(1);
+});
 
 test('reads the song and its artist as one item', async () => {
   await render(<MiniPlayer {...props} />);

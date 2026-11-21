@@ -11,3 +11,7 @@ export type TabName = Tab['name'];
 export function tabForRoute(route: string): Tab | undefined {
   return TABS.find((tab) => tab.route === route);
 }
+
+export function tabHref(tab: Tab) {
+  return tab.route === 'index' ? '/' : (`/${tab.route}` as const);
+}

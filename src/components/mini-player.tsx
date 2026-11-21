@@ -14,19 +14,26 @@ type Props = {
   onToggle: () => void;
   onPrevious: () => void;
   onNext: () => void;
+  onOpen: () => void;
 };
 
 export const MINI_PLAYER_HEIGHT = 60;
 export const MINI_PLAYER_GAP = 12;
 export const MINI_PLAYER_CLEARANCE = MINI_PLAYER_HEIGHT + MINI_PLAYER_GAP;
 
-export function MiniPlayer({ title, artist, artworkPath, playing, progress, onToggle, onPrevious, onNext }: Props) {
+export function MiniPlayer({ title, artist, artworkPath, playing, progress, onToggle, onPrevious, onNext, onOpen }: Props) {
   const artistName = artist ?? 'Unknown artist';
   const filled = Number.isFinite(progress) ? Math.min(Math.max(progress, 0), 1) : 0;
 
   return (
     <View style={styles.card}>
-      <View accessible accessibilityLabel={`${title}, ${artistName}`} style={styles.song}>
+      <Touchable
+        tone="surface"
+        accessibilityRole="button"
+        accessibilityLabel={`${title}, ${artistName}`}
+        accessibilityHint="Opens Now playing"
+        onPress={onOpen}
+        style={styles.song}>
         <Artwork uri={artworkPath} size={44} radius={Radius.sm} />
         <View style={styles.text}>
           <Text numberOfLines={1} style={styles.title}>
@@ -36,7 +43,7 @@ export function MiniPlayer({ title, artist, artworkPath, playing, progress, onTo
             {artistName}
           </Text>
         </View>
-      </View>
+      </Touchable>
       <View style={styles.controls}>
         <Touchable tone="surface" accessibilityRole="button" accessibilityLabel="Previous song" onPress={onPrevious} style={styles.skip}>
           <Svg width={20} height={20} viewBox="0 0 24 24" fill={Palette.text} stroke={Palette.text} strokeWidth={2} strokeLinecap="round">
@@ -83,7 +90,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.sm,
     overflow: 'hidden',
   },
-  song: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: Space.md },
+  song: { flex: 1, minWidth: 0, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: Space.md, borderRadius: Radius.md },
   text: { flex: 1, minWidth: 0, gap: 2 },
   title: { ...Type.label, fontSize: 14, color: Palette.text },
   artist: { ...Type.meta, fontSize: 12, lineHeight: 16, color: Palette.text },

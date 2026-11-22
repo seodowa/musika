@@ -1,0 +1,442 @@
+import { beforeEach, expect, jest, test } from '@jest/globals';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { requestNotificationPermissionsAsync, setAudioModeAsync } from 'expo-audio';
+import type { ReactNode } from 'react';
+
+import { fakeAudio, type FakePlaylist } from '../../../jest/fake-audio';
+import { openMemoryDb } from '../../../jest/node-sqlite';
+import { PlayerProvider, usePlayer } from '@/controllers/player';
+import type { Db } from '@/models/db';
+import { migrate } from '@/models/migrations';
+import type { SongRow } from '@/models/songs';
+
+let mockDb: Db;
+
+jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
+
+const songs: SongRow[] = ['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember'].map((title, i) => ({
+  id: i + 1,
+  title,
+  artistName: 'Northbound Static',
+  albumTitle: 'Low Tide',
+  durationMs: null,
+  artworkPath: null,
+  fileUri: `content://music/${title}.mp3`,
+}));
+
+const titles = () => mockPlaylist.sources.map((s) => s.uri.split('/').pop()!.replace('.mp3', ''));
+
+let mockPlaylist: FakePlaylist;
+
+beforeEach(async () => {
+  ({ db: mockDb } = openMemoryDb());
+  await migrate(mockDb);
+  const scan = Number((await mockDb.runAsync("INSERT INTO scan_paths (uri, added_at) VALUES ('content://music', 1)", [])).lastInsertRowId);
+  for (const s of songs) {
+    await mockDb.runAsync(
+      "INSERT INTO songs (id, title, title_key, source, file_uri, scan_path_id, added_at) VALUES (?, ?, ?, 'local', ?, ?, 1)",
+      [s.id, s.title, s.title.toLowerCase(), s.fileUri, scan],
+    );
+  }
+  jest.mocked(requestNotificationPermissionsAsync).mockClear();
+});
+
+const wrapper = ({ children }: { children: ReactNode }) => <PlayerProvider>{children}</PlayerProvider>;
+
+let pendingFrames: FrameRequestCallback[] = [];
+
+beforeEach(() => {
+  pendingFrames = [];
+  jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((callback: FrameRequestCallback) => {
+    pendingFrames.push(callback);
+    return pendingFrames.length;
+  });
+});
+
+const frames = () =>
+  act(async () => {
+    for (let i = 0; i < 10; i++) {
+      pendingFrames.splice(0).forEach((callback) => callback(0));
+      await Promise.resolve();
+    }
+  });
+
+async function startPlayer() {
+  const hook = await renderHook(() => usePlayer(), { wrapper });
+  mockPlaylist = fakeAudio.latest!;
+  return hook.result;
+}
+
+test('plays the list in its order from the chosen song', async () => {
+  const player = await startPlayer();
+
+  await act(async () => player.current.play(songs, 2));
+  await frames();
+
+  expect(titles()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
+  expect(player.current.current?.title).toBe('Coast');
+  expect(player.current.playing).toBe(true);
+});
+
+test('playing one song queues the whole library in the chosen sort from that song', async () => {
+  const player = await startPlayer();
+
+  let found: boolean | undefined;
+  await act(async () => {
+    found = await player.current.playSong(4, 'name');
+  });
+  await frames();
+
+  expect(found).toBe(true);
+  expect(titles()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
+  expect(player.current.current?.title).toBe('Drift');
+});
+
+test('playing one song follows the sort, newest first for recently added', async () => {
+  await mockDb.runAsync('UPDATE songs SET added_at = id', []);
+  const player = await startPlayer();
+
+  await act(async () => player.current.playSong(2, 'recentlyAdded'));
+  await frames();
+
+  expect(titles()).toEqual(['Ember', 'Drift', 'Coast', 'Bloom', 'Afterglow']);
+  expect(player.current.current?.title).toBe('Bloom');
+});
+
+test('playing one song with shuffle on plays it first and shuffles the rest of the library', async () => {
+  jest.spyOn(Math, 'random').mockReturnValue(0);
+  const player = await startPlayer();
+  await act(async () => player.current.setShuffle(true));
+
+  await act(async () => player.current.playSong(3, 'name'));
+  await frames();
+
+  expect(titles()[0]).toBe('Coast');
+  expect([...titles()].sort()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
+  expect(player.current.current?.title).toBe('Coast');
+  jest.mocked(Math.random).mockRestore();
+});
+
+test('playing a song that is no longer in the library does nothing', async () => {
+  const player = await startPlayer();
+
+  let found: boolean | undefined;
+  await act(async () => {
+    found = await player.current.playSong(99, 'name');
+  });
+
+  expect(found).toBe(false);
+  expect(titles()).toEqual([]);
+  expect(player.current.current).toBeNull();
+});
+
+test('plays the chosen song on its own first, then fills the queue around it without skipping', async () => {
+  const player = await startPlayer();
+  const play = mockPlaylist.play.bind(mockPlaylist);
+  let queuedAtPlay: string[] = [];
+  jest.spyOn(mockPlaylist, 'play').mockImplementation(() => {
+    queuedAtPlay = titles();
+    play();
+  });
+
+  await act(async () => player.current.play(songs, 3));
+  await frames();
+
+  expect(queuedAtPlay).toEqual(['Drift']);
+  expect(mockPlaylist.skipTo).not.toHaveBeenCalled();
+  expect(titles()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
+  expect(mockPlaylist.currentIndex).toBe(3);
+  expect(player.current.current?.title).toBe('Drift');
+});
+
+test('the chosen song plays and shows within the tap, and the rest of the queue loads over the next frames', async () => {
+  const player = await startPlayer();
+
+  await act(async () => player.current.play(songs, 3));
+  expect(titles()).toEqual(['Drift']);
+  expect(player.current.current?.title).toBe('Drift');
+  expect(player.current.playing).toBe(true);
+
+  await frames();
+  expect(titles()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
+  expect(player.current.current?.title).toBe('Drift');
+});
+
+test('turning shuffle on shows at once and reorders the queue over the next frames', async () => {
+  jest.spyOn(Math, 'random').mockReturnValue(0);
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 2));
+  await frames();
+
+  await act(async () => player.current.setShuffle(true));
+  expect(player.current.shuffle).toBe(true);
+  expect(titles()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
+
+  await frames();
+  expect(titles()[0]).toBe('Coast');
+  expect(player.current.current?.title).toBe('Coast');
+  jest.mocked(Math.random).mockRestore();
+});
+
+test('the songs either side of the chosen one load first, so next and previous work after one frame', async () => {
+  const player = await startPlayer();
+  pendingFrames = [];
+  const many = Array.from({ length: 50 }, (_, i) => ({ ...songs[0], id: 100 + i, title: `Song ${i}`, fileUri: `content://music/Song ${i}.mp3` }));
+  await act(async () => player.current.play(many, 25));
+
+  await act(async () => pendingFrames.splice(0).forEach((callback) => callback(0)));
+
+  expect(titles()).toHaveLength(21);
+  expect(titles().slice(9, 12)).toEqual(['Song 24', 'Song 25', 'Song 26']);
+});
+
+test('next and previous are blocked until the queue has loaded', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 2));
+  expect(player.current.canSkip).toBe(false);
+
+  await act(async () => player.current.next());
+  expect(mockPlaylist.currentIndex).toBe(0);
+
+  await frames();
+  expect(player.current.canSkip).toBe(true);
+});
+
+test('after next or previous, both are blocked until the player reports the new song', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 2));
+  await frames();
+  const emit = mockPlaylist.emit;
+  mockPlaylist.emit = () => {};
+
+  await act(async () => player.current.next());
+  await act(async () => player.current.next());
+  expect(mockPlaylist.currentIndex).toBe(3);
+  expect(player.current.canSkip).toBe(false);
+
+  mockPlaylist.emit = emit;
+  await act(async () => mockPlaylist.emit());
+  expect(player.current.current?.title).toBe('Drift');
+  expect(player.current.canSkip).toBe(true);
+});
+
+test('next on the last song with repeat off does not block the buttons', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 4));
+  await frames();
+
+  await act(async () => player.current.next());
+
+  expect(player.current.current?.title).toBe('Ember');
+  expect(player.current.canSkip).toBe(true);
+});
+
+test('picking another song while the queue is still loading stops the old load', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 0));
+  await act(async () => player.current.play(songs.slice(3), 0));
+  await frames();
+
+  expect(titles()).toEqual(['Drift', 'Ember']);
+  expect(player.current.current?.title).toBe('Drift');
+});
+
+test('ignores the playlist position while the queue is still filling', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 3));
+  const full = mockPlaylist.sources;
+
+  await act(async () => {
+    mockPlaylist.sources = full.slice(2);
+    mockPlaylist.currentIndex = 1;
+    mockPlaylist.emit();
+  });
+  expect(player.current.current?.title).toBe('Drift');
+
+  await act(async () => {
+    mockPlaylist.sources = full;
+    mockPlaylist.currentIndex = 3;
+    mockPlaylist.emit();
+  });
+  expect(player.current.current?.title).toBe('Drift');
+  await waitFor(async () => expect(await mockDb.getAllAsync('SELECT song_id FROM plays', [])).toEqual([{ song_id: 4 }]));
+});
+
+test('next, previous and pause go through to the playlist', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 2));
+  await frames();
+
+  await act(async () => player.current.next());
+  expect(player.current.current?.title).toBe('Drift');
+
+  await act(async () => player.current.previous());
+  await act(async () => player.current.previous());
+  expect(player.current.current?.title).toBe('Bloom');
+
+  await act(async () => player.current.toggle());
+  expect(player.current.playing).toBe(false);
+});
+
+test('each song that starts goes into Recently played', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 2));
+  await frames();
+  await act(async () => player.current.next());
+
+  await waitFor(async () =>
+    expect(await mockDb.getAllAsync('SELECT song_id FROM plays ORDER BY id', [])).toEqual([{ song_id: 3 }, { song_id: 4 }]),
+  );
+});
+
+test('with shuffle on, the chosen song plays first and the rest follow in a random order', async () => {
+  jest.spyOn(Math, 'random').mockReturnValue(0);
+  const player = await startPlayer();
+
+  await act(async () => player.current.setShuffle(true));
+  await act(async () => player.current.play(songs, 2));
+  await frames();
+
+  expect(titles()[0]).toBe('Coast');
+  expect([...titles()].sort()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
+  expect(titles()).not.toEqual(['Coast', 'Afterglow', 'Bloom', 'Drift', 'Ember']);
+  expect(player.current.current?.title).toBe('Coast');
+  jest.mocked(Math.random).mockRestore();
+});
+
+test('turning shuffle on and off keeps the current song playing', async () => {
+  jest.spyOn(Math, 'random').mockReturnValue(0);
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 2));
+  await frames();
+  mockPlaylist.skipTo.mockClear();
+
+  await act(async () => player.current.setShuffle(true));
+  await frames();
+  expect(player.current.current?.title).toBe('Coast');
+  expect(titles()[0]).toBe('Coast');
+
+  await act(async () => player.current.setShuffle(false));
+  await frames();
+  expect(titles()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
+  expect(player.current.current?.title).toBe('Coast');
+  expect(mockPlaylist.clear).toHaveBeenCalledTimes(1);
+  expect(mockPlaylist.skipTo).not.toHaveBeenCalled();
+  jest.mocked(Math.random).mockRestore();
+});
+
+test('seeking moves the playlist to that point in the song', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 0));
+
+  await act(async () => player.current.seekTo(42));
+
+  expect(mockPlaylist.seekTo).toHaveBeenCalledWith(42);
+  expect(player.current.position).toBe(42);
+});
+
+test('repeat goes off, all, one and back to off', async () => {
+  const player = await startPlayer();
+  const seen: [string, string][] = [];
+
+  for (let i = 0; i < 3; i++) {
+    await act(async () => player.current.cycleRepeat());
+    seen.push([player.current.repeat, mockPlaylist.loop]);
+  }
+
+  expect(seen).toEqual([
+    ['all', 'all'],
+    ['one', 'single'],
+    ['off', 'none'],
+  ]);
+});
+
+test('shows the song on the lock screen and keeps it up to date', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 0));
+  await frames();
+  await act(async () => player.current.next());
+
+  expect(mockPlaylist.setActiveForLockScreen).toHaveBeenCalledTimes(1);
+  expect(mockPlaylist.setActiveForLockScreen).toHaveBeenCalledWith(true, {
+    title: 'Afterglow',
+    artist: 'Northbound Static',
+    albumTitle: 'Low Tide',
+  });
+  expect(mockPlaylist.updateLockScreenMetadata).toHaveBeenLastCalledWith({
+    title: 'Bloom',
+    artist: 'Northbound Static',
+    albumTitle: 'Low Tide',
+  });
+});
+
+test('turns on the lock screen only once the first queue has loaded', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 2));
+  expect(mockPlaylist.setActiveForLockScreen).not.toHaveBeenCalled();
+
+  await frames();
+  expect(mockPlaylist.setActiveForLockScreen).toHaveBeenCalledTimes(1);
+  expect(mockPlaylist.setActiveForLockScreen).toHaveBeenCalledWith(true, expect.objectContaining({ title: 'Coast' }));
+  expect(mockPlaylist.sources).toHaveLength(5);
+});
+
+test('a song still goes into Recently played while the queue loads', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 2));
+
+  await waitFor(async () => expect(await mockDb.getAllAsync('SELECT song_id FROM plays', [])).toEqual([{ song_id: 3 }]));
+});
+
+test('stopping empties the queue, hides the lock screen and starts a fresh player that can play again', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 2));
+  await frames();
+  const old = mockPlaylist;
+
+  await act(async () => player.current.stop());
+
+  expect(player.current.current).toBeNull();
+  expect(old.setActiveForLockScreen).toHaveBeenLastCalledWith(false);
+  expect(old.release).toHaveBeenCalled();
+  expect(fakeAudio.latest).not.toBe(old);
+
+  mockPlaylist = fakeAudio.latest!;
+  await act(async () => player.current.play(songs, 0));
+  expect(titles()).toEqual(['Afterglow']);
+  expect(mockPlaylist.playing).toBe(true);
+  expect(player.current.current?.title).toBe('Afterglow');
+});
+
+test('when the system stops the player (the notification is swiped away), the app stops too', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.play(songs, 2));
+  await frames();
+  await act(async () => mockPlaylist.pause());
+
+  await act(async () => mockPlaylist.stopFromSystem());
+
+  expect(player.current.current).toBeNull();
+  expect(fakeAudio.latest).not.toBe(mockPlaylist);
+});
+
+test('a fresh player keeps the repeat mode', async () => {
+  const player = await startPlayer();
+  await act(async () => player.current.cycleRepeat());
+  await act(async () => player.current.play(songs, 0));
+
+  await act(async () => player.current.stop());
+
+  expect(fakeAudio.latest!.loop).toBe('all');
+  expect(player.current.repeat).toBe('all');
+});
+
+test('plays in the background and never asks for notification permission', async () => {
+  const player = await startPlayer();
+
+  await act(async () => player.current.play(songs, 0));
+  await act(async () => player.current.play(songs, 1));
+
+  expect(setAudioModeAsync).toHaveBeenCalledWith({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'doNotMix' });
+  expect(requestNotificationPermissionsAsync).not.toHaveBeenCalled();
+});

@@ -1,0 +1,75 @@
+import type { Db } from '@/models/db';
+import { sortKey, type LibrarySort } from '@/models/sort-key';
+
+type SongDetails = {
+  title: string;
+  fileUri: string;
+  artistId?: number | null;
+  albumId?: number | null;
+  durationMs?: number | null;
+  artworkPath?: string | null;
+  addedAt?: number;
+};
+
+export type NewSong =
+  | (SongDetails & { source: 'youtube'; ytVideoId: string; quality: 'normal' | 'high' })
+  | (SongDetails & { source: 'local'; scanPathId: number });
+
+export type SongRow = {
+  id: number;
+  title: string;
+  artistName: string | null;
+  albumTitle: string | null;
+  durationMs: number | null;
+  artworkPath: string | null;
+  fileUri: string;
+};
+
+const ORDER: Record<LibrarySort, string> = {
+  name: 's.title_key, s.id',
+  artist: 'a.name_key IS NULL, a.name_key, s.title_key, s.id',
+  recentlyPlayed: 'p.last_played IS NULL, p.last_played DESC, s.title_key, s.id',
+  recentlyAdded: 's.added_at DESC, s.id DESC',
+};
+
+export async function addSong(db: Db, song: NewSong): Promise<number> {
+  const youtube = song.source === 'youtube';
+  const { lastInsertRowId } = await db.runAsync(
+    `INSERT INTO songs (title, title_key, artist_id, album_id, source, yt_video_id, file_uri,
+       quality, duration_ms, artwork_path, scan_path_id, added_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      song.title,
+      sortKey(song.title),
+      song.artistId ?? null,
+      song.albumId ?? null,
+      song.source,
+      youtube ? song.ytVideoId : null,
+      song.fileUri,
+      youtube ? song.quality : null,
+      song.durationMs ?? null,
+      song.artworkPath ?? null,
+      youtube ? null : song.scanPathId,
+      song.addedAt ?? Date.now(),
+    ],
+  );
+  return lastInsertRowId;
+}
+
+export const SONG_ROWS = `
+  SELECT s.id, s.title, a.name AS artistName, al.title AS albumTitle,
+    s.duration_ms AS durationMs, s.artwork_path AS artworkPath, s.file_uri AS fileUri
+  FROM songs s
+  LEFT JOIN artists a ON a.id = s.artist_id
+  LEFT JOIN albums al ON al.id = s.album_id`;
+
+export async function listSongs(db: Db, sort: LibrarySort): Promise<SongRow[]> {
+  return db.getAllAsync<SongRow>(
+    `${SONG_ROWS}
+     LEFT JOIN (
+       SELECT song_id, MAX(played_at) AS last_played FROM plays WHERE song_id IS NOT NULL GROUP BY song_id
+     ) p ON p.song_id = s.id
+     ORDER BY ${ORDER[sort]}`,
+    [],
+  );
+}

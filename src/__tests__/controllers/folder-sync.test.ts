@@ -1,0 +1,151 @@
+import { beforeEach, expect, jest, test } from '@jest/globals';
+
+import { openMemoryDb } from '../../../jest/node-sqlite';
+import { syncScanPath } from '@/controllers/folder-sync';
+import type { AudioFile } from '@/models/audio-files';
+import type { AudioTags } from '@/models/audio-tags';
+import type { Db } from '@/models/db';
+import { migrate } from '@/models/migrations';
+import { addSongsToPlaylist, createPlaylist, listPlaylistSongs } from '@/models/playlists';
+import { addScanPath } from '@/models/scan-paths';
+
+jest.mock('@/models/artwork-files', () => ({
+  saveArtwork: jest.fn(async (cover?: { data: Uint8Array }) => {
+    if (!cover) return null;
+    if (cover.data[0] === 0) throw new Error('disk full');
+    return `file:///docs/artwork/${cover.data[0]}.jpg`;
+  }),
+}));
+
+const ROOT = 'content://music/tree/primary%3AMusic/document';
+
+let db: Db;
+let raw: ReturnType<typeof openMemoryDb>['raw'];
+let music: number;
+
+beforeEach(async () => {
+  ({ db, raw } = openMemoryDb());
+  await migrate(db);
+  music = await addScanPath(db, 'content://music/tree/primary%3AMusic', 1);
+});
+
+const file = (name: string): AudioFile => ({ uri: `${ROOT}/${encodeURIComponent(name)}`, name });
+
+function tagsBy(table: Record<string, AudioTags>) {
+  return jest.fn(async (uri: string) => {
+    const name = decodeURIComponent(uri.split('/').pop()!);
+    if (name.startsWith('broken')) throw new Error('unreadable');
+    return table[name] ?? {};
+  });
+}
+
+const songs = () =>
+  raw
+    .prepare(
+      `SELECT s.title, a.name AS artist, al.title AS album, s.scan_path_id AS folder, s.added_at AS addedAt
+       FROM songs s LEFT JOIN artists a ON a.id = s.artist_id LEFT JOIN albums al ON al.id = s.album_id
+       ORDER BY s.title`,
+    )
+    .all();
+
+test('adds new files with their tags, artists and albums', async () => {
+  const readTags = tagsBy({
+    'glass.mp3': { title: 'Glass Hours', artist: 'Northbound Static', album: 'Low Tide' },
+    'bloom.flac': { title: 'Static Bloom', artist: 'northbound static', album: 'Low Tide' },
+  });
+
+  const result = await syncScanPath(db, music, [file('glass.mp3'), file('bloom.flac')], readTags, 50);
+
+  expect(result).toEqual({ added: 2, removed: 0, failed: 0 });
+  expect(songs()).toEqual([
+    { title: 'Glass Hours', artist: 'Northbound Static', album: 'Low Tide', folder: music, addedAt: 50 },
+    { title: 'Static Bloom', artist: 'Northbound Static', album: 'Low Tide', folder: music, addedAt: 50 },
+  ]);
+  expect(raw.prepare('SELECT count(*) AS n FROM albums').get()).toEqual({ n: 1 });
+});
+
+test('names untagged files after the file, with no artist or album', async () => {
+  await syncScanPath(db, music, [file('Voice Memo 12.m4a')], tagsBy({}), 1);
+
+  expect(songs()).toEqual([{ title: 'Voice Memo 12', artist: null, album: null, folder: music, addedAt: 1 }]);
+});
+
+test('scanning again only reads new files', async () => {
+  const readTags = tagsBy({});
+  await syncScanPath(db, music, [file('a.mp3')], readTags);
+  readTags.mockClear();
+
+  const result = await syncScanPath(db, music, [file('a.mp3'), file('b.mp3')], readTags);
+
+  expect(result).toEqual({ added: 1, removed: 0, failed: 0 });
+  expect(readTags).toHaveBeenCalledTimes(1);
+});
+
+test('removes songs whose files are gone, including from playlists', async () => {
+  await syncScanPath(db, music, [file('a.mp3'), file('b.mp3')], tagsBy({}));
+  const playlist = await createPlaylist(db, 'Late Drive');
+  const ids = (raw.prepare('SELECT id FROM songs ORDER BY title').all() as { id: number }[]).map((r) => r.id);
+  await addSongsToPlaylist(db, playlist, ids);
+
+  const result = await syncScanPath(db, music, [file('b.mp3')], tagsBy({}));
+
+  expect(result).toEqual({ added: 0, removed: 1, failed: 0 });
+  expect((await listPlaylistSongs(db, playlist)).map((s) => s.title)).toEqual(['b']);
+});
+
+test('skips a file that is already in the library through another folder', async () => {
+  const inner = await addScanPath(db, 'content://music/tree/primary%3AMusic%2FRoad', 2);
+  await syncScanPath(db, music, [file('a.mp3')], tagsBy({}));
+
+  const result = await syncScanPath(db, inner, [file('a.mp3')], tagsBy({}));
+
+  expect(result).toEqual({ added: 0, removed: 0, failed: 0 });
+  expect(songs()).toHaveLength(1);
+});
+
+test('a file that cannot be read is counted and the rest still added', async () => {
+  const result = await syncScanPath(db, music, [file('broken.mp3'), file('fine.mp3')], tagsBy({}));
+
+  expect(result).toEqual({ added: 1, removed: 0, failed: 1 });
+  expect(songs().map((s) => (s as { title: string }).title)).toEqual(['fine']);
+});
+
+test('files that are gone take their now-empty artists and albums with them', async () => {
+  const readTags = tagsBy({
+    'glass.mp3': { title: 'Glass Hours', artist: 'Northbound Static', album: 'Low Tide' },
+    'drift.mp3': { title: 'Drift', artist: 'Pale Harbor', album: 'Shoreline' },
+  });
+  await syncScanPath(db, music, [file('glass.mp3'), file('drift.mp3')], readTags, 1);
+
+  await syncScanPath(db, music, [file('drift.mp3')], readTags, 2);
+
+  expect(raw.prepare('SELECT name FROM artists').all()).toEqual([{ name: 'Pale Harbor' }]);
+  expect(raw.prepare('SELECT title FROM albums').all()).toEqual([{ title: 'Shoreline' }]);
+});
+
+test('stores each song cover and gives its album the first one found', async () => {
+  const cover = (n: number) => ({ format: 'image/jpeg', data: Uint8Array.from([n]) });
+  const readTags = tagsBy({
+    'glass.mp3': { title: 'Glass Hours', album: 'Low Tide', cover: cover(1) },
+    'bloom.mp3': { title: 'Static Bloom', album: 'Low Tide', cover: cover(2) },
+    'memo.mp3': { title: 'Memo' },
+  });
+
+  await syncScanPath(db, music, [file('glass.mp3'), file('bloom.mp3'), file('memo.mp3')], readTags);
+
+  expect(raw.prepare('SELECT title, artwork_path AS art FROM songs ORDER BY title').all()).toEqual([
+    { title: 'Glass Hours', art: 'file:///docs/artwork/1.jpg' },
+    { title: 'Memo', art: null },
+    { title: 'Static Bloom', art: 'file:///docs/artwork/2.jpg' },
+  ]);
+  expect(raw.prepare('SELECT artwork_path AS art FROM albums').all()).toEqual([{ art: 'file:///docs/artwork/1.jpg' }]);
+});
+
+test('a cover that cannot be saved still adds the song, without art', async () => {
+  const readTags = tagsBy({ 'glass.mp3': { title: 'Glass Hours', cover: { format: 'image/jpeg', data: Uint8Array.from([0]) } } });
+
+  const result = await syncScanPath(db, music, [file('glass.mp3')], readTags);
+
+  expect(result).toEqual({ added: 1, removed: 0, failed: 0 });
+  expect(raw.prepare('SELECT artwork_path AS art FROM songs').all()).toEqual([{ art: null }]);
+});

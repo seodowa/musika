@@ -4,6 +4,12 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-23
 
+- **A scan stops without changing anything when the folder can't be reached (`Directory.exists` is false) or lists no files while it has songs.** Reason: Android returns an empty listing for an unplugged SD card or USB drive, so a rescan deleted every song in the folder and its playlist entries. Made by: agent, from the audit; user asked for the fix.
+- **The tag reader also reads the whole file (up to 64 MB) when the first 256 KB has names but no cover; if the rest can't be read, the names from the start are kept.** Reason: FLAC files with large covers lost their artwork. Songs with no cover now cost a whole-file read during a scan. Made by: agent, from the audit; user asked for the fix.
+- **Cover files that no song or album uses are deleted after each scan and folder removal.** Made by: agent, from the audit.
+- **Playing a song only refreshes Recently played, unless the Library is sorted by recently played.** Reason: every track change reloaded the whole list. Made by: agent, from the audit.
+- **CI (GitHub Actions) runs type-check, lint, tests and `npm audit --omit=dev --audit-level=high` for the app, and ruff and pytest for the backend, on every push and pull request.** Made by: agent, from the audit.
+- **Removed unused packages: `@expo/ui`, `expo-device`, `expo-glass-effect`, `expo-network`, `expo-symbols`, `expo-web-browser`, `expo-status-bar`; and Expo template leftovers (`reset-project`, `ThemedText`/`ThemedView`, `use-theme`, `use-color-scheme`, `constants/theme.ts`, `global.css`, `AnimatedIcon`).** The debug Tags screen now uses `Screen` and `design.ts`. Made by: user (approved), agent (list).
 - **A rescan never overwrites a song's tags or cover with the result of a failed read: if the file can't be read, the song stays as it was, and if its cover can't be saved, the old cover stays. A new file whose tags can't be read is still added under its file name and counted.** Reason: a full storage or a read error during a rescan would otherwise clear the artist, album or cover of every song. Made by: user (fix chosen from the audit), agent (details).
 - **`music-metadata`'s `import()` calls are turned into plain `require()` by a local Babel plugin (`babel/inline-imports.js`), so its format parsers are in the main bundle.** Reason: in no-dev builds Expo loads `import()` targets as separate chunks from a URL, which fails on native ("the global "location" variable is not defined"), so every tag read failed and all songs showed Unknown artist. Made by: agent, after the user found the error in the logs.
 
@@ -120,4 +126,4 @@ Newest first. Date, decision, reason, who made it.
 - **The backend is self-hosted on the user's own server, possibly a free VPS later.** It runs as a single instance behind a reverse proxy with TLS, so an in-memory rate limiter is enough. Made by: user.
 - **Local file tags are read with `music-metadata`, parsing only the first ~256 KB of each file.** Reason: actively maintained pure-JS parser that works on Android and iOS. `@missingcore/audio-metadata` was rejected because it calls `expo-file-system` methods that throw on SDK 58. If `music-metadata` does not run under Metro and Hermes, fall back to a native Expo module using Android `MediaMetadataRetriever` and iOS `AVAsset`. Made by: user.
 - **The Local folders screen reuses the Downloads screen's list style**, since it has no design. Made by: user.
-- **Backend tests use `httpx2` instead of `httpx`.** Reason: Starlette deprecated `httpx` for its test client. Made by: agent.
+- **Backend tests use `httpx2` instead of `httpx`.** Reason: Starlette deprecated `httpx` for its test client. Made by: agent; checked against Starlette by the user on 2026-11-23.

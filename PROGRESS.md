@@ -1,5 +1,21 @@
 # Progress
 
+## 2026-11-23 · Second audit fixes (security, engineering practices, WCAG)
+
+- Done:
+  - Unreachable folder: `src/controllers/local-folders.ts` checks `Directory.exists` before scanning ("Couldn’t reach X. If it’s on an SD card or USB drive, connect it and scan again."); `src/controllers/folder-sync.ts` throws instead of deleting when the listing is empty but the folder has songs.
+  - Covers: `src/models/audio-tags.ts` reads the whole file when the start has names but no cover, and keeps the names from the start if the rest can't be read or is over 64 MB.
+  - `src/models/artwork-files.ts` `removeUnusedArtwork(db)`, called after a scan and after removing a folder.
+  - `src/controllers/library.ts` `songPlayed()`: refreshes only Recently played (full reload when sorted by recently played); `src/controllers/player.tsx` calls it instead of `libraryChanged`.
+  - Scan summary: "N files’ details couldn’t be read. New ones are named after the file."
+  - `.github/workflows/ci.yml` (app: tsc, lint, jest, npm audit high; backend: uv sync, ruff, pytest).
+  - Removed 7 unused packages and the Expo template leftovers (see `DECISIONS.md`); `src/app/debug-tags.tsx` uses `Screen` and `design.ts`; README "Get a fresh project" section removed.
+  - Tests: `__tests__/babel/inline-imports.test.ts` (the Babel plugin turns music-metadata imports into requires in a production transform; fails without it), unreachable and empty folder tests, FLAC cover past the first read, names kept when the rest is too big, unused artwork removal, Recently played refresh.
+- Verified: `npm test` 324 passed. `npx tsc --noEmit` and `npx expo lint` clean. Backend `ruff check`, `ruff format --check`, `pytest` (2) pass. The CI workflow itself hasn't run (not pushed).
+- Not done / known issues: the development client must be rebuilt (`npx eas build -p android --profile development`) because native packages were removed. Not checked on the phone (SD card removal, covers, artwork cleanup). The Babel test imports `@babel/core`, which is installed through Expo but isn't listed in `package.json`. `npm audit` still reports 20 moderate issues in build tools (`glob`, `minimatch`); CI fails only on high.
+- Next: rebuild the dev client and check a rescan with the SD card out.
+- Blocked on: nothing.
+
 ## 2026-11-23 · Rescans keep tags and covers when a read or cover save fails
 
 - Done: `src/models/audio-tags.ts`: `readTagsOrThrow` returns the parsed (empty) tags when the first read already covered the whole file, and throws only when the file couldn't be read or parsed; `readTags` is now the same function (it no longer turns errors into no tags). `src/controllers/folder-sync.ts`: any read error is counted (`failed`, or `unsized` for no size); a song already in the library is left as it was, a new file is added under its file name; a cover that can't be saved leaves the old cover. `src/models/songs.ts`: `updateSongTags` keeps `artwork_path` when `artworkPath` is `undefined`.

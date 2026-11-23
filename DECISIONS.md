@@ -4,6 +4,9 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-23
 
+- **The Library list uses `@shopify/flash-list` 2.3.2 (the SDK 58 version, JavaScript only) instead of `FlatList`.** Reason: scrolling still stuttered in release-like builds, even over rows already seen; FlashList reuses row views instead of mounting new ones. Made by: user (approved), agent.
+- **Each saved cover also gets a 192 px wide JPEG thumbnail beside it (`<hash>.thumb.jpg`), made with `expo-image-manipulator`. Artwork drawn at 64 dp or smaller uses the thumbnail, and falls back to the full cover if the thumbnail is missing.** Reason: Library rows decoded full-size covers while scrolling. Existing songs get thumbnails on their next rescan. Made by: user (thumbnails, new dependency), agent (size, naming).
+- **Song position and duration live in their own context (`usePlayerProgress`), apart from `usePlayer`.** Reason: every position tick re-rendered every screen that reads the player. Made by: agent.
 - **A scan stops without changing anything when the folder can't be reached (`Directory.exists` is false) or lists no files while it has songs.** Reason: Android returns an empty listing for an unplugged SD card or USB drive, so a rescan deleted every song in the folder and its playlist entries. Made by: agent, from the audit; user asked for the fix.
 - **The tag reader also reads the whole file (up to 64 MB) when the first 256 KB has names but no cover; if the rest can't be read, the names from the start are kept.** Reason: FLAC files with large covers lost their artwork. Songs with no cover now cost a whole-file read during a scan. Made by: agent, from the audit; user asked for the fix.
 - **Cover files that no song or album uses are deleted after each scan and folder removal.** Made by: agent, from the audit.

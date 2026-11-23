@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-23 · Library scrolling: FlatLists, player progress context, cover thumbnails
+
+- Done: Local folders and Lyrics use `FlatList` (lyrics follow the current line with `scrollToIndex`). `src/controllers/player.tsx`: `position`/`duration` moved to `usePlayerProgress()` (used by the mini player and Now playing). `src/app/index.tsx`: `choose`, row presses and `renderItem` are `useCallback`s. `src/models/artwork-files.ts`: `saveArtwork` also writes a 192 px JPEG thumbnail (`thumbnailFor`), `removeUnusedArtwork` keeps thumbnails of used covers; `src/components/artwork.tsx` uses the thumbnail at 64 dp or less and falls back to the full cover on error. New dependency `expo-image-manipulator` ~58.0.16.
+- Verified: `npm test` 329 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: the user still saw stutter after the context and `useCallback` changes (in a dev build?); thumbnails not checked on the phone. The dev client must be rebuilt for `expo-image-manipulator`, and folders rescanned so existing songs get thumbnails. The React Compiler is on, so manual `useCallback` may change little.
+- Next: rebuild the dev client, rescan, and compare scrolling in `--no-dev --minify`.
+- Blocked on: nothing.
+
 ## 2026-11-23 · Second audit fixes (security, engineering practices, WCAG)
 
 - Done:
@@ -12,7 +20,7 @@
   - Removed 7 unused packages and the Expo template leftovers (see `DECISIONS.md`); `src/app/debug-tags.tsx` uses `Screen` and `design.ts`; README "Get a fresh project" section removed.
   - Tests: `__tests__/babel/inline-imports.test.ts` (the Babel plugin turns music-metadata imports into requires in a production transform; fails without it), unreachable and empty folder tests, FLAC cover past the first read, names kept when the rest is too big, unused artwork removal, Recently played refresh.
 - Verified: `npm test` 324 passed. `npx tsc --noEmit` and `npx expo lint` clean. Backend `ruff check`, `ruff format --check`, `pytest` (2) pass. The CI workflow itself hasn't run (not pushed).
-- Not done / known issues: the development client must be rebuilt (`npx eas build -p android --profile development`) because native packages were removed. Not checked on the phone (SD card removal, covers, artwork cleanup). The Babel test imports `@babel/core`, which is installed through Expo but isn't listed in `package.json`. `npm audit` still reports 20 moderate issues in build tools (`glob`, `minimatch`); CI fails only on high.
+- Not done / known issues: the development client must be rebuilt (`npx eas-cli build -p android --profile development`) because native packages were removed. Not checked on the phone (SD card removal, covers, artwork cleanup). The Babel test imports `@babel/core`, which is installed through Expo but isn't listed in `package.json`. `npm audit` still reports 20 moderate issues in build tools (`glob`, `minimatch`); CI fails only on high.
 - Next: rebuild the dev client and check a rescan with the SD card out.
 - Blocked on: nothing.
 

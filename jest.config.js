@@ -10,6 +10,7 @@ const esmPackages = [
   'content-type',
   'win-guid',
   'standard-navigation',
+  '@shopify/flash-list',
 ];
 
 module.exports = {

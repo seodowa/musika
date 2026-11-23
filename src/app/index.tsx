@@ -1,6 +1,7 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
-import { FlatList, Platform, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { FlashList, type FlashListRef, type ListRenderItemInfo } from '@shopify/flash-list';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { FilterChips } from '@/components/filter-chips';
 import { LibraryRow } from '@/components/library-row';
@@ -11,7 +12,7 @@ import { SCREEN_GUTTER, Screen, useBottomBarSpace } from '@/components/screen';
 import { SortButton } from '@/components/sort-button';
 import { Touchable } from '@/components/touchable';
 import { greeting } from '@/controllers/greeting';
-import { useLibrary, type LibraryFilter } from '@/controllers/library';
+import { useLibrary, type LibraryFilter, type LibraryItem } from '@/controllers/library';
 import { usePlayer } from '@/controllers/player';
 import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
 import type { LibrarySort } from '@/models/sort-key';
@@ -26,8 +27,6 @@ const SORTS = {
 
 type FilterLabel = keyof typeof FILTERS;
 type SortLabel = keyof typeof SORTS;
-
-const LIST_WINDOW = { initial: 12, batch: 12, screens: 7 } as const;
 
 const FILTER_LABELS = Object.keys(FILTERS) as FilterLabel[];
 const SORT_LABELS = Object.keys(SORTS) as SortLabel[];
@@ -46,12 +45,44 @@ export default function LibraryScreen() {
   const { current, play, playSong } = usePlayer();
   const bottomBars = useBottomBarSpace();
   const openNowPlaying = useOpenNowPlaying();
+  const list = useRef<FlashListRef<LibraryItem>>(null);
 
-  const choose = async (songId: number, start: () => boolean | Promise<boolean>) => {
-    if (current?.id === songId) return openNowPlaying();
-    const firstSong = !current;
-    if ((await start()) && firstSong) openNowPlaying();
-  };
+  useEffect(() => {
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [filterLabel, sortLabel]);
+
+  const choose = useCallback(
+    async (songId: number, start: () => boolean | Promise<boolean>) => {
+      if (current?.id === songId) return openNowPlaying();
+      const firstSong = !current;
+      if ((await start()) && firstSong) openNowPlaying();
+    },
+    [current, openNowPlaying],
+  );
+
+  const pressRow = useCallback(
+    (item: LibraryItem, index: number) => {
+      if (item.kind !== 'song' || !data) return;
+      choose(item.id, () => {
+        play(data.songs, index);
+        return true;
+      });
+    },
+    [data, choose, play],
+  );
+
+  const renderItem = useCallback(
+    ({ item, index }: ListRenderItemInfo<LibraryItem>) => (
+      <LibraryRow
+        title={item.title}
+        subtitle={item.subtitle}
+        artworkPath={item.artworkPath}
+        round={item.kind === 'artist'}
+        onPress={item.kind === 'song' ? () => pressRow(item, index) : undefined}
+      />
+    ),
+    [pressRow],
+  );
 
   const focusedBefore = useRef(false);
   useFocusEffect(
@@ -83,27 +114,13 @@ export default function LibraryScreen() {
       title="Library"
       eyebrow={greeting()}
       action={<SortButton options={SORT_LABELS} selected={sortLabel} onSelect={setSortLabel} />}>
-      <FlatList
+      <FlashList
+        ref={list}
         testID="library-list"
+        maintainVisibleContentPosition={NO_ANCHOR}
         data={error ? [] : (data?.items ?? [])}
         keyExtractor={(item) => item.key}
-        renderItem={({ item, index }) => (
-          <LibraryRow
-            title={item.title}
-            subtitle={item.subtitle}
-            artworkPath={item.artworkPath}
-            round={item.kind === 'artist'}
-            onPress={
-              item.kind === 'song' && data
-                ? () =>
-                    choose(item.id, () => {
-                      play(data.songs, index);
-                      return true;
-                    })
-                : undefined
-            }
-          />
-        )}
+        renderItem={renderItem}
         ListHeaderComponent={header}
         ListEmptyComponent={
           error ? (
@@ -123,10 +140,7 @@ export default function LibraryScreen() {
             <LibrarySkeleton />
           )
         }
-        initialNumToRender={LIST_WINDOW.initial}
-        maxToRenderPerBatch={LIST_WINDOW.batch}
-        windowSize={LIST_WINDOW.screens}
-        removeClippedSubviews={Platform.OS === 'android'}
+        ItemSeparatorComponent={Separator}
         showsVerticalScrollIndicator={false}
         style={styles.list}
         contentContainerStyle={[styles.listContent, { paddingBottom: Space.xl + bottomBars }]}
@@ -135,9 +149,13 @@ export default function LibraryScreen() {
   );
 }
 
+const Separator = () => <View style={styles.separator} />;
+const NO_ANCHOR = { disabled: true };
+
 const styles = StyleSheet.create({
   list: { marginHorizontal: -SCREEN_GUTTER },
-  listContent: { paddingHorizontal: SCREEN_GUTTER, gap: Space.xs },
+  listContent: { paddingHorizontal: SCREEN_GUTTER },
+  separator: { height: Space.xs },
   header: { gap: Space.xxl, paddingTop: Space.xxl, paddingBottom: Space.md },
   sectionTitle: { ...Type.heading, color: Palette.text },
   message: { gap: Space.sm, paddingVertical: Space.xl },

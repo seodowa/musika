@@ -8,11 +8,19 @@ import { findAudioFiles } from '@/models/audio-files';
 import { readTags } from '@/models/audio-tags';
 import { addScanPath, folderName, isInside, listScanPaths, removeScanPath, type ScanPathRow } from '@/models/scan-paths';
 
-export function scanSummary(name: string, { added, removed, failed }: SyncResult): string {
+export function scanSummary(name: string, { added, updated, removed, failed, unsized }: SyncResult): string {
   const parts: string[] = [];
   if (added > 0) parts.push(`Added ${songCount(added)} from ${name}.`);
+  if (updated > 0) parts.push(`Updated ${songCount(updated)}.`);
   if (removed > 0) parts.push(`Removed ${songCount(removed)} no longer in ${name}.`);
   if (failed > 0) parts.push(failed === 1 ? '1 file couldn’t be read.' : `${failed} files couldn’t be read.`);
+  if (unsized > 0) {
+    parts.push(
+      unsized === 1
+        ? '1 file couldn’t be scanned for tags because the phone didn’t report its size.'
+        : `${unsized} files couldn’t be scanned for tags because the phone didn’t report their size.`,
+    );
+  }
   return parts.length > 0 ? parts.join(' ') : `${name} is up to date.`;
 }
 

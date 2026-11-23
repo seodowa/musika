@@ -2,6 +2,13 @@
 
 Newest first. Date, decision, reason, who made it.
 
+## 2026-11-23
+
+- **`music-metadata`'s `import()` calls are turned into plain `require()` by a local Babel plugin (`babel/inline-imports.js`), so its format parsers are in the main bundle.** Reason: in no-dev builds Expo loads `import()` targets as separate chunks from a URL, which fails on native ("the global "location" variable is not defined"), so every tag read failed and all songs showed Unknown artist. Made by: agent, after the user found the error in the logs.
+
+- **A folder scan rereads the tags of every file, not only new ones, and updates songs whose tags changed. The songs keep their place in playlists and Recently played.** Reason: songs scanned before the tag reader fix kept "Unknown artist", and edited tags were never picked up. Every scan now reads every file. Made by: user (reread everything), agent (update in place).
+- **When the phone reports no file size and the first 256 KB has no names, the file is still added under its file name, and the scan summary warns how many files couldn't be scanned for tags. A song already in the library keeps the tags it has.** The reader first tries `File.size` when the open handle reports no size. Made by: user (warning), agent (add anyway, keep existing tags).
+
 ## 2026-11-21
 
 - **Lyrics also come from a `.lrc` file beside the song with the same name (`.lrc` or `.LRC`), read when Lyrics is opened; nothing is stored. Order: timed lyrics embedded in the song, then the `.lrc` file (timed if it has timestamps), then plain embedded lyrics.** The folder's access grant covers the `.lrc` file, so no new permission. Made by: user (`.lrc` files), agent (on demand, order).

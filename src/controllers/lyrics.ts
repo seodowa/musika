@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { readTags, type LyricLine, type Lyrics } from '@/models/audio-tags';
+import { readTags, type AudioTags, type LyricLine, type Lyrics } from '@/models/audio-tags';
 import { readLrcFor } from '@/models/lrc';
 
 export type LyricsState = { status: 'off' } | { status: 'loading' } | { status: 'none' } | { status: 'ready'; lyrics: Lyrics };
@@ -14,7 +14,7 @@ export function currentLine(lines: LyricLine[], position: number): number {
 }
 
 async function loadLyrics(fileUri: string): Promise<Lyrics | null> {
-  const [{ lyrics: embedded }, fromLrc] = await Promise.all([readTags(fileUri), readLrcFor(fileUri)]);
+  const [{ lyrics: embedded }, fromLrc] = await Promise.all([readTags(fileUri).catch(() => ({}) as AudioTags), readLrcFor(fileUri)]);
   if (embedded?.synced) return embedded;
   return fromLrc ?? embedded ?? null;
 }

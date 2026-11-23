@@ -56,6 +56,17 @@ export async function addSong(db: Db, song: NewSong): Promise<number> {
   return lastInsertRowId;
 }
 
+export type SongTags = { title: string; artistId: number | null; albumId: number | null; artworkPath: string | null };
+
+export async function updateSongTags(db: Db, id: number, tags: SongTags): Promise<boolean> {
+  const { changes } = await db.runAsync(
+    `UPDATE songs SET title = ?, title_key = ?, artist_id = ?, album_id = ?, artwork_path = ?
+     WHERE id = ? AND (title IS NOT ? OR artist_id IS NOT ? OR album_id IS NOT ? OR artwork_path IS NOT ?)`,
+    [tags.title, sortKey(tags.title), tags.artistId, tags.albumId, tags.artworkPath, id, tags.title, tags.artistId, tags.albumId, tags.artworkPath],
+  );
+  return changes > 0;
+}
+
 export const SONG_ROWS = `
   SELECT s.id, s.title, a.name AS artistName, al.title AS albumTitle,
     s.duration_ms AS durationMs, s.artwork_path AS artworkPath, s.file_uri AS fileUri

@@ -36,16 +36,22 @@ export async function parseTags(bytes: Uint8Array, path?: string): Promise<Audio
 
 const hasNames = (tags: AudioTags) => Boolean(tags.title || tags.artist || tags.album);
 
+export class UnknownSizeError extends Error {}
+
 export async function readTagsOrThrow(uri: string): Promise<AudioTags> {
-  const handle = new File(uri).open();
+  const file = new File(uri);
+  const handle = file.open();
   try {
     const head = await handle.readBytes(TAG_READ_BYTES);
     const fromHead = await parseTags(head, uri).catch((error: unknown) => error);
     if (!(fromHead instanceof Error) && hasNames(fromHead as AudioTags)) return fromHead as AudioTags;
-    const size = handle.size ?? 0;
+    const why = fromHead instanceof Error ? fromHead.message : 'no title, artist or album';
+    const size = handle.size || file.size;
+    if (!size) {
+      throw new UnknownSizeError(`First ${head.length} bytes: ${why}. The phone didn't report the file size, so the whole file wasn't read.`);
+    }
     if (size <= head.length || size > MAX_FULL_READ_BYTES) {
-      const why = fromHead instanceof Error ? fromHead.message : 'no title, artist or album';
-      throw new Error(`First ${head.length} bytes: ${why}. File size ${handle.size}, so the whole file wasn't read.`);
+      throw new Error(`First ${head.length} bytes: ${why}. File size ${size}, so the whole file wasn't read.`);
     }
     const whole = new Uint8Array(size);
     whole.set(head);
@@ -57,5 +63,8 @@ export async function readTagsOrThrow(uri: string): Promise<AudioTags> {
 }
 
 export function readTags(uri: string): Promise<AudioTags> {
-  return readTagsOrThrow(uri).catch(() => ({}));
+  return readTagsOrThrow(uri).catch((error: unknown) => {
+    if (error instanceof UnknownSizeError) throw error;
+    return {};
+  });
 }

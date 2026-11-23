@@ -2,11 +2,11 @@ import { findOrCreateAlbum, removeEmptyAlbumsAndArtists } from '@/models/albums'
 import type { AudioFile } from '@/models/audio-files';
 import { findOrCreateArtist } from '@/models/artists';
 import { saveArtwork } from '@/models/artwork-files';
-import type { AudioTags } from '@/models/audio-tags';
+import { UnknownSizeError, type AudioTags } from '@/models/audio-tags';
 import { inTransaction, type Db } from '@/models/db';
-import { addSong } from '@/models/songs';
+import { addSong, updateSongTags } from '@/models/songs';
 
-export type SyncResult = { added: number; removed: number; failed: number };
+export type SyncResult = { added: number; updated: number; removed: number; failed: number; unsized: number };
 
 type ReadTags = (uri: string) => Promise<AudioTags>;
 
@@ -32,34 +32,39 @@ export async function syncScanPath(
     for (const song of gone) await db.runAsync('DELETE FROM songs WHERE id = ?', [song.id]);
   });
 
+  const ours = new Map(stored.map((song) => [song.uri, song.id]));
   const known = new Set((await db.getAllAsync<{ uri: string }>('SELECT file_uri AS uri FROM songs', [])).map((s) => s.uri));
-  let added = 0;
-  let failed = 0;
+  const result: SyncResult = { added: 0, updated: 0, removed: gone.length, failed: 0, unsized: 0 };
 
   for (const file of files) {
-    if (known.has(file.uri)) continue;
+    const id = ours.get(file.uri);
+    if (id === undefined && known.has(file.uri)) continue;
     try {
-      const tags = await readTags(file.uri);
+      let tags: AudioTags;
+      try {
+        tags = await readTags(file.uri);
+      } catch (error) {
+        if (!(error instanceof UnknownSizeError)) throw error;
+        result.unsized++;
+        if (id !== undefined) continue;
+        tags = {};
+      }
       const artworkPath = await saveArtwork(tags.cover).catch(() => null);
       const artistId = await findOrCreateArtist(db, tags.artist);
       const albumId = await findOrCreateAlbum(db, tags.album, { artworkPath });
-      await addSong(db, {
-        source: 'local',
-        title: tags.title?.trim() || titleFromFileName(file.name),
-        fileUri: file.uri,
-        scanPathId,
-        artistId,
-        albumId,
-        artworkPath,
-        addedAt: now,
-      });
+      const title = tags.title?.trim() || titleFromFileName(file.name);
+      if (id !== undefined) {
+        if (await updateSongTags(db, id, { title, artistId, albumId, artworkPath })) result.updated++;
+        continue;
+      }
+      await addSong(db, { source: 'local', title, fileUri: file.uri, scanPathId, artistId, albumId, artworkPath, addedAt: now });
       known.add(file.uri);
-      added++;
+      result.added++;
     } catch {
-      failed++;
+      result.failed++;
     }
   }
 
   await removeEmptyAlbumsAndArtists(db);
-  return { added, removed: gone.length, failed };
+  return result;
 }

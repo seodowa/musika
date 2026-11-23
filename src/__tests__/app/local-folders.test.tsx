@@ -68,10 +68,13 @@ async function open() {
 
 describe('scanSummary', () => {
   test.each([
-    [{ added: 12, removed: 0, failed: 0 }, 'Added 12 songs from Music.'],
-    [{ added: 1, removed: 2, failed: 1 }, 'Added 1 song from Music. Removed 2 songs no longer in Music. 1 file couldn’t be read.'],
-    [{ added: 0, removed: 0, failed: 3 }, '3 files couldn’t be read.'],
-    [{ added: 0, removed: 0, failed: 0 }, 'Music is up to date.'],
+    [{ added: 12, updated: 0, removed: 0, failed: 0, unsized: 0 }, 'Added 12 songs from Music.'],
+    [{ added: 1, updated: 0, removed: 2, failed: 1, unsized: 0 }, 'Added 1 song from Music. Removed 2 songs no longer in Music. 1 file couldn’t be read.'],
+    [{ added: 0, updated: 0, removed: 0, failed: 3, unsized: 0 }, '3 files couldn’t be read.'],
+    [{ added: 0, updated: 4, removed: 0, failed: 0, unsized: 0 }, 'Updated 4 songs.'],
+    [{ added: 0, updated: 0, removed: 0, failed: 0, unsized: 1 }, '1 file couldn’t be scanned for tags because the phone didn’t report its size.'],
+    [{ added: 2, updated: 0, removed: 0, failed: 0, unsized: 2 }, 'Added 2 songs from Music. 2 files couldn’t be scanned for tags because the phone didn’t report their size.'],
+    [{ added: 0, updated: 0, removed: 0, failed: 0, unsized: 0 }, 'Music is up to date.'],
   ])('%j → %s', (result, text) => {
     expect(scanSummary('Music', result)).toBe(text);
   });

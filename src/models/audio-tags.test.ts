@@ -1,15 +1,16 @@
 import { beforeEach, expect, jest, test } from '@jest/globals';
 
-import { parseTags, readTags, readTagsOrThrow, TAG_READ_BYTES } from './audio-tags';
+import { parseTags, readTags, readTagsOrThrow, TAG_READ_BYTES, UnknownSizeError } from './audio-tags';
 
 const mockHandle = {
   readBytes: jest.fn<(length: number) => Promise<Uint8Array>>(),
   close: jest.fn(),
   size: 0 as number | null,
 };
+const mockFile = { size: 0 };
 
 jest.mock('expo-file-system', () => ({
-  File: jest.fn().mockImplementation(() => ({ open: () => mockHandle })),
+  File: jest.fn().mockImplementation(() => ({ open: () => mockHandle, size: mockFile.size })),
 }));
 
 function latin1(text: string): number[] {
@@ -65,6 +66,7 @@ const taggedMp3 = id3v23([
 beforeEach(() => {
   mockHandle.readBytes.mockReset();
   mockHandle.close.mockReset();
+  mockFile.size = 0;
 });
 
 test('parseTags reads title, artist and album from an ID3v2.3 tag', async () => {
@@ -118,6 +120,7 @@ test('readTags reads only the start of the file and closes it', async () => {
 });
 
 test('readTags returns no tags for unreadable bytes and still closes the file', async () => {
+  mockHandle.size = 4;
   mockHandle.readBytes.mockResolvedValue(Uint8Array.from([1, 2, 3, 4]));
 
   await expect(readTags('file:///music/notes.mp3')).resolves.toEqual({});
@@ -155,4 +158,101 @@ test('readTagsOrThrow says why a file could not be read, and still closes it', a
 
   await expect(readTagsOrThrow('file:///music/notes.mp3')).rejects.toThrow(/First 4 bytes: .*File size 4, so the whole file wasn't read/);
   expect(mockHandle.close).toHaveBeenCalledTimes(1);
+});
+
+function serve(file: Uint8Array) {
+  mockHandle.size = file.length;
+  mockHandle.readBytes.mockImplementationOnce(async (n) => file.slice(0, n)).mockImplementationOnce(async (n) => file.slice(TAG_READ_BYTES, TAG_READ_BYTES + n));
+}
+
+test('readTags uses the file size when the handle reports none', async () => {
+  const file = mp3WithId3v1AtEnd(700);
+  serve(file);
+  mockHandle.size = null;
+  mockFile.size = file.length;
+
+  await expect(readTags('file:///music/old.mp3')).resolves.toMatchObject({ artist: 'Northbound Static' });
+});
+
+test('readTags throws UnknownSizeError when the phone reports no size and the start has no names', async () => {
+  mockHandle.size = null;
+  mockHandle.readBytes.mockResolvedValue(mp3WithId3v1AtEnd(700).slice(0, TAG_READ_BYTES));
+
+  await expect(readTags('file:///music/old.mp3')).rejects.toBeInstanceOf(UnknownSizeError);
+  expect(mockHandle.close).toHaveBeenCalledTimes(1);
+});
+
+const u32le = (n: number) => [0, 8, 16, 24].map((shift) => (n >>> shift) & 0xff);
+const u32be = (n: number) => [24, 16, 8, 0].map((shift) => (n >>> shift) & 0xff);
+const utf8 = (text: string) => [...new TextEncoder().encode(text)];
+
+function vorbisComments(fields: Record<string, string>): number[] {
+  const entries = Object.entries(fields).map(([key, value]) => utf8(`${key}=${value}`));
+  return [...u32le(6), ...latin1('musika'), ...u32le(entries.length), ...entries.flatMap((entry) => [...u32le(entry.length), ...entry])];
+}
+
+const NAMES = { TITLE: 'Glass Hours', ARTIST: 'Northbound Static', ALBUM: 'Low Tide' };
+const EXPECTED = { title: 'Glass Hours', artist: 'Northbound Static', album: 'Low Tide' };
+
+function flac(): Uint8Array {
+  const block = (type: number, last: boolean, body: number[]) => [(last ? 0x80 : 0) | type, ...u32be(body.length).slice(1), ...body];
+  const packed = (BigInt(44100) << 44n) | (1n << 41n) | (15n << 36n);
+  const streamInfo = [0x10, 0x00, 0x10, 0x00, 0, 0, 0, 0, 0, 0, ...[56, 48, 40, 32, 24, 16, 8, 0].map((shift) => Number((packed >> BigInt(shift)) & 0xffn)), ...new Array(16).fill(0)];
+  return Uint8Array.from([...latin1('fLaC'), ...block(0, false, streamInfo), ...block(4, true, vorbisComments(NAMES))]);
+}
+
+function oggPage(sequence: number, headerType: number, packet: number[]): number[] {
+  const segments = [...new Array(Math.floor(packet.length / 255)).fill(255), packet.length % 255];
+  return [...latin1('OggS'), 0, headerType, ...new Array(8).fill(0), ...u32le(1), ...u32le(sequence), ...u32le(0), segments.length, ...segments, ...packet];
+}
+
+function opus(): Uint8Array {
+  const head = [...latin1('OpusHead'), 1, 2, 0x38, 0x01, ...u32le(48000), 0, 0, 0];
+  return Uint8Array.from([...oggPage(0, 0x02, head), ...oggPage(1, 0, [...latin1('OpusTags'), ...vorbisComments(NAMES)])]);
+}
+
+function vorbis(): Uint8Array {
+  const id = [0x01, ...latin1('vorbis'), ...u32le(0), 2, ...u32le(44100), ...u32le(0), ...u32le(128000), ...u32le(0), 0xb8, 0x01];
+  const comments = [0x03, ...latin1('vorbis'), ...vorbisComments(NAMES), 0x01];
+  return Uint8Array.from([...oggPage(0, 0x02, id), ...oggPage(1, 0, comments)]);
+}
+
+function atom(type: string | number[], ...children: number[][]): number[] {
+  const body = children.flat();
+  return [...u32be(body.length + 8), ...(typeof type === 'string' ? latin1(type) : type), ...body];
+}
+
+function m4a(mdatBytes = 0): Uint8Array {
+  const item = (name: string, text: string) => atom([0xa9, ...latin1(name)], atom('data', u32be(1), u32be(0), utf8(text)));
+  const hdlr = atom('hdlr', u32be(0), u32be(0), latin1('mdir'), latin1('appl'), new Array(9).fill(0));
+  const moov = atom('moov', atom('udta', atom('meta', u32be(0), hdlr, atom('ilst', item('nam', 'Glass Hours'), item('ART', 'Northbound Static'), item('alb', 'Low Tide')))));
+  const ftyp = atom('ftyp', latin1('M4A '), u32be(0), latin1('M4A mp42isom'));
+  return Uint8Array.from([...ftyp, ...atom('mdat', new Array(mdatBytes).fill(0)), ...moov]);
+}
+
+function wav(): Uint8Array {
+  const u16le = (n: number) => [n & 0xff, (n >>> 8) & 0xff];
+  const chunk = (id: string, body: number[]) => [...latin1(id), ...u32le(body.length), ...body, ...(body.length % 2 ? [0] : [])];
+  const info = (id: string, text: string) => chunk(id, [...latin1(text), 0]);
+  const fmt = [...u16le(1), ...u16le(2), ...u32le(44100), ...u32le(176400), ...u16le(4), ...u16le(16)];
+  const list = chunk('LIST', [...latin1('INFO'), ...info('INAM', 'Glass Hours'), ...info('IART', 'Northbound Static'), ...info('IPRD', 'Low Tide')]);
+  const body = [...latin1('WAVE'), ...chunk('fmt ', fmt), ...chunk('data', new Array(8).fill(0)), ...list];
+  return Uint8Array.from([...latin1('RIFF'), ...u32le(body.length), ...body]);
+}
+
+test.each([
+  ['song.flac', flac],
+  ['song.opus', opus],
+  ['song.ogg', vorbis],
+  ['song.m4a', () => m4a()],
+  ['song.wav', wav],
+])('parseTags reads title, artist and album from %s', async (name, build) => {
+  await expect(parseTags(build(), name)).resolves.toMatchObject(EXPECTED);
+});
+
+test('readTags reads the whole file for an M4A whose metadata comes after the audio', async () => {
+  serve(m4a(300_000));
+
+  await expect(readTags('file:///music/song.m4a')).resolves.toMatchObject(EXPECTED);
+  expect(mockHandle.readBytes).toHaveBeenCalledTimes(2);
 });

@@ -1,5 +1,29 @@
 # Progress
 
+## 2026-11-23 · Unknown artist in no-dev builds: parsers were split into chunks
+
+- Cause: with `npx expo start --no-dev --minify`, every tag read failed with "Unable to determine the production URL where additional JavaScript chunks are hosted because the global "location" variable is not defined." `music-metadata` loads each format parser with `import()`, and in no-dev builds Expo turns those into separate chunks fetched by URL, which native can't do. Dev builds worked.
+- Done: `babel/inline-imports.js` turns `import('literal')` into `Promise.resolve().then(() => require('literal'))`; `babel.config.js` applies it to `node_modules/music-metadata` only.
+- Verified: a minified Android bundle (`npx expo export:embed --dev false --minify true`) now has the mpeg loader as a plain `require` with no chunk paths. `npm test` 311 passed. `npx expo lint` and `npx tsc --noEmit` clean.
+- Verified on phone: after a rescan in a no-dev build (`--no-dev --minify`), songs show their artists. Found with temporary `[tags]` console logs, now removed.
+- Not done / known issues: not checked in an EAS release build.
+- Next: the Queue page (still an open question in `OPEN-QUESTIONS.md`).
+- Blocked on: the queue plan.
+
+## 2026-11-23 · Rescans reread every file; warning for files with no reported size; tag tests for other formats
+
+- Done:
+  - `src/controllers/folder-sync.ts`: `syncScanPath` rereads the tags of every file in the folder, not only new ones. Songs already in the library keep their id (so playlists and Recently played stay) and get their title, artist, album and artwork updated when the tags changed (`updated` count). Files already in the library through another folder are still skipped. `SyncResult` gains `updated` and `unsized`.
+  - `src/models/songs.ts`: `updateSongTags` (updates only when something differs, returns whether it did).
+  - `src/models/audio-tags.ts`: when the file handle reports no size, the reader falls back to `File.size`. If neither gives a size and the first 256 KB has no names, it throws `UnknownSizeError`; `readTags` passes that error on (other errors still give no tags). A new file with no size is added under its file name; a known one keeps the tags it has. Both are counted.
+  - `src/controllers/local-folders.ts`: `scanSummary` says "Updated N songs." and "N files couldn’t be scanned for tags because the phone didn’t report their size."
+  - `src/controllers/lyrics.ts`: treats a tag read error as no embedded lyrics.
+  - Tests: `models/audio-tags.test.ts` parses hand-built FLAC, Opus, Ogg Vorbis, M4A and WAV files, an M4A with its metadata after the audio (whole-file read), the `File.size` fallback, and `UnknownSizeError`. `controllers/folder-sync.test.ts`: rescan updates tags and keeps playlist entries, a changed album drops the old empty one, no-size files new and known. `app/local-folders.test.tsx`: the new summary lines.
+- Verified: `npm test` 311 passed. `npx expo lint` clean. `npx tsc --noEmit` shows only the existing `@/global.css` error in `src/constants/theme.ts` (also there before this change).
+- Not done / known issues: not checked on the phone, so it isn't confirmed that this fixes "Unknown artist" there; the next step is to rescan the folder and read the summary. Every rescan now reads every file's tags, so scans of big folders are slower. If `readTags` gives no tags for an I/O error (not a size error), a rescan clears that song's names until the next scan. Cover files that no song uses any more are not deleted. Format tests use hand-built minimal files, not real encoder output; AAC (ADTS) has no tag test.
+- Next: on the phone, Rescan the folder in Local folders and check that artists appear and what the summary says.
+- Blocked on: nothing.
+
 ## 2026-11-21 · Lyrics view (with .lrc files) and player views pill in Now playing
 
 - Done:

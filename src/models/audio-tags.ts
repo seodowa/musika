@@ -44,20 +44,26 @@ export async function readTagsOrThrow(uri: string): Promise<AudioTags> {
   try {
     const head = await handle.readBytes(TAG_READ_BYTES);
     const fromHead = await parseTags(head, uri).catch((error: unknown) => error);
-    const parsed = !(fromHead instanceof Error);
-    const why = !parsed ? fromHead.message : 'no title, artist or album';
+    const headTags = fromHead instanceof Error ? null : (fromHead as AudioTags);
+    const named = headTags !== null && hasNames(headTags);
     const size = handle.size || file.size;
-    if (parsed && (hasNames(fromHead as AudioTags) || (size && size <= head.length))) return fromHead as AudioTags;
+    if (headTags && ((size && size <= head.length) || (named && headTags.cover))) return headTags;
+    const canReadRest = Boolean(size && size > head.length && size <= MAX_FULL_READ_BYTES);
+    if (!canReadRest && named) return headTags;
+    const why = headTags ? 'no title, artist or album' : (fromHead as Error).message;
     if (!size) {
       throw new UnknownSizeError(`First ${head.length} bytes: ${why}. The phone didn't report the file size, so the whole file wasn't read.`);
     }
-    if (size <= head.length || size > MAX_FULL_READ_BYTES) {
+    if (!canReadRest) {
       throw new Error(`First ${head.length} bytes: ${why}. File size ${size}, so the whole file wasn't read.`);
     }
     const whole = new Uint8Array(size);
     whole.set(head);
     whole.set(await handle.readBytes(size - head.length), head.length);
-    return await parseTags(whole, uri);
+    return await parseTags(whole, uri).catch((error: unknown) => {
+      if (named) return headTags;
+      throw error;
+    });
   } finally {
     handle.close();
   }

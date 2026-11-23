@@ -202,11 +202,13 @@ function vorbisComments(fields: Record<string, string>): number[] {
 const NAMES = { TITLE: 'Glass Hours', ARTIST: 'Northbound Static', ALBUM: 'Low Tide' };
 const EXPECTED = { title: 'Glass Hours', artist: 'Northbound Static', album: 'Low Tide' };
 
-function flac(): Uint8Array {
+function flac(coverBytes = 0): Uint8Array {
   const block = (type: number, last: boolean, body: number[]) => [(last ? 0x80 : 0) | type, ...u32be(body.length).slice(1), ...body];
   const packed = (BigInt(44100) << 44n) | (1n << 41n) | (15n << 36n);
   const streamInfo = [0x10, 0x00, 0x10, 0x00, 0, 0, 0, 0, 0, 0, ...[56, 48, 40, 32, 24, 16, 8, 0].map((shift) => Number((packed >> BigInt(shift)) & 0xffn)), ...new Array(16).fill(0)];
-  return Uint8Array.from([...latin1('fLaC'), ...block(0, false, streamInfo), ...block(4, true, vorbisComments(NAMES))]);
+  const picture = [...u32be(3), ...u32be(10), ...latin1('image/jpeg'), ...u32be(0), ...new Array(16).fill(0), ...u32be(coverBytes), ...new Array(coverBytes).fill(0x55)];
+  const comments = block(4, coverBytes === 0, vorbisComments(NAMES));
+  return Uint8Array.from([...latin1('fLaC'), ...block(0, false, streamInfo), ...comments, ...(coverBytes ? block(6, true, picture) : [])]);
 }
 
 function oggPage(sequence: number, headerType: number, packet: number[]): number[] {
@@ -249,7 +251,7 @@ function wav(): Uint8Array {
 }
 
 test.each([
-  ['song.flac', flac],
+  ['song.flac', () => flac()],
   ['song.opus', opus],
   ['song.ogg', vorbis],
   ['song.m4a', () => m4a()],
@@ -263,4 +265,21 @@ test('readTags reads the whole file for an M4A whose metadata comes after the au
 
   await expect(readTags('file:///music/song.m4a')).resolves.toMatchObject(EXPECTED);
   expect(mockHandle.readBytes).toHaveBeenCalledTimes(2);
+});
+
+test('readTags reads the whole file when the start has names but its cover is cut off', async () => {
+  serve(flac(400_000));
+
+  const tags = await readTags('file:///music/song.flac');
+
+  expect(tags).toMatchObject(EXPECTED);
+  expect(tags.cover?.data.length).toBe(400_000);
+});
+
+test('readTags keeps the names from the start when the rest of the file is too big to read', async () => {
+  mockHandle.size = MAX_FULL_READ_BYTES + 1;
+  mockHandle.readBytes.mockResolvedValue(taggedMp3);
+
+  await expect(readTags('file:///music/huge.mp3')).resolves.toMatchObject({ title: 'Glass Hours', artist: 'Northbound Static' });
+  expect(mockHandle.readBytes).toHaveBeenCalledTimes(1);
 });

@@ -24,7 +24,7 @@ Run these exactly. Don't guess alternatives.
 | Lint / format | `npx expo lint` and `cd backend && uv run ruff check && uv run ruff format --check` |
 | All tests     | `npm test` and `cd backend && uv run pytest` |
 | One test file | `npx jest <path>` or `cd backend && uv run pytest tests/<file>.py` |
-| Build         | `npx eas build -p android --profile development` (EAS cloud), then `npx expo start --dev-client` |
+| Build         | `npx eas-cli build -p android --profile development` (EAS cloud), then `npx expo start --dev-client` |
 
 ## 3. Rules to follow
 

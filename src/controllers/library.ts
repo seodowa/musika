@@ -84,9 +84,14 @@ export async function loadLibrary(db: Db, filter: LibraryFilter, sort: LibrarySo
 }
 
 const changeListeners = new Set<() => void>();
+const playListeners = new Set<() => void>();
 
 export function libraryChanged() {
   changeListeners.forEach((listener) => listener());
+}
+
+export function songPlayed() {
+  playListeners.forEach((listener) => listener());
 }
 
 export function useLibrary(filter: LibraryFilter, sort: LibrarySort) {
@@ -95,6 +100,7 @@ export function useLibrary(filter: LibraryFilter, sort: LibrarySort) {
   const [loaded, setLoaded] = useState<{ key: string; data: LibraryData } | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [version, setVersion] = useState(0);
+  const [recent, setRecent] = useState<RecentItem[]>([]);
 
   useEffect(() => {
     let current = true;
@@ -103,6 +109,7 @@ export function useLibrary(filter: LibraryFilter, sort: LibrarySort) {
       (next) => {
         if (!current) return;
         setLoaded({ key: loadedKey, data: next });
+        setRecent(next.recent);
         setError(null);
       },
       (failure: unknown) => {
@@ -122,8 +129,19 @@ export function useLibrary(filter: LibraryFilter, sort: LibrarySort) {
       changeListeners.delete(reload);
     };
   }, [reload]);
+  const onPlayed = useCallback(() => {
+    if (sort === 'recentlyPlayed') return reload();
+    listRecentlyPlayed(db).then(setRecent, () => {});
+  }, [db, sort, reload]);
+
+  useEffect(() => {
+    playListeners.add(onPlayed);
+    return () => {
+      playListeners.delete(onPlayed);
+    };
+  }, [onPlayed]);
+
   const data = loaded?.key === key ? loaded.data : null;
-  const recent = loaded?.data.recent ?? [];
 
   return { data, recent, error, reload };
 }

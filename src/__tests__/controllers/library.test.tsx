@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { openMemoryDb } from '../../../jest/node-sqlite';
-import { albumArtists, libraryChanged, loadLibrary, songCount, useLibrary, type LibraryFilter } from '@/controllers/library';
+import { albumArtists, libraryChanged, loadLibrary, songCount, songPlayed, useLibrary, type LibraryFilter } from '@/controllers/library';
 import { findOrCreateAlbum } from '@/models/albums';
 import { findOrCreateArtist } from '@/models/artists';
 import type { Db } from '@/models/db';
@@ -179,5 +179,31 @@ describe('useLibrary loading', () => {
     await act(async () => libraryChanged());
 
     await waitFor(() => expect(result.current.data?.items).toHaveLength(3));
+  });
+
+  test('a played song refreshes Recently played without reloading the list', async () => {
+    await seed();
+    const { result } = await renderHook(() => useLibrary('songs', 'name'));
+    await waitFor(() => expect(result.current.data?.items).toHaveLength(2));
+    const list = result.current.data;
+    const song = result.current.data!.songs[0];
+
+    await recordPlay(mockDb, 'song', song.id, 20);
+    await act(async () => songPlayed());
+
+    await waitFor(() => expect(result.current.recent[0]).toMatchObject({ kind: 'song', id: song.id }));
+    expect(result.current.data).toBe(list);
+  });
+
+  test('a played song reloads the list when it is sorted by recently played', async () => {
+    await seed();
+    const { result } = await renderHook(() => useLibrary('songs', 'recentlyPlayed'));
+    await waitFor(() => expect(result.current.data?.items).toHaveLength(2));
+    const untagged = result.current.data!.songs.find((s) => s.title === 'Untagged')!;
+
+    await recordPlay(mockDb, 'song', untagged.id, 20);
+    await act(async () => songPlayed());
+
+    await waitFor(() => expect(result.current.data?.items[0].title).toBe('Untagged'));
   });
 });

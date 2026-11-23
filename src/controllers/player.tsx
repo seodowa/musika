@@ -8,7 +8,7 @@ import {
 import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { libraryChanged } from '@/controllers/library';
+import { songPlayed } from '@/controllers/library';
 import { recordPlay } from '@/models/plays';
 import { listSongs, type SongRow } from '@/models/songs';
 import type { LibrarySort } from '@/models/sort-key';
@@ -65,7 +65,7 @@ function usePlayerState() {
   }, []);
 
   useEffect(() => {
-    if (current) recordPlay(db, 'song', current.id).then(libraryChanged, () => {});
+    if (current) recordPlay(db, 'song', current.id).then(songPlayed, () => {});
   }, [db, current]);
 
   useEffect(() => {

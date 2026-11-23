@@ -11,6 +11,10 @@ module.exports = function (api) {
         test: (filename) => /node_modules[\\/]file-type[\\/]/.test(filename ?? ''),
         plugins: ['./babel/reject-runtime-imports'],
       },
+      {
+        test: (filename) => /node_modules[\\/]music-metadata[\\/]/.test(filename ?? ''),
+        plugins: ['./babel/inline-imports'],
+      },
     ],
   };
 };

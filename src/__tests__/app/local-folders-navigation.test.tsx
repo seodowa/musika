@@ -22,6 +22,9 @@ jest.mock('expo-file-system', () => {
     constructor(mockUri: string) {
       this.uri = mockUri;
     }
+    get exists() {
+      return true;
+    }
     list() {
       return [];
     }

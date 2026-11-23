@@ -27,6 +27,7 @@ export async function syncScanPath(
     [scanPathId],
   );
 
+  if (files.length === 0 && stored.length > 0) throw new Error('The folder listed no songs, so none were removed.');
   const gone = stored.filter((song) => !found.has(song.uri));
   await inTransaction(db, async () => {
     for (const song of gone) await db.runAsync('DELETE FROM songs WHERE id = ?', [song.id]);

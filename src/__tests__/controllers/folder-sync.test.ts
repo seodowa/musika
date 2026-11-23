@@ -116,6 +116,13 @@ test('a known file with no reported size keeps the tags it has', async () => {
   expect(songs()).toMatchObject([{ title: 'Glass Hours', artist: 'Northbound Static' }]);
 });
 
+test('an empty listing for a folder with songs removes nothing and throws', async () => {
+  await syncScanPath(db, music, [file('a.mp3')], tagsBy({}));
+
+  await expect(syncScanPath(db, music, [], tagsBy({}))).rejects.toThrow('none were removed');
+  expect(songs()).toHaveLength(1);
+});
+
 test('removes songs whose files are gone, including from playlists', async () => {
   await syncScanPath(db, music, [file('a.mp3'), file('b.mp3')], tagsBy({}));
   const playlist = await createPlaylist(db, 'Late Drive');

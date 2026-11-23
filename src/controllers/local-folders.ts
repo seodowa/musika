@@ -59,7 +59,12 @@ export function useLocalFolders() {
       setScanning(name);
       setStatus(null);
       try {
-        const files = await findAudioFiles(new Directory(uri));
+        const folder = new Directory(uri);
+        if (!folder.exists) {
+          setStatus(`Couldn’t reach ${name}. If it’s on an SD card or USB drive, connect it and scan again.`);
+          return;
+        }
+        const files = await findAudioFiles(folder);
         setStatus(scanSummary(name, await syncScanPath(db, id, files, readTags)));
       } catch {
         setStatus(`Couldn’t read ${name}. If it was moved or deleted, remove it and add it again.`);

@@ -17,6 +17,7 @@ type Entry = { uri: string; name: string };
 
 let mockDb: Db;
 const mockListing = jest.fn<(uri: string) => Entry[]>();
+const mockExists = jest.fn((_uri: string) => true);
 
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
 const mockFocus = jest.fn<(effect: () => (() => void) | void) => void>();
@@ -29,6 +30,9 @@ jest.mock('expo-file-system', () => {
     uri: string;
     constructor(mockUri: string) {
       this.uri = mockUri;
+    }
+    get exists() {
+      return mockExists(this.uri);
     }
     list() {
       return mockListing(this.uri);
@@ -46,6 +50,7 @@ beforeEach(async () => {
   await migrate(mockDb);
   pickDirectoryAsync.mockReset();
   mockListing.mockReset();
+  mockExists.mockReset().mockReturnValue(true);
   mockFocus.mockClear();
   mockReadTags.mockClear();
 });
@@ -143,6 +148,35 @@ test('scanning again picks up new files and drops missing ones', async () => {
 
   expect(await screen.findByText('Added 2 songs from Music. Removed 1 song no longer in Music.')).toBeTruthy();
   expect(await screen.findByLabelText('Music, 3 songs')).toBeTruthy();
+});
+
+test('a folder whose storage is gone keeps its songs and says to reconnect it', async () => {
+  pickDirectoryAsync.mockResolvedValue({ uri: MUSIC });
+  mockListing.mockReturnValue([song('a.mp3'), song('b.mp3')]);
+  const user = await open();
+  await user.press(screen.getByRole('button', { name: 'Add folder' }));
+  await screen.findByLabelText('Music, 2 songs');
+
+  mockExists.mockReturnValue(false);
+  mockListing.mockReturnValue([]);
+  await user.press(screen.getByRole('button', { name: 'Scan Music again' }));
+
+  expect(await screen.findByText('Couldn’t reach Music. If it’s on an SD card or USB drive, connect it and scan again.')).toBeTruthy();
+  expect(screen.getByLabelText('Music, 2 songs')).toBeTruthy();
+});
+
+test('a folder that suddenly lists no songs keeps them and says what to do', async () => {
+  pickDirectoryAsync.mockResolvedValue({ uri: MUSIC });
+  mockListing.mockReturnValue([song('a.mp3')]);
+  const user = await open();
+  await user.press(screen.getByRole('button', { name: 'Add folder' }));
+  await screen.findByLabelText('Music, 1 song');
+
+  mockListing.mockReturnValue([]);
+  await user.press(screen.getByRole('button', { name: 'Scan Music again' }));
+
+  expect(await screen.findByText('Couldn’t read Music. If it was moved or deleted, remove it and add it again.')).toBeTruthy();
+  expect(screen.getByLabelText('Music, 1 song')).toBeTruthy();
 });
 
 test('a folder that can no longer be read says what to do', async () => {

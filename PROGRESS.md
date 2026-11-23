@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-23 · Queue research
+
+- Done: `docs/queue-research.md`: online sources on restoring a queue after the app closes, when to save the position, storing the order, and noticing deleted files; the user's first answers; points to settle. `OPEN-QUESTIONS.md` points to it.
+- Verified: docs only, no code changed.
+- Not done / known issues: nothing decided. The FlashList commit (`d5b4e72`) has no entry of its own.
+- Next: the user reviews `docs/queue-research.md`, then the agent grills the user on the queue plan.
+- Blocked on: the user's review.
+
 ## 2026-11-23 · Library scrolling: FlatLists, player progress context, cover thumbnails
 
 - Done: Local folders and Lyrics use `FlatList` (lyrics follow the current line with `scrollToIndex`). `src/controllers/player.tsx`: `position`/`duration` moved to `usePlayerProgress()` (used by the mini player and Now playing). `src/app/index.tsx`: `choose`, row presses and `renderItem` are `useCallback`s. `src/models/artwork-files.ts`: `saveArtwork` also writes a 192 px JPEG thumbnail (`thumbnailFor`), `removeUnusedArtwork` keeps thumbnails of used covers; `src/components/artwork.tsx` uses the thumbnail at 64 dp or less and falls back to the full cover on error. New dependency `expo-image-manipulator` ~58.0.16.

@@ -2,6 +2,7 @@ import { beforeEach, expect, jest, test } from '@jest/globals';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { File } from 'expo-file-system';
 import { Redirect, router } from 'expo-router';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { readTagsOrThrow } from '@/models/audio-tags';
 
@@ -13,6 +14,13 @@ jest.mock('@/models/audio-tags', () => ({ readTagsOrThrow: jest.fn() }));
 
 const pickFileAsync = File.pickFileAsync as unknown as jest.Mock<(...args: unknown[]) => Promise<unknown>>;
 const mockedReadTags = readTagsOrThrow as jest.MockedFunction<typeof readTagsOrThrow>;
+const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, bottom: 0, left: 0, right: 0 } };
+const renderScreen = () =>
+  render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <DebugTagsScreen />
+    </SafeAreaProvider>,
+  );
 
 beforeEach(() => {
   pickFileAsync.mockReset();
@@ -21,7 +29,7 @@ beforeEach(() => {
 
 async function pickFile() {
   const user = userEvent.setup();
-  await render(<DebugTagsScreen />);
+  await renderScreen();
   await user.press(screen.getByRole('button', { name: 'Pick an audio file' }));
 }
 
@@ -60,7 +68,7 @@ test('shows the error when reading fails', async () => {
 
 test('goes back to Profile', async () => {
   const user = userEvent.setup();
-  await render(<DebugTagsScreen />);
+  await renderScreen();
 
   await user.press(screen.getByRole('button', { name: 'Back to Profile' }));
 
@@ -72,7 +80,7 @@ test('sends release builds to Library', async () => {
   const dev = g.__DEV__;
   g.__DEV__ = false;
   try {
-    await render(<DebugTagsScreen />);
+    await renderScreen();
   } finally {
     g.__DEV__ = dev;
   }

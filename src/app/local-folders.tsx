@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
-import { Alert, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, BackHandler, FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/screen';
 import { Touchable } from '@/components/touchable';
@@ -39,32 +39,39 @@ export default function LocalFoldersScreen() {
 
   return (
     <Screen title="Local folders" withTabBar={false}>
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        <Touchable accessibilityRole="button" onPress={() => router.navigate('/profile')} style={styles.back}>
-          <Text style={styles.backText}>Back to Profile</Text>
-        </Touchable>
-        <Text style={styles.intro}>
-          Pick folders on this phone. Musika adds the audio files in them to your library and checks them again when
-          you scan.
-        </Text>
-        <Touchable
-          tone="accent"
-          accessibilityRole="button"
-          accessibilityState={{ disabled: busy }}
-          disabled={busy}
-          onPress={addFolder}
-          style={[styles.primary, busy && styles.disabled]}>
-          <Text style={styles.primaryText}>Add folder</Text>
-        </Touchable>
-        <Text accessibilityLiveRegion="polite" style={styles.status}>
-          {status ?? ''}
-        </Text>
-
-        {folders?.length === 0 && <Text style={styles.empty}>No folders yet.</Text>}
-        {folders?.map((folder) => {
+      <FlatList
+        data={folders ?? []}
+        keyExtractor={(folder) => String(folder.id)}
+        contentContainerStyle={styles.body}
+        showsVerticalScrollIndicator={false}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Touchable accessibilityRole="button" onPress={() => router.navigate('/profile')} style={styles.back}>
+              <Text style={styles.backText}>Back to Profile</Text>
+            </Touchable>
+            <Text style={styles.intro}>
+              Pick folders on this phone. Musika adds the audio files in them to your library and checks them again when
+              you scan.
+            </Text>
+            <Touchable
+              tone="accent"
+              accessibilityRole="button"
+              accessibilityState={{ disabled: busy }}
+              disabled={busy}
+              onPress={addFolder}
+              style={[styles.primary, busy && styles.disabled]}>
+              <Text style={styles.primaryText}>Add folder</Text>
+            </Touchable>
+            <Text accessibilityLiveRegion="polite" style={styles.status}>
+              {status ?? ''}
+            </Text>
+          </View>
+        }
+        ListEmptyComponent={folders ? <Text style={styles.empty}>No folders yet.</Text> : undefined}
+        renderItem={({ item: folder }) => {
           const name = folderName(folder.uri);
           return (
-            <View key={folder.id} style={styles.folder}>
+            <View style={styles.folder}>
               <View style={styles.folderText} accessible accessibilityLabel={`${name}, ${songCount(folder.songCount)}`}>
                 <Text numberOfLines={1} style={styles.folderName}>
                   {name}
@@ -93,8 +100,8 @@ export default function LocalFoldersScreen() {
               </Touchable>
             </View>
           );
-        })}
-      </ScrollView>
+        }}
+      />
     </Screen>
   );
 }
@@ -108,6 +115,7 @@ const button = {
 
 const styles = StyleSheet.create({
   body: { gap: Space.lg, paddingTop: Space.xl },
+  header: { gap: Space.lg },
   back: {
     minHeight: MinTouchTarget,
     justifyContent: 'center',

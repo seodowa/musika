@@ -1,4 +1,5 @@
 import { Directory, File, Paths } from 'expo-file-system';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 import type { Cover } from '@/models/audio-tags';
 import type { Db } from '@/models/db';
@@ -22,8 +23,27 @@ function contentHash(bytes: Uint8Array) {
   return `${(h2 >>> 0).toString(16)}${(h1 >>> 0).toString(16)}-${bytes.length}`;
 }
 
+export const THUMBNAIL_MAX_SIZE = 64;
+const THUMBNAIL_WIDTH = THUMBNAIL_MAX_SIZE * 3;
+
 const artworkFolder = () => new Directory(Paths.document, 'artwork');
-const fileName = (uri: string) => uri.split('/').pop();
+const coverKey = (uri: string) => uri.split('/').pop()?.replace(/(\.thumb)?\.[^.]+$/, '');
+
+export const thumbnailFor = (uri: string) => uri.replace(/\.[^./]+$/, '.thumb.jpg');
+
+async function saveThumbnail(cover: File) {
+  const thumbnail = new File(thumbnailFor(cover.uri));
+  if (thumbnail.exists) return;
+  const context = ImageManipulator.manipulate(cover.uri).resize({ width: THUMBNAIL_WIDTH });
+  const image = await context.renderAsync();
+  try {
+    const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
+    new File(saved.uri).move(thumbnail);
+  } finally {
+    image.release();
+    context.release();
+  }
+}
 
 export async function saveArtwork(cover: Cover | undefined): Promise<string | null> {
   const extension = cover && EXTENSIONS[cover.format.toLowerCase()];
@@ -32,6 +52,7 @@ export async function saveArtwork(cover: Cover | undefined): Promise<string | nu
   folder.create({ intermediates: true, idempotent: true });
   const file = new File(folder, `${contentHash(cover.data)}.${extension}`);
   if (!file.exists) await file.write(cover.data);
+  await saveThumbnail(file).catch(() => {});
   return file.uri;
 }
 
@@ -43,8 +64,8 @@ export async function removeUnusedArtwork(db: Db) {
      UNION SELECT artwork_path FROM albums WHERE artwork_path IS NOT NULL`,
     [],
   );
-  const used = new Set(rows.map((row) => fileName(row.path)));
+  const used = new Set(rows.map((row) => coverKey(row.path)));
   for (const entry of folder.list()) {
-    if (entry instanceof File && !used.has(fileName(entry.uri))) entry.delete();
+    if (entry instanceof File && !used.has(coverKey(entry.uri))) entry.delete();
   }
 }

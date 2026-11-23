@@ -14,7 +14,7 @@ import { SeekBar } from '@/components/seek-bar';
 import { Touchable } from '@/components/touchable';
 import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
 import { useLyrics } from '@/controllers/lyrics';
-import { usePlayer } from '@/controllers/player';
+import { usePlayer, usePlayerProgress } from '@/controllers/player';
 import type { SongRow } from '@/models/songs';
 
 const GUTTER = Space.xl;
@@ -47,6 +47,7 @@ export function NowPlayingHost({ children }: { children: ReactNode }) {
 
 function NowPlaying({ song, onClosed }: { song: SongRow; onClosed: () => void }) {
   const player = usePlayer();
+  const { position, duration } = usePlayerProgress();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [showLyrics, setShowLyrics] = useState(false);
@@ -131,11 +132,11 @@ function NowPlaying({ song, onClosed }: { song: SongRow; onClosed: () => void })
             </View>
             {lyrics.status === 'ready' && lyrics.lyrics.synced && <Text style={styles.badge}>Synced</Text>}
           </View>
-          <Lyrics state={lyrics} position={player.position} onSeek={player.seekTo} />
+          <Lyrics state={lyrics} position={position} onSeek={player.seekTo} />
         </>
       )}
       <View style={styles.controls}>
-        <SeekBar position={player.position} duration={player.duration} onSeek={player.seekTo} />
+        <SeekBar position={position} duration={duration} onSeek={player.seekTo} />
         <PlayerControls
           playing={player.playing}
           shuffle={player.shuffle}

@@ -200,12 +200,10 @@ function usePlayerState() {
   const previous = useCallback(() => skip(-1), [skip]);
   const seekTo = useCallback((seconds: number) => playlist.seekTo(seconds).then(() => true, () => false), [playlist]);
 
-  return useMemo(
+  const player = useMemo(
     () => ({
       current,
       playing: status.playing,
-      position: status.currentTime,
-      duration: status.duration,
       shuffle,
       repeat,
       canSkip,
@@ -219,16 +217,29 @@ function usePlayerState() {
       cycleRepeat,
       stop,
     }),
-    [current, status.playing, status.currentTime, status.duration, shuffle, repeat, canSkip, play, playSong, toggle, next, previous, seekTo, setShuffle, cycleRepeat, stop],
+    [current, status.playing, shuffle, repeat, canSkip, play, playSong, toggle, next, previous, seekTo, setShuffle, cycleRepeat, stop],
+  );
+  const progress = useMemo(() => ({ position: status.currentTime, duration: status.duration }), [status.currentTime, status.duration]);
+  return { player, progress };
+}
+
+type Player = ReturnType<typeof usePlayerState>['player'];
+type Progress = ReturnType<typeof usePlayerState>['progress'];
+
+const PlayerContext = createContext<Player | null>(null);
+const ProgressContext = createContext<Progress>({ position: 0, duration: 0 });
+
+export function PlayerProvider({ children }: { children: ReactNode }) {
+  const { player, progress } = usePlayerState();
+  return (
+    <PlayerContext.Provider value={player}>
+      <ProgressContext.Provider value={progress}>{children}</ProgressContext.Provider>
+    </PlayerContext.Provider>
   );
 }
 
-type Player = ReturnType<typeof usePlayerState>;
-
-const PlayerContext = createContext<Player | null>(null);
-
-export function PlayerProvider({ children }: { children: ReactNode }) {
-  return <PlayerContext.Provider value={usePlayerState()}>{children}</PlayerContext.Provider>;
+export function usePlayerProgress(): Progress {
+  return useContext(ProgressContext);
 }
 
 export function useMiniPlayerShown(): boolean {

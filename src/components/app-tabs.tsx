@@ -8,10 +8,11 @@ import { NowPlayingHost, useOpenNowPlaying } from '@/components/now-playing';
 import { PillTabBar, TAB_BAR_CLEARANCE, TAB_BAR_GAP } from '@/components/pill-tab-bar';
 import { Palette, Space } from '@/constants/design';
 import { TABS, tabForRoute, type TabName } from '@/constants/tabs';
-import { PlayerProvider, usePlayer } from '@/controllers/player';
+import { PlayerProvider, usePlayer, usePlayerProgress } from '@/controllers/player';
 
 function NowPlayingBar({ bottom }: { bottom: number }) {
-  const { current, playing, position, duration, canSkip, toggle, previous, next, stop } = usePlayer();
+  const { current, playing, canSkip, toggle, previous, next, stop } = usePlayer();
+  const { position, duration } = usePlayerProgress();
   const openNowPlaying = useOpenNowPlaying();
   if (!current) return null;
   return (

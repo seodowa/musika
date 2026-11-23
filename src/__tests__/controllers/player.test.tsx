@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 import { fakeAudio, type FakePlaylist } from '../../../jest/fake-audio';
 import { openMemoryDb } from '../../../jest/node-sqlite';
-import { PlayerProvider, usePlayer } from '@/controllers/player';
+import { PlayerProvider, usePlayer, usePlayerProgress } from '@/controllers/player';
 import type { Db } from '@/models/db';
 import { migrate } from '@/models/migrations';
 import type { SongRow } from '@/models/songs';
@@ -62,7 +62,7 @@ const frames = () =>
   });
 
 async function startPlayer() {
-  const hook = await renderHook(() => usePlayer(), { wrapper });
+  const hook = await renderHook(() => ({ ...usePlayer(), ...usePlayerProgress() }), { wrapper });
   mockPlaylist = fakeAudio.latest!;
   return hook.result;
 }
@@ -439,4 +439,23 @@ test('plays in the background and never asks for notification permission', async
 
   expect(setAudioModeAsync).toHaveBeenCalledWith({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'doNotMix' });
   expect(requestNotificationPermissionsAsync).not.toHaveBeenCalled();
+});
+
+test('moving through the song does not re-render screens that only read the player', async () => {
+  let renders = 0;
+  const hook = await renderHook(
+    () => {
+      renders++;
+      return usePlayer();
+    },
+    { wrapper },
+  );
+  mockPlaylist = fakeAudio.latest!;
+  await act(async () => hook.result.current.play(songs, 0));
+  await frames();
+  const before = renders;
+
+  await act(async () => hook.result.current.seekTo(42));
+
+  expect(renders).toBe(before);
 });

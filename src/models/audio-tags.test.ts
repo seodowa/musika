@@ -1,6 +1,6 @@
 import { beforeEach, expect, jest, test } from '@jest/globals';
 
-import { parseTags, readTags, readTagsOrThrow, TAG_READ_BYTES, UnknownSizeError } from './audio-tags';
+import { MAX_FULL_READ_BYTES, parseTags, readTags, readTagsOrThrow, TAG_READ_BYTES, UnknownSizeError } from './audio-tags';
 
 const mockHandle = {
   readBytes: jest.fn<(length: number) => Promise<Uint8Array>>(),
@@ -152,11 +152,19 @@ test('readTags reads the whole file when the start has no names, for tags kept a
   expect(mockHandle.close).toHaveBeenCalledTimes(1);
 });
 
+test('readTags rejects when the file cannot be read, and still closes it', async () => {
+  mockHandle.size = 1000;
+  mockHandle.readBytes.mockRejectedValue(new Error('permission denied'));
+
+  await expect(readTags('file:///music/song.mp3')).rejects.toThrow('permission denied');
+  expect(mockHandle.close).toHaveBeenCalledTimes(1);
+});
+
 test('readTagsOrThrow says why a file could not be read, and still closes it', async () => {
-  mockHandle.size = 4;
+  mockHandle.size = MAX_FULL_READ_BYTES + 1;
   mockHandle.readBytes.mockResolvedValue(Uint8Array.from([1, 2, 3, 4]));
 
-  await expect(readTagsOrThrow('file:///music/notes.mp3')).rejects.toThrow(/First 4 bytes: .*File size 4, so the whole file wasn't read/);
+  await expect(readTagsOrThrow('file:///music/huge.wav')).rejects.toThrow(/First 4 bytes: .*File size \d+, so the whole file wasn't read/);
   expect(mockHandle.close).toHaveBeenCalledTimes(1);
 });
 

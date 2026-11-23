@@ -1,5 +1,14 @@
 # Progress
 
+## 2026-11-23 · Rescans keep tags and covers when a read or cover save fails
+
+- Done: `src/models/audio-tags.ts`: `readTagsOrThrow` returns the parsed (empty) tags when the first read already covered the whole file, and throws only when the file couldn't be read or parsed; `readTags` is now the same function (it no longer turns errors into no tags). `src/controllers/folder-sync.ts`: any read error is counted (`failed`, or `unsized` for no size); a song already in the library is left as it was, a new file is added under its file name; a cover that can't be saved leaves the old cover. `src/models/songs.ts`: `updateSongTags` keeps `artwork_path` when `artworkPath` is `undefined`.
+- Tests: `folder-sync.test.ts` (a failed read keeps the song; a failed cover save keeps the old cover; a new unreadable file is added by name), `audio-tags.test.ts` (`readTags` rejects when the file can't be read; the "says why" test now uses a file over 64 MB).
+- Verified: `npm test` 314 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: the scan summary still says "N files couldn’t be read." for files that were added under their file name. Not checked on the phone. Audit findings 2–8 are still open.
+- Next: audit finding 2 (large FLAC covers lost because the reader stops after the first 256 KB).
+- Blocked on: nothing.
+
 ## 2026-11-23 · Unknown artist in no-dev builds: parsers were split into chunks
 
 - Cause: with `npx expo start --no-dev --minify`, every tag read failed with "Unable to determine the production URL where additional JavaScript chunks are hosted because the global "location" variable is not defined." `music-metadata` loads each format parser with `import()`, and in no-dev builds Expo turns those into separate chunks fetched by URL, which native can't do. Dev builds worked.

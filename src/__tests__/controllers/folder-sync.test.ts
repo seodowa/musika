@@ -138,11 +138,11 @@ test('skips a file that is already in the library through another folder', async
   expect(songs()).toHaveLength(1);
 });
 
-test('a file that cannot be read is counted and the rest still added', async () => {
+test('a new file whose tags cannot be read is counted and added under its file name', async () => {
   const result = await syncScanPath(db, music, [file('broken.mp3'), file('fine.mp3')], tagsBy({}));
 
-  expect(result).toEqual({ added: 1, updated: 0, removed: 0, failed: 1, unsized: 0 });
-  expect(songs().map((s) => (s as { title: string }).title)).toEqual(['fine']);
+  expect(result).toEqual({ added: 2, updated: 0, removed: 0, failed: 1, unsized: 0 });
+  expect(songs().map((s) => (s as { title: string }).title)).toEqual(['broken', 'fine']);
 });
 
 test('files that are gone take their now-empty artists and albums with them', async () => {
@@ -183,4 +183,24 @@ test('a cover that cannot be saved still adds the song, without art', async () =
 
   expect(result).toEqual({ added: 1, updated: 0, removed: 0, failed: 0, unsized: 0 });
   expect(raw.prepare('SELECT artwork_path AS art FROM songs').all()).toEqual([{ art: null }]);
+});
+
+test('a rescan whose tag read fails keeps the song as it was', async () => {
+  await syncScanPath(db, music, [file('glass.mp3')], async () => ({ title: 'Glass Hours', artist: 'Northbound Static', album: 'Low Tide' }));
+
+  const result = await syncScanPath(db, music, [file('glass.mp3')], async () => {
+    throw new Error('unreadable');
+  });
+
+  expect(result).toEqual({ added: 0, updated: 0, removed: 0, failed: 1, unsized: 0 });
+  expect(songs()).toMatchObject([{ title: 'Glass Hours', artist: 'Northbound Static', album: 'Low Tide' }]);
+});
+
+test('a rescan whose cover cannot be saved keeps the old cover', async () => {
+  const withCover = (n: number) => async () => ({ title: 'Glass Hours', cover: { format: 'image/jpeg', data: Uint8Array.from([n]) } });
+  await syncScanPath(db, music, [file('glass.mp3')], withCover(1));
+
+  await syncScanPath(db, music, [file('glass.mp3')], withCover(0));
+
+  expect(raw.prepare('SELECT artwork_path AS art FROM songs').all()).toEqual([{ art: 'file:///docs/artwork/1.jpg' }]);
 });

@@ -44,20 +44,20 @@ export async function syncScanPath(
       try {
         tags = await readTags(file.uri);
       } catch (error) {
-        if (!(error instanceof UnknownSizeError)) throw error;
-        result.unsized++;
+        if (error instanceof UnknownSizeError) result.unsized++;
+        else result.failed++;
         if (id !== undefined) continue;
         tags = {};
       }
-      const artworkPath = await saveArtwork(tags.cover).catch(() => null);
+      const artworkPath = await saveArtwork(tags.cover).catch(() => undefined);
       const artistId = await findOrCreateArtist(db, tags.artist);
-      const albumId = await findOrCreateAlbum(db, tags.album, { artworkPath });
+      const albumId = await findOrCreateAlbum(db, tags.album, { artworkPath: artworkPath ?? null });
       const title = tags.title?.trim() || titleFromFileName(file.name);
       if (id !== undefined) {
         if (await updateSongTags(db, id, { title, artistId, albumId, artworkPath })) result.updated++;
         continue;
       }
-      await addSong(db, { source: 'local', title, fileUri: file.uri, scanPathId, artistId, albumId, artworkPath, addedAt: now });
+      await addSong(db, { source: 'local', title, fileUri: file.uri, scanPathId, artistId, albumId, artworkPath: artworkPath ?? null, addedAt: now });
       known.add(file.uri);
       result.added++;
     } catch {

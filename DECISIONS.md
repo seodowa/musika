@@ -4,6 +4,7 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-23
 
+- **A rescan never overwrites a song's tags or cover with the result of a failed read: if the file can't be read, the song stays as it was, and if its cover can't be saved, the old cover stays. A new file whose tags can't be read is still added under its file name and counted.** Reason: a full storage or a read error during a rescan would otherwise clear the artist, album or cover of every song. Made by: user (fix chosen from the audit), agent (details).
 - **`music-metadata`'s `import()` calls are turned into plain `require()` by a local Babel plugin (`babel/inline-imports.js`), so its format parsers are in the main bundle.** Reason: in no-dev builds Expo loads `import()` targets as separate chunks from a URL, which fails on native ("the global "location" variable is not defined"), so every tag read failed and all songs showed Unknown artist. Made by: agent, after the user found the error in the logs.
 
 - **A folder scan rereads the tags of every file, not only new ones, and updates songs whose tags changed. The songs keep their place in playlists and Recently played.** Reason: songs scanned before the tag reader fix kept "Unknown artist", and edited tags were never picked up. Every scan now reads every file. Made by: user (reread everything), agent (update in place).

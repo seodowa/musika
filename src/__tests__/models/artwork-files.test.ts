@@ -1,20 +1,17 @@
 import { beforeEach, expect, jest, test } from '@jest/globals';
 
-import { saveArtwork } from '@/models/artwork-files';
+import { openMemoryDb } from '../../../jest/node-sqlite';
+import { removeUnusedArtwork, saveArtwork } from '@/models/artwork-files';
+import { findOrCreateAlbum } from '@/models/albums';
+import { migrate } from '@/models/migrations';
+import { addScanPath } from '@/models/scan-paths';
+import { addSong } from '@/models/songs';
 
 const mockFiles = new Map<string, Uint8Array>();
 const mockCreate = jest.fn();
 
-jest.mock('expo-file-system', () => ({
-  Paths: { document: { uri: 'file:///docs/' } },
-  Directory: class {
-    uri: string;
-    create = mockCreate;
-    constructor(parent: { uri: string }, name: string) {
-      this.uri = `${parent.uri}${name}/`;
-    }
-  },
-  File: class {
+jest.mock('expo-file-system', () => {
+  class MockFile {
     uri: string;
     constructor(folder: { uri: string }, name: string) {
       this.uri = `${folder.uri}${name}`;
@@ -25,8 +22,28 @@ jest.mock('expo-file-system', () => ({
     async write(data: Uint8Array) {
       mockFiles.set(this.uri, data);
     }
-  },
-}));
+    delete() {
+      mockFiles.delete(this.uri);
+    }
+  }
+  return {
+    Paths: { document: { uri: 'file:///docs/' } },
+    File: MockFile,
+    Directory: class {
+      uri: string;
+      create = mockCreate;
+      constructor(parent: { uri: string }, name: string) {
+        this.uri = `${parent.uri}${name}/`;
+      }
+      get exists() {
+        return [...mockFiles.keys()].some((uri) => uri.startsWith(this.uri));
+      }
+      list() {
+        return [...mockFiles.keys()].filter((uri) => uri.startsWith(this.uri)).map((uri) => new MockFile({ uri: this.uri }, uri.slice(this.uri.length)));
+      }
+    },
+  };
+});
 
 const jpeg = (...bytes: number[]) => ({ format: 'image/jpeg', data: Uint8Array.from(bytes) });
 
@@ -62,4 +79,20 @@ test('saves nothing for no cover, an empty one or an unknown image type', async 
   await expect(saveArtwork(jpeg())).resolves.toBeNull();
   await expect(saveArtwork({ format: 'image/x-icon', data: Uint8Array.from([1]) })).resolves.toBeNull();
   expect(mockFiles.size).toBe(0);
+});
+
+test('removing unused artwork keeps covers a song or album uses and deletes the rest', async () => {
+  const { db } = openMemoryDb();
+  await migrate(db);
+  const songArt = (await saveArtwork(jpeg(1)))!;
+  const albumArt = (await saveArtwork(jpeg(2)))!;
+  const unused = (await saveArtwork(jpeg(3)))!;
+  const folder = await addScanPath(db, 'content://music/tree/primary%3AMusic', 1);
+  await addSong(db, { source: 'local', title: 'Glass Hours', fileUri: 'content://music/a.mp3', scanPathId: folder, artworkPath: songArt });
+  await findOrCreateAlbum(db, 'Low Tide', { artworkPath: albumArt });
+
+  await removeUnusedArtwork(db);
+
+  expect([...mockFiles.keys()].sort()).toEqual([songArt, albumArt].sort());
+  expect(mockFiles.has(unused)).toBe(false);
 });

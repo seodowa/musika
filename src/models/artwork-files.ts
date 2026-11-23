@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
 import type { Cover } from '@/models/audio-tags';
+import type { Db } from '@/models/db';
 
 const EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -21,12 +22,29 @@ function contentHash(bytes: Uint8Array) {
   return `${(h2 >>> 0).toString(16)}${(h1 >>> 0).toString(16)}-${bytes.length}`;
 }
 
+const artworkFolder = () => new Directory(Paths.document, 'artwork');
+const fileName = (uri: string) => uri.split('/').pop();
+
 export async function saveArtwork(cover: Cover | undefined): Promise<string | null> {
   const extension = cover && EXTENSIONS[cover.format.toLowerCase()];
   if (!cover || !extension || cover.data.length === 0) return null;
-  const folder = new Directory(Paths.document, 'artwork');
+  const folder = artworkFolder();
   folder.create({ intermediates: true, idempotent: true });
   const file = new File(folder, `${contentHash(cover.data)}.${extension}`);
   if (!file.exists) await file.write(cover.data);
   return file.uri;
+}
+
+export async function removeUnusedArtwork(db: Db) {
+  const folder = artworkFolder();
+  if (!folder.exists) return;
+  const rows = await db.getAllAsync<{ path: string }>(
+    `SELECT artwork_path AS path FROM songs WHERE artwork_path IS NOT NULL
+     UNION SELECT artwork_path FROM albums WHERE artwork_path IS NOT NULL`,
+    [],
+  );
+  const used = new Set(rows.map((row) => fileName(row.path)));
+  for (const entry of folder.list()) {
+    if (entry instanceof File && !used.has(fileName(entry.uri))) entry.delete();
+  }
 }

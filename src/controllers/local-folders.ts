@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { libraryChanged, songCount } from '@/controllers/library';
 import { syncScanPath, type SyncResult } from '@/controllers/folder-sync';
+import { removeUnusedArtwork } from '@/models/artwork-files';
 import { findAudioFiles } from '@/models/audio-files';
 import { readTags } from '@/models/audio-tags';
 import { addScanPath, folderName, isInside, listScanPaths, removeScanPath, type ScanPathRow } from '@/models/scan-paths';
@@ -72,6 +73,7 @@ export function useLocalFolders() {
         }
         const files = await findAudioFiles(folder);
         setStatus(scanSummary(name, await syncScanPath(db, id, files, readTags)));
+        await removeUnusedArtwork(db).catch(() => {});
       } catch {
         setStatus(`Couldn’t read ${name}. If it was moved or deleted, remove it and add it again.`);
       } finally {
@@ -115,6 +117,7 @@ export function useLocalFolders() {
       const name = folderName(folder.uri);
       try {
         await removeScanPath(db, folder.id);
+        await removeUnusedArtwork(db).catch(() => {});
       } catch {
         setStatus(`Couldn’t remove ${name}. Try again.`);
         return;

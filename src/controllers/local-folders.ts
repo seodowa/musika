@@ -13,7 +13,13 @@ export function scanSummary(name: string, { added, updated, removed, failed, uns
   if (added > 0) parts.push(`Added ${songCount(added)} from ${name}.`);
   if (updated > 0) parts.push(`Updated ${songCount(updated)}.`);
   if (removed > 0) parts.push(`Removed ${songCount(removed)} no longer in ${name}.`);
-  if (failed > 0) parts.push(failed === 1 ? '1 file couldn’t be read.' : `${failed} files couldn’t be read.`);
+  if (failed > 0) {
+    parts.push(
+      failed === 1
+        ? '1 file’s details couldn’t be read. If it’s new, it’s named after the file.'
+        : `${failed} files’ details couldn’t be read. New ones are named after the file.`,
+    );
+  }
   if (unsized > 0) {
     parts.push(
       unsized === 1

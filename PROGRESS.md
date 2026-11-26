@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-26 · Shared swipe-away gesture
+
+- Done: `src/components/swipe-away.tsx` (`SwipeAway`): the mini player's sideways swipe (follows the finger; past 120 dp or faster than 800 dp/s it slides off and calls `onAway`, otherwise springs back; vertical moves fail it) taken out of `src/components/mini-player.tsx`, which now wraps its card in it with no change in behaviour. Refactor only, so queue rows can be swiped away next. Test `components/swipe-away.test.tsx` (2); the 12 `mini-player` tests pass unchanged.
+- Verified: `npm test` 399 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: nothing new on screen. From the step 6 review: if a tap lands in the frame where the app's queue place and the native one disagree, `skipFrom` may never clear and Next/Previous/jump stay blocked until the next play or stop (`skip()` has the same window).
+- Next: swipe to remove and Clear queue on the Queue page (step 7).
+- Blocked on: nothing.
+
 ## 2026-11-26 · Queue page list
 
 - Done:

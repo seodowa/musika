@@ -4,14 +4,16 @@ import {
   setAudioModeAsync,
   useAudioPlaylistStatus,
   type AudioMetadata,
+  type AudioPlaylist,
 } from 'expo-audio';
 import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 
 import { songPlayed } from '@/controllers/library';
 import { recordPlay } from '@/models/plays';
 import { listSongs, type SongRow } from '@/models/songs';
-import type { Repeat } from '@/models/queue';
+import { loadQueue, saveQueue, saveQueuePlace, saveRepeat, type Repeat } from '@/models/queue';
 import type { LibrarySort } from '@/models/sort-key';
 
 export type { Repeat };
@@ -37,6 +39,13 @@ const metadata = (song: SongRow): AudioMetadata => ({
   albumTitle: song.albumTitle ?? undefined,
   artworkUrl: song.artworkPath ?? undefined
 });
+const setLoop = (playlist: AudioPlaylist, repeat: Repeat) => {
+  playlist.loop = LOOP_FOR[repeat];
+};
+const entries = (order: SongRow[], list: SongRow[]) => {
+  const rank = new Map(list.map((song, i) => [song, i]));
+  return order.map((song) => ({ songId: song.id, listPosition: rank.get(song) ?? 0 }));
+};
 
 function usePlayerState() {
   const db = useSQLiteContext();
@@ -48,6 +57,12 @@ function usePlayerState() {
   const [list, setList] = useState<SongRow[]>([]);
   const [queue, setQueue] = useState<SongRow[]>([]);
   const lockScreenActive = useRef(false);
+  const restoring = useRef(true);
+  const restored = useRef<SongRow | null>(null);
+  const writes = useRef<Promise<unknown>>(Promise.resolve());
+  const save = useCallback((work: () => Promise<unknown>) => {
+    writes.current = writes.current.then(work).catch(() => {});
+  }, []);
   const fillRun = useRef(0);
   const [loading, setLoading] = useState(false);
   const [skipFrom, setSkipFrom] = useState<number | null>(null);
@@ -66,8 +81,23 @@ function usePlayerState() {
   }, []);
 
   useEffect(() => {
-    if (current) recordPlay(db, 'song', current.id).then(songPlayed, () => {});
+    if (!current || current === restored.current) return;
+    restored.current = null;
+    recordPlay(db, 'song', current.id).then(songPlayed, () => {});
   }, [db, current]);
+
+  useEffect(() => {
+    if (!current || loading) return;
+    save(() => saveQueuePlace(db, index, Math.round(playlist.currentTime * 1000)));
+  }, [db, playlist, save, current, index, loading, status.playing]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'background' || !current || loading) return;
+      save(() => saveQueuePlace(db, index, Math.round(playlist.currentTime * 1000)));
+    });
+    return () => subscription.remove();
+  }, [db, playlist, save, current, index, loading]);
 
   useEffect(() => {
     if (!current) return;
@@ -109,6 +139,7 @@ function usePlayerState() {
       if (!start) return;
       const order = shuffle ? [start, ...shuffled(songs.filter((_, i) => i !== startIndex))] : songs;
       const at = shuffle ? 0 : startIndex;
+      restoring.current = false;
       fillRun.current++;
       playlist.clear();
       playlist.add(source(start));
@@ -117,8 +148,9 @@ function usePlayerState() {
       setQueue(order);
       setIndex(at);
       fillInFrames(queueAround(order, at));
+      save(() => saveQueue(db, { items: entries(order, songs), index: at, positionMs: 0, shuffle, repeat }));
     },
-    [playlist, shuffle, fillInFrames, queueAround],
+    [db, playlist, shuffle, repeat, save, fillInFrames, queueAround],
   );
 
   const playSong = useCallback(
@@ -148,19 +180,21 @@ function usePlayerState() {
       setQueue(order);
       setIndex(at);
       fillInFrames([...removals, ...queueAround(order, at)]);
+      const positionMs = Math.round(playlist.currentTime * 1000);
+      save(() => saveQueue(db, { items: entries(order, list), index: at, positionMs, shuffle: on, repeat }));
     },
-    [playlist, list, queue, index, fillInFrames, queueAround],
+    [db, playlist, list, queue, index, repeat, save, fillInFrames, queueAround],
   );
 
   const cycleRepeat = useCallback(() => {
-    setRepeat((was) => {
-      const next = NEXT_REPEAT[was];
-      playlist.loop = LOOP_FOR[next];
-      return next;
-    });
-  }, [playlist]);
+    const next = NEXT_REPEAT[repeat];
+    setLoop(playlist, next);
+    setRepeat(next);
+    save(() => saveRepeat(db, next));
+  }, [db, playlist, repeat, save]);
 
   const stop = useCallback(() => {
+    restoring.current = false;
     fillRun.current++;
     playlist.pause();
     if (lockScreenActive.current) playlist.setActiveForLockScreen(false);
@@ -172,7 +206,26 @@ function usePlayerState() {
     setStatusIndex(0);
     setLoading(false);
     setSkipFrom(null);
-  }, [playlist]);
+    save(() => saveQueue(db, { items: [], index: 0, positionMs: 0, shuffle: false, repeat: 'off' }));
+  }, [db, playlist, save]);
+
+  useEffect(() => {
+    loadQueue(db).then((saved) => {
+      if (!saved || !restoring.current) return;
+      restoring.current = false;
+      const start = saved.items[saved.index];
+      restored.current = start;
+      setLoop(playlist, saved.repeat);
+      playlist.add(source(start));
+      playlist.seekTo(saved.positionMs / 1000).catch(() => {});
+      setShuffleFlag(saved.shuffle);
+      setRepeat(saved.repeat);
+      setList([...saved.items].sort((a, b) => a.listPosition - b.listPosition));
+      setQueue(saved.items);
+      setIndex(saved.index);
+      fillInFrames(queueAround(saved.items, saved.index));
+    }, () => {});
+  }, [db, playlist, fillInFrames, queueAround]);
 
   useEffect(() => {
     let stopped = false;

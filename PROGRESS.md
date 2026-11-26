@@ -1,5 +1,18 @@
 # Progress
 
+## 2026-11-26 · The player saves and restores the queue
+
+- Done: `src/controllers/player.tsx`:
+  - Saves: `play` and `setShuffle` save the whole queue (`saveQueue`, with each song's place in the unshuffled list), `cycleRepeat` saves the repeat mode, `stop` clears the saved queue. The current song and position are saved (`saveQueuePlace`) when the song changes, on play and pause, when a queue finishes loading, and when the app goes to the background (`AppState`).
+  - All queue writes run one after another through one promise chain (`save`), so two transactions never overlap on the shared connection (review finding from step 2). A failed write is dropped silently.
+  - Restore: on start, `loadQueue` brings the queue back paused: the saved song is added and seeked to the saved position, shuffle and repeat are set, and the rest loads over frames as for a tap. The restored song isn't recorded as a new play. If a song is played or playback stopped before the saved queue loads, the restore is dropped.
+  - `playlist.loop` is set through a small `setLoop` helper (React Compiler lint refuses assigning to a hook's value directly).
+- Tests in `controllers/player.test.tsx` (10): play saves, restore paused at the place with shuffle and repeat, unshuffle after a restore uses the saved list order, no play recorded on restore, a play before the restore wins (checked to fail without the guard), pause, song change and background save the position, shuffle and repeat saved, stop clears.
+- Verified: `npm test` 360 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: not checked on the phone. Whether `seekTo` works right after `add` before the track is prepared is unknown (the fake always succeeds); if not, a restore starts at 0:00. The lock screen controls turn on (paused) once the restored queue has loaded. Missing files aren't checked on restore yet (step 9). `loadQueue` still returns raw list positions (fix planned with step 4).
+- Next: Play next and Add to queue in the player (step 4).
+- Blocked on: nothing.
+
 ## 2026-11-26 · Queue model
 
 - Done: `src/models/queue.ts`:

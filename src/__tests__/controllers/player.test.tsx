@@ -1,13 +1,15 @@
-import { beforeEach, expect, jest, test } from '@jest/globals';
+import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { requestNotificationPermissionsAsync, setAudioModeAsync } from 'expo-audio';
 import type { ReactNode } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 
 import { fakeAudio, type FakePlaylist } from '../../../jest/fake-audio';
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import { PlayerProvider, usePlayer, usePlayerProgress } from '@/controllers/player';
 import type { Db } from '@/models/db';
 import { migrate } from '@/models/migrations';
+import { loadQueue, saveQueue } from '@/models/queue';
 import type { SongRow } from '@/models/songs';
 
 let mockDb: Db;
@@ -458,4 +460,145 @@ test('moving through the song does not re-render screens that only read the play
   await act(async () => hook.result.current.seekTo(42));
 
   expect(renders).toBe(before);
+});
+
+describe('saved queue', () => {
+  const savedTitles = async () => (await loadQueue(mockDb))?.items.map((item) => item.title);
+  const saveSample = (overrides: Partial<Parameters<typeof saveQueue>[1]> = {}) =>
+    saveQueue(mockDb, {
+      items: [
+        { songId: 3, listPosition: 2 },
+        { songId: 1, listPosition: 0 },
+        { songId: 2, listPosition: 1 },
+      ],
+      index: 1,
+      positionMs: 42000,
+      shuffle: true,
+      repeat: 'all',
+      ...overrides,
+    });
+
+  test('playing a list saves it as the queue', async () => {
+    const player = await startPlayer();
+
+    await act(async () => player.current.play(songs, 2));
+    await frames();
+
+    await waitFor(async () => expect(await loadQueue(mockDb)).toMatchObject({ index: 2, shuffle: false, repeat: 'off' }));
+    expect(await savedTitles()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
+  });
+
+  test('opening the app brings the saved queue back paused at the saved place', async () => {
+    await saveSample();
+
+    const player = await startPlayer();
+    await waitFor(() => expect(player.current.current?.title).toBe('Afterglow'));
+    await frames();
+
+    expect(titles()).toEqual(['Coast', 'Afterglow', 'Bloom']);
+    expect(player.current.playing).toBe(false);
+    expect(mockPlaylist.seekTo).toHaveBeenCalledWith(42);
+    expect(player.current.shuffle).toBe(true);
+    expect(player.current.repeat).toBe('all');
+    expect(mockPlaylist.loop).toBe('all');
+  });
+
+  test('turning shuffle off after a restore goes back to the saved list order', async () => {
+    await saveSample();
+    const player = await startPlayer();
+    await waitFor(() => expect(player.current.current?.title).toBe('Afterglow'));
+    await frames();
+
+    await act(async () => player.current.setShuffle(false));
+    await frames();
+
+    expect(titles()).toEqual(['Afterglow', 'Bloom', 'Coast']);
+  });
+
+  test('a restored song is not recorded as played again', async () => {
+    await saveSample();
+    const player = await startPlayer();
+    await waitFor(() => expect(player.current.current?.title).toBe('Afterglow'));
+    await frames();
+
+    expect(await mockDb.getAllAsync('SELECT * FROM plays', [])).toEqual([]);
+  });
+
+  test('a song played before the saved queue loads wins', async () => {
+    await saveSample();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const getFirst = mockDb.getFirstAsync.bind(mockDb);
+    mockDb.getFirstAsync = (async (sql: string, params: never[]) => {
+      if (sql.includes('FROM queue_state')) await gate;
+      return getFirst(sql, params);
+    }) as Db['getFirstAsync'];
+    const player = await startPlayer();
+
+    await act(async () => player.current.play(songs, 4));
+    await act(async () => release());
+    await frames();
+
+    expect(player.current.current?.title).toBe('Ember');
+    expect(titles()).toEqual(['Afterglow', 'Bloom', 'Coast', 'Drift', 'Ember']);
+  });
+
+  test('pausing saves the position', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 1));
+    await frames();
+
+    mockPlaylist.currentTime = 61.5;
+    await act(async () => player.current.toggle());
+
+    await waitFor(async () => expect(await loadQueue(mockDb)).toMatchObject({ index: 1, positionMs: 61500 }));
+  });
+
+  test('a new song saves its place in the queue', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 1));
+    await frames();
+
+    await act(async () => player.current.next());
+
+    await waitFor(async () => expect(await loadQueue(mockDb)).toMatchObject({ index: 2 }));
+  });
+
+  test('going to the background saves the position', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 0));
+    await frames();
+
+    mockPlaylist.currentTime = 12;
+    const calls = jest.mocked(AppState.addEventListener).mock.calls;
+    const onChange = calls[calls.length - 1][1] as (state: AppStateStatus) => void;
+    await act(async () => onChange('background'));
+
+    await waitFor(async () => expect(await loadQueue(mockDb)).toMatchObject({ positionMs: 12000 }));
+  });
+
+  test('shuffle and repeat changes are saved', async () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 0));
+    await frames();
+
+    await act(async () => player.current.setShuffle(true));
+    await frames();
+    await act(async () => player.current.cycleRepeat());
+
+    await waitFor(async () => expect(await loadQueue(mockDb)).toMatchObject({ shuffle: true, repeat: 'all', index: 0 }));
+    expect(await savedTitles()).toEqual(titles());
+    jest.mocked(Math.random).mockRestore();
+  });
+
+  test('stopping clears the saved queue', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 0));
+    await frames();
+
+    await act(async () => player.current.stop());
+
+    await waitFor(async () => expect(await loadQueue(mockDb)).toBeNull());
+  });
 });

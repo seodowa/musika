@@ -11,9 +11,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { songPlayed } from '@/controllers/library';
 import { recordPlay } from '@/models/plays';
 import { listSongs, type SongRow } from '@/models/songs';
+import type { Repeat } from '@/models/queue';
 import type { LibrarySort } from '@/models/sort-key';
 
-export type Repeat = 'off' | 'all' | 'one';
+export type { Repeat };
 
 const NEXT_REPEAT: Record<Repeat, Repeat> = { off: 'all', all: 'one', one: 'off' };
 const LOOP_FOR: Record<Repeat, 'none' | 'all' | 'single'> = { off: 'none', all: 'all', one: 'single' };

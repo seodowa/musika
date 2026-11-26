@@ -4,6 +4,7 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-26
 
+- **Queue edits (Play next, Add to queue, drag, remove) save only the rows they change. The whole saved queue is rewritten only for a new queue and when shuffle is toggled. With shuffle off, a move changes the list order too; with shuffle on, only the play order, so turning shuffle off puts the song back in its list place.** Made by: user (per-edit saves, replacing the agent's whole-rewrite choice), agent (shuffle rule).
 - **The saved queue state also keeps the repeat mode, so Off / All songs / One song comes back with the queue.** Made by: agent.
 
 - **Back to one component and its test per run, as `AGENTS.md` says.** Replaces the 2026-11-20 permission to build several components per run. Commits still need the user's OK first. Made by: user.

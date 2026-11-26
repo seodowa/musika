@@ -1,5 +1,18 @@
 # Progress
 
+## 2026-11-26 · Queue model
+
+- Done: `src/models/queue.ts`:
+  - `saveQueue` replaces the whole saved queue in one transaction (songs in play order with their `listPosition`, current index, position, shuffle, repeat; 300 rows per statement; an empty queue clears it). Used for a new queue and shuffle toggles.
+  - Per-edit functions that touch only the rows that move (user's choice over rewriting the whole queue each edit): `insertQueueSong(songId, index, listIndex)`, `moveQueueItem(from, to)` (also moves the list order when shuffle is off), `removeQueueItem(index)`. Item ids stay the same, so the current song stays current.
+  - `saveQueuePlace` (current index and position), `saveRepeat`, and `loadQueue` (songs with details and list positions in play order, plus settings, or `null`).
+  - Indexes are ranks in row order, so gaps left by deleted songs don't matter. `Repeat` moved here; `src/controllers/player.tsx` re-exports it.
+  - Test `models/queue.test.ts` (18, real SQLite): round trip, a song twice, replace, clear, 1200 songs, place and repeat updates, deleted songs, insert in both orders and at the end, insert before current, moves with shuffle off and on, a move across a gap, remove.
+- Verified: `npm test` 350 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: nothing calls it yet. Indexes from the player aren't range-checked (a move to a rank past the end does nothing). If the current song is deleted between sessions, the restored queue starts at its first song rather than the one after.
+- Next: the player saves the queue and restores it paused on app open (step 3).
+- Blocked on: nothing.
+
 ## 2026-11-26 · Queue tables (migration 3)
 
 - Done: `src/models/migrations.ts` `V3_QUEUE`: `queue_items` (own `id`, `song_id … ON DELETE CASCADE`, `position` = play order, `list_position` = order with shuffle off) and `queue_state` (one row: `current_item_id … ON DELETE SET NULL`, `position_ms`, `shuffle`, `repeat`). Positions are indexed, not `UNIQUE`, so renumbering rows in one `UPDATE` can't trip a uniqueness check. Tests in `models/migrations.test.ts`: deleting a song empties its queue rows and clears it as current, a song can be queued twice, the state is one row with a known repeat mode; the version 2 test now migrates to version 2 only.

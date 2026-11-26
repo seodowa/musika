@@ -283,6 +283,23 @@ function usePlayerState() {
     [db, playlist, loading, skipFrom, queue, list, index, save],
   );
 
+  const moveInQueue = useCallback(
+    (from: number, to: number) => {
+      const item = queue[from];
+      if (loading || skipFrom !== null || from === to || from <= index || to <= index || !item || !queue[to]) return false;
+      const order = queue.filter((_, i) => i !== from);
+      order.splice(to, 0, item);
+      lastNext.current = null;
+      playlist.remove(from);
+      playlist.insert(source(item), to);
+      setQueue(order);
+      if (!shuffle) setList(order);
+      save(() => moveQueueItem(db, from, to));
+      return true;
+    },
+    [db, playlist, loading, skipFrom, queue, index, shuffle, save],
+  );
+
   const cycleRepeat = useCallback(() => {
     const next = NEXT_REPEAT[repeat];
     setLoop(playlist, next);
@@ -385,6 +402,7 @@ function usePlayerState() {
       index,
       jumpTo,
       removeFromQueue,
+      moveInQueue,
     }),
     [
       current,
@@ -407,6 +425,7 @@ function usePlayerState() {
       index,
       jumpTo,
       removeFromQueue,
+      moveInQueue,
     ],
   );
   const progress = useMemo(() => ({ position: status.currentTime, duration: status.duration }), [status.currentTime, status.duration]);

@@ -2,7 +2,7 @@ import { beforeEach, expect, jest, test } from '@jest/globals';
 import { fireEvent, userEvent } from '@testing-library/react-native';
 import { Slot } from 'expo-router';
 import { useEffect } from 'react';
-import { Alert, type AlertButton } from 'react-native';
+import { AccessibilityInfo, Alert, type AlertButton } from 'react-native';
 import { act, renderRouter, screen } from 'expo-router/testing-library';
 
 import { fakeAudio } from '../../../jest/fake-audio';
@@ -16,6 +16,18 @@ import type { SongRow } from '@/models/songs';
 let mockDb: Db;
 
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
+jest.mock('@/components/reorder-row', () => {
+  const { Pressable, View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    ReorderRow: ({ testID, onMove, children }: { testID: string; onMove: (steps: number) => unknown; children: React.ReactNode }) => (
+      <View>
+        {children}
+        <Pressable testID={`${testID}-up`} onPress={() => onMove(-1)} />
+        <Pressable testID={`${testID}-down`} onPress={() => onMove(1)} />
+      </View>
+    ),
+  };
+});
 jest.mock('@/components/swipe-away', () => {
   const { Pressable, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
@@ -167,4 +179,45 @@ test('Clear queue asks first, then stops playback and empties the queue', async 
 
   expect(screen.getByText('Nothing in the queue')).toBeTruthy();
   alert.mockRestore();
+});
+
+const queuedLetters = () => player.queue.map((song) => song.title[0]).join('');
+
+test('dragging an upcoming song moves it; played and current songs have no handle', async () => {
+  await openQueue();
+  await playFrom(0);
+
+  expect(screen.queryByTestId('queue-drag-0-down')).toBeNull();
+  await fireEvent.press(screen.getByTestId('queue-drag-1-down'));
+
+  expect(queuedLetters()).toBe('ACB');
+});
+
+test('Move up and Move down move upcoming songs for screen readers, within the upcoming songs', async () => {
+  await openQueue();
+  await playFrom(0);
+  const row = (name: RegExp) => screen.getByRole('button', { name });
+  const actionNames = (name: RegExp) => row(name).props.accessibilityActions.map((a: { name: string }) => a.name);
+
+  expect(actionNames(/^Bloom,/)).toEqual(['moveDown', 'remove']);
+  expect(actionNames(/^Coast,/)).toEqual(['moveUp', 'remove']);
+
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+  await fireEvent(row(/^Coast,/), 'accessibilityAction', { nativeEvent: { actionName: 'moveUp' } });
+
+  expect(queuedLetters()).toBe('ACB');
+  expect(announce).toHaveBeenCalledWith('Moved Coast up');
+  announce.mockRestore();
+});
+
+test('dragging the first upcoming song up past the current one leaves everything in place, quietly', async () => {
+  await openQueue();
+  await playFrom(0);
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+
+  await fireEvent.press(screen.getByTestId('queue-drag-1-up'));
+
+  expect(queuedLetters()).toBe('ABC');
+  expect(announce).not.toHaveBeenCalled();
+  announce.mockRestore();
 });

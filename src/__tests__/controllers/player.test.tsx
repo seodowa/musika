@@ -858,3 +858,71 @@ describe('removing from the queue', () => {
     expect(order()).toBe('ACEB');
   });
 });
+
+describe('moving in the queue', () => {
+  const order = () => titles().map((title) => title[0]).join('');
+  const saved = async () => (await loadQueue(mockDb))?.items.map((item) => item.title[0]).join('');
+
+  test('moves an upcoming song down or up, in the player and the saved queue', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 0));
+    await frames();
+
+    await act(async () => expect(player.current.moveInQueue(1, 3)).toBe(true));
+    expect(order()).toBe('ACDBE');
+    await act(async () => expect(player.current.moveInQueue(4, 1)).toBe(true));
+    expect(order()).toBe('AECDB');
+
+    expect(player.current.queue.map((song) => song.title[0]).join('')).toBe('AECDB');
+    expect(player.current.current?.title).toBe('Afterglow');
+    await waitFor(async () => expect(await saved()).toBe('AECDB'));
+  });
+
+  test('only moves among the upcoming songs', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 2));
+    await frames();
+
+    await act(async () => expect(player.current.moveInQueue(3, 2)).toBe(false));
+    await act(async () => expect(player.current.moveInQueue(2, 4)).toBe(false));
+    await act(async () => expect(player.current.moveInQueue(3, 5)).toBe(false));
+    await act(async () => expect(player.current.moveInQueue(3, 3)).toBe(false));
+
+    expect(order()).toBe('ABCDE');
+  });
+
+  test('waits while the queue is loading', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 0));
+
+    await act(async () => expect(player.current.moveInQueue(1, 2)).toBe(false));
+  });
+
+  test('with shuffle off, a move also changes the unshuffled order', async () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 0));
+    await frames();
+
+    await act(async () => player.current.moveInQueue(4, 1));
+    await act(async () => player.current.setShuffle(true));
+    await frames();
+    await act(async () => player.current.setShuffle(false));
+    await frames();
+
+    expect(order()).toBe('AEBCD');
+    jest.mocked(Math.random).mockRestore();
+  });
+
+  test('after a move, play next goes right after the current song', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play([songs[0], songs[1], songs[2]], 0));
+    await frames();
+    await act(async () => player.current.playNext(songs[3]));
+
+    await act(async () => player.current.moveInQueue(1, 3));
+    await act(async () => player.current.playNext(songs[4]));
+
+    expect(order()).toBe('AEBCD');
+  });
+});

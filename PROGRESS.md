@@ -1,5 +1,18 @@
 # Progress
 
+## 2026-11-26 · Drag to reorder the queue
+
+- Done:
+  - `src/controllers/player.tsx`: `moveInQueue(from, to)` moves an upcoming song to another upcoming place: removed and inserted again in the native playlist (never the current song, so playback isn't touched), reordered in the app queue, also in the unshuffled list when shuffle is off, and saved (`moveQueueItem`). It refuses (returns `false`) the current and played places, no-op moves, and while a queue is loading or a skip is landing. A move forgets the last Play next song, so the next Play next goes right after the current song.
+  - `src/components/reorder-row.tsx` (`ReorderRow`): a 44 dp drag handle (two muted lines) beside the row, built on react-native-gesture-handler and Reanimated with no new dependency. While dragging, the row follows the finger (raised above its neighbours); on release it reports how many rows it passed (`round(drag / (row height + gap))`; the height comes from `onLayout`, always attached). Other rows don't make room while dragging; the list reorders on release. The handle is hidden from screen readers.
+  - `src/app/queue.tsx`: upcoming rows get the handle (inside the swipe) and "Move up" / "Move down" screen reader actions where a move is possible (not above the first upcoming song or below the last). A drag past the ends stops at the first or last upcoming place. A refused move shows the busy message.
+  - After review: a drag that clamps back to its own place does nothing and says nothing (it showed the busy message); the dragged row's FlashList cell is raised (`CellRendererComponent` with `zIndex` and Android `elevation`, from a `Dragging` context set by `onDrag`), since `zIndex` inside a cell can't lift it over the neighbouring cells; the row stays where it was dropped until the list reorders (reset when its `place` changes) and slides back for a short drag or a refused move; the handle's pan fails on sideways movement so a swipe that starts on it still swipes; Move up / Move down announce "Moved <title> up/down".
+  - Tests: 5 in `controllers/player.test.tsx`, `components/reorder-row.test.tsx` (8: down by rows passed, up, short drag stays, handle hidden from screen readers, latest `onMove`, drag start and end reported, slide back on a short drag or refused move, stays after an accepted move), 3 in `app/queue.test.tsx` (handle wiring on upcoming rows only, Move up/down actions with the announcement, a clamped no-op drag stays quiet — checked to fail without the fix).
+- Verified: `npm test` 425 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: not tried on the phone: whether the handle's vertical drag wins over the list's scroll, whether the raised cell draws over its neighbours on Android (the `Cell` renderer isn't covered by a test), and the feel without neighbours moving aside. The screen test replaces `ReorderRow` with a stand-in, as with `SwipeAway`. Moves, like removals, work from the last render's queue.
+- Next: a queued song whose file is gone (step 9).
+- Blocked on: nothing.
+
 ## 2026-11-26 · Swipe to remove and Clear queue
 
 - Done:

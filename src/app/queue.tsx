@@ -1,9 +1,10 @@
 import { FlashList, type FlashListRef, type ListRenderItemInfo } from '@shopify/flash-list';
 import { useIsFocused } from 'expo-router';
-import { useCallback, useEffect, useEffectEvent, useRef } from 'react';
+import { createContext, useCallback, useContext, useEffect, useEffectEvent, useRef, useState, type ComponentProps } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
-import { LibraryRow } from '@/components/library-row';
+import { LibraryRow, type RowAction } from '@/components/library-row';
+import { ReorderRow } from '@/components/reorder-row';
 import { SCREEN_GUTTER, Screen, useBottomBarSpace } from '@/components/screen';
 import { BUSY, tell } from '@/components/song-actions';
 import { SwipeAway } from '@/components/swipe-away';
@@ -20,10 +21,18 @@ const keyOf = (song: SongRow) => {
   return key;
 };
 
+const Dragging = createContext<number | null>(null);
+
+function Cell({ index, style, ...props }: ComponentProps<typeof View> & { index: number }) {
+  const raised = useContext(Dragging) === index;
+  return <View {...props} style={[style, raised && styles.raised]} />;
+}
+
 export default function QueueScreen() {
-  const { queue, index, jumpTo, removeFromQueue, stop } = usePlayer();
+  const { queue, index, jumpTo, removeFromQueue, moveInQueue, stop } = usePlayer();
   const bottomBars = useBottomBarSpace();
   const list = useRef<FlashListRef<SongRow>>(null);
+  const [dragging, setDragging] = useState<number | null>(null);
 
   const scrollToCurrent = useEffectEvent(() => {
     if (queue[index]) list.current?.scrollToIndex({ index, animated: false });
@@ -42,9 +51,30 @@ export default function QueueScreen() {
     [removeFromQueue],
   );
 
+  const move = useCallback(
+    (from: number, to: number) => {
+      if (from === to) return false;
+      const moved = moveInQueue(from, to);
+      if (!moved) tell(BUSY);
+      return moved;
+    },
+    [moveInQueue],
+  );
+
+  const moveAnnounced = useCallback(
+    (from: number, to: number, title: string) => {
+      if (move(from, to)) tell(`Moved ${title} ${to < from ? 'up' : 'down'}`);
+    },
+    [move],
+  );
+
   const renderItem = useCallback(
     ({ item, index: at }: ListRenderItemInfo<SongRow>) => {
       const upcoming = at > index;
+      const actions: RowAction[] = [];
+      if (upcoming && at - 1 > index) actions.push({ name: 'moveUp', label: 'Move up', run: () => moveAnnounced(at, at - 1, item.title) });
+      if (upcoming && at + 1 < queue.length) actions.push({ name: 'moveDown', label: 'Move down', run: () => moveAnnounced(at, at + 1, item.title) });
+      if (upcoming) actions.push({ name: 'remove', label: 'Remove from queue', run: () => remove(at) });
       const row = (
         <LibraryRow
           title={item.title}
@@ -52,17 +82,24 @@ export default function QueueScreen() {
           artworkPath={item.artworkPath}
           state={at < index ? 'played' : at === index ? 'current' : undefined}
           onPress={() => jumpTo(at)}
-          actions={upcoming ? [{ name: 'remove', label: 'Remove from queue', run: () => remove(at) }] : undefined}
+          actions={upcoming ? actions : undefined}
         />
       );
       if (!upcoming) return row;
       return (
         <SwipeAway key={keyOf(item)} testID={`queue-swipe-${at}`} onAway={() => remove(at)}>
-          {row}
+          <ReorderRow
+            testID={`queue-drag-${at}`}
+            place={at}
+            gap={Space.xs}
+            onDrag={(on) => setDragging(on ? at : null)}
+            onMove={(steps) => move(at, Math.min(Math.max(at + steps, index + 1), queue.length - 1))}>
+            {row}
+          </ReorderRow>
         </SwipeAway>
       );
     },
-    [index, jumpTo, remove],
+    [queue.length, index, jumpTo, remove, move, moveAnnounced],
   );
 
   const confirmClear = () =>
@@ -81,25 +118,28 @@ export default function QueueScreen() {
           </Touchable>
         )
       }>
-      <FlashList
-        ref={list}
-        testID="queue-list"
-        data={queue}
-        extraData={index}
-        keyExtractor={keyOf}
-        renderItem={renderItem}
-        initialScrollIndex={queue.length > 0 ? index : undefined}
-        ListEmptyComponent={
-          <View style={styles.message}>
-            <Text style={styles.messageTitle}>Nothing in the queue</Text>
-            <Text style={styles.messageHint}>Songs you play, or add with Play next and Add to queue, will appear here.</Text>
-          </View>
-        }
-        ItemSeparatorComponent={Separator}
-        showsVerticalScrollIndicator={false}
-        style={styles.list}
-        contentContainerStyle={[styles.listContent, { paddingBottom: Space.xl + bottomBars }]}
-      />
+      <Dragging.Provider value={dragging}>
+        <FlashList
+          ref={list}
+          CellRendererComponent={Cell}
+          testID="queue-list"
+          data={queue}
+          extraData={index}
+          keyExtractor={keyOf}
+          renderItem={renderItem}
+          initialScrollIndex={queue.length > 0 ? index : undefined}
+          ListEmptyComponent={
+            <View style={styles.message}>
+              <Text style={styles.messageTitle}>Nothing in the queue</Text>
+              <Text style={styles.messageHint}>Songs you play, or add with Play next and Add to queue, will appear here.</Text>
+            </View>
+          }
+          ItemSeparatorComponent={Separator}
+          showsVerticalScrollIndicator={false}
+          style={styles.list}
+          contentContainerStyle={[styles.listContent, { paddingBottom: Space.xl + bottomBars }]}
+        />
+      </Dragging.Provider>
     </Screen>
   );
 }
@@ -110,6 +150,7 @@ const styles = StyleSheet.create({
   list: { marginHorizontal: -SCREEN_GUTTER },
   listContent: { paddingHorizontal: SCREEN_GUTTER, paddingTop: Space.md },
   separator: { height: Space.xs },
+  raised: { zIndex: 1, elevation: 4 },
   message: { gap: Space.sm, paddingVertical: Space.xl },
   messageTitle: { ...Type.bodyStrong, color: Palette.text },
   messageHint: { ...Type.body, color: Palette.textMuted },

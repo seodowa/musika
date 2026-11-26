@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { BottomSheet, SheetOption } from '@/components/bottom-sheet';
 import { Touchable } from '@/components/touchable';
-import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
+import { MinTouchTarget, Palette, Radius } from '@/constants/design';
 
 type Props<T extends string> = {
   options: readonly T[];
@@ -14,7 +14,6 @@ type Props<T extends string> = {
 
 export function SortButton<T extends string>({ options, selected, onSelect }: Props<T>) {
   const [open, setOpen] = useState(false);
-  const insets = useSafeAreaInsets();
   const close = () => setOpen(false);
 
   return (
@@ -40,55 +39,43 @@ export function SortButton<T extends string>({ options, selected, onSelect }: Pr
         </Svg>
       </Touchable>
 
-      <Modal visible={open} transparent animationType="fade" statusBarTranslucent onRequestClose={close}>
-        <View style={styles.overlay}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Close sort menu"
-            onPress={close}
-            style={StyleSheet.absoluteFill}
-          />
-          <View style={[styles.sheet, { paddingBottom: insets.bottom + Space.xl }]}>
-            <Text accessibilityRole="header" style={styles.title}>
-              Sort by
-            </Text>
-            <View accessibilityRole="radiogroup" accessibilityLabel="Sort by">
-              {options.map((option) => {
-                const on = option === selected;
-                return (
-                  <Touchable
-                    key={option}
-                    tone="surface"
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: on }}
-                    onPress={() => {
-                      onSelect(option);
-                      close();
-                    }}
-                    style={styles.option}>
-                    <Text style={[styles.optionText, on && styles.optionTextOn]}>{option}</Text>
-                    {on && (
-                      <Svg
-                        width={20}
-                        height={20}
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke={Palette.accent}
-                        strokeWidth={2.5}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden
-                        focusable={false}>
-                        <Path d="M5 12l5 5L20 7" />
-                      </Svg>
-                    )}
-                  </Touchable>
-                );
-              })}
-            </View>
-          </View>
+      <BottomSheet visible={open} title="Sort by" closeLabel="Close sort menu" onClose={close}>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Sort by">
+          {options.map((option) => {
+            const on = option === selected;
+            return (
+              <SheetOption
+                key={option}
+                label={option}
+                role="radio"
+                state={{ checked: on }}
+                strong={on}
+                onPress={() => {
+                  onSelect(option);
+                  close();
+                }}
+                trailing={
+                  on && (
+                    <Svg
+                      width={20}
+                      height={20}
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke={Palette.accent}
+                      strokeWidth={2.5}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden
+                      focusable={false}>
+                      <Path d="M5 12l5 5L20 7" />
+                    </Svg>
+                  )
+                }
+              />
+            );
+          })}
         </View>
-      </Modal>
+      </BottomSheet>
     </>
   );
 }
@@ -102,25 +89,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(13, 19, 33, 0.7)' },
-  sheet: {
-    backgroundColor: Palette.surface,
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
-    paddingTop: Space.xl,
-    paddingHorizontal: Space.xl,
-    gap: Space.sm,
-  },
-  title: { ...Type.heading, color: Palette.text },
-  option: {
-    minHeight: 52,
-    marginHorizontal: -Space.sm,
-    paddingHorizontal: Space.sm,
-    borderRadius: Radius.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  optionText: { ...Type.body, color: Palette.text },
-  optionTextOn: { ...Type.bodyStrong },
 });

@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-26 · Shared bottom sheet
+
+- Done: `src/components/bottom-sheet.tsx`: `BottomSheet` (modal with dimmed backdrop that closes on tap, heading up to two lines, safe-area padding) and `SheetOption` (52 dp row with a role, state and optional trailing icon), taken out of `src/components/sort-button.tsx`, which now uses them with no change in behaviour. Refactor only, so the song actions sheet can reuse it. Test `components/bottom-sheet.test.tsx` (3); the 4 `sort-button` tests pass unchanged.
+- Verified: `npm test` 378 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: nothing new on screen.
+- Next: the song actions sheet, the "More options" button and long press on song rows (step 5).
+- Blocked on: nothing.
+
 ## 2026-11-26 · Play next and Add to queue in the player
 
 - Done: `src/controllers/player.tsx`: `playNext(song)` and `addToQueue(song)` return `'queued'`, `'alreadyQueued'` or `'busy'`.

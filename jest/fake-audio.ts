@@ -16,7 +16,7 @@ export class FakePlaylist {
   get trackCount() {
     return this.sources.length;
   }
-  listeners = new Set<() => void>();
+  listeners = new Set<(extra?: object) => void>();
   setActiveForLockScreen = jest.fn();
   updateLockScreenMetadata = jest.fn();
   clear = jest.fn(() => {
@@ -62,18 +62,23 @@ export class FakePlaylist {
     if (this.currentIndex > 0) this.currentIndex--;
     this.emit();
   }
-  addListener(_event: string, callback: (status: ReturnType<typeof snapshot>) => void) {
-    const listener = () => callback(snapshot(this));
+  addListener(_event: string, callback: (status: ReturnType<typeof snapshot> & { error?: { code: number; message: string } }) => void) {
+    const listener = (extra?: object) => callback({ ...snapshot(this), ...extra });
     this.listeners.add(listener);
     return { remove: () => this.listeners.delete(listener) };
+  }
+  failToOpen(code = 2005) {
+    this.playing = false;
+    this.isLoaded = false;
+    this.emit({ error: { code, message: 'Source error' } });
   }
   stopFromSystem() {
     this.playing = false;
     this.isLoaded = false;
     this.emit();
   }
-  emit() {
-    this.listeners.forEach((listener) => listener());
+  emit(extra?: object) {
+    this.listeners.forEach((listener) => listener(extra));
   }
 }
 

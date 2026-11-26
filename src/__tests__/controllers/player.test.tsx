@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { requestNotificationPermissionsAsync, setAudioModeAsync } from 'expo-audio';
 import type { ReactNode } from 'react';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AccessibilityInfo, AppState, type AppStateStatus } from 'react-native';
 
 import { fakeAudio, type FakePlaylist } from '../../../jest/fake-audio';
 import { openMemoryDb } from '../../../jest/node-sqlite';
@@ -924,5 +924,144 @@ describe('moving in the queue', () => {
     await act(async () => player.current.playNext(songs[4]));
 
     expect(order()).toBe('AEBCD');
+  });
+});
+
+describe('a song whose file is missing', () => {
+  const playing = () => fakeAudio.latest!;
+  const order = () =>
+    playing()
+      .sources.map((s) => s.uri.split('/').pop()!.replace('.mp3', '')[0])
+      .join('');
+
+  test('is taken out of the queue, said, and the next song plays on a fresh player', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 1));
+    await frames();
+    const before = playing();
+
+    await act(async () => before.failToOpen());
+    await act(async () => before.emit());
+    await frames();
+
+    expect(playing()).not.toBe(before);
+    expect(order()).toBe('ACDE');
+    expect(player.current.current?.title).toBe('Coast');
+    expect(playing().playing).toBe(true);
+    expect(announce).toHaveBeenCalledWith('Bloom couldn’t be found and was skipped');
+    await waitFor(async () => expect((await loadQueue(mockDb))?.items.map((item) => item.title[0]).join('')).toBe('ACDE'));
+    expect(await mockDb.getAllAsync('SELECT id FROM songs WHERE id = 2', [])).toEqual([{ id: 2 }]);
+    announce.mockRestore();
+  });
+
+  test('every copy of it leaves the queue', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play([songs[0], songs[1], songs[2]], 1));
+    await frames();
+    await act(async () => player.current.addToQueue(songs[1]));
+    expect(order()).toBe('ABCB');
+
+    await act(async () => playing().failToOpen());
+    await frames();
+
+    expect(order()).toBe('AC');
+    expect(player.current.current?.title).toBe('Coast');
+    expect(player.current.index).toBe(1);
+  });
+
+  test('the last song missing with Repeat off stops playback', async () => {
+    jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const player = await startPlayer();
+    await act(async () => player.current.play([songs[0], songs[1]], 1));
+    await frames();
+
+    await act(async () => playing().failToOpen());
+    await frames();
+
+    expect(player.current.current).toBeNull();
+    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith('Bloom couldn’t be found and was skipped');
+    await waitFor(async () => expect(await loadQueue(mockDb)).toBeNull());
+    jest.mocked(AccessibilityInfo.announceForAccessibility).mockRestore();
+  });
+
+  test('found on reaching it by Next, the right song is skipped', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 0));
+    await frames();
+
+    await act(async () => {
+      playing().next();
+      playing().failToOpen();
+    });
+    await frames();
+
+    expect(order()).toBe('ACDE');
+    expect(player.current.current?.title).toBe('Coast');
+  });
+
+  test('with Repeat all, a missing last song wraps to the first', async () => {
+    jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const player = await startPlayer();
+    await act(async () => player.current.cycleRepeat());
+    await act(async () => player.current.play([songs[0], songs[1], songs[2]], 2));
+    await frames();
+
+    await act(async () => playing().failToOpen());
+    await frames();
+
+    expect(order()).toBe('AB');
+    expect(player.current.current?.title).toBe('Afterglow');
+    jest.mocked(AccessibilityInfo.announceForAccessibility).mockRestore();
+  });
+
+  test('in a restored queue, it is skipped without starting playback', async () => {
+    jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    await saveQueue(mockDb, {
+      items: [1, 2, 3].map((songId, i) => ({ songId, listPosition: i })),
+      index: 0,
+      positionMs: 0,
+      shuffle: false,
+      repeat: 'off',
+    });
+    const player = await startPlayer();
+    await waitFor(() => expect(player.current.current?.title).toBe('Afterglow'));
+    await frames();
+
+    await act(async () => playing().failToOpen());
+    await frames();
+
+    expect(order()).toBe('BC');
+    expect(player.current.current?.title).toBe('Bloom');
+    expect(playing().playing).toBe(false);
+    jest.mocked(AccessibilityInfo.announceForAccessibility).mockRestore();
+  });
+
+  test('a paused song that turns out missing skips without starting playback', async () => {
+    jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 0));
+    await frames();
+    await act(async () => player.current.toggle());
+
+    await act(async () => {
+      playing().next();
+      playing().failToOpen();
+    });
+    await frames();
+
+    expect(player.current.current?.title).toBe('Coast');
+    expect(playing().playing).toBe(false);
+    jest.mocked(AccessibilityInfo.announceForAccessibility).mockRestore();
+  });
+
+  test('other playback errors still stop playback', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 1));
+    await frames();
+
+    await act(async () => playing().failToOpen(1000));
+
+    expect(player.current.current).toBeNull();
   });
 });

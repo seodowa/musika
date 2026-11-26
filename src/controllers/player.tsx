@@ -7,9 +7,10 @@ import {
   type AudioPlaylist,
 } from 'expo-audio';
 import { useSQLiteContext } from 'expo-sqlite';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
+import { tell } from '@/controllers/announce';
 import { songPlayed } from '@/controllers/library';
 import { recordPlay } from '@/models/plays';
 import { listSongs, type SongRow } from '@/models/songs';
@@ -49,6 +50,10 @@ const metadata = (song: SongRow): AudioMetadata => ({
   albumTitle: song.albumTitle ?? undefined,
   artworkUrl: song.artworkPath ?? undefined
 });
+const FILE_NOT_FOUND = 2005;
+type Reload = { items: SongRow[]; list: SongRow[]; index: number; positionMs: number; play: boolean };
+type StatusWithError = { currentIndex: number; trackCount: number; error?: { code?: number } };
+
 const setLoop = (playlist: AudioPlaylist, repeat: Repeat) => {
   playlist.loop = LOOP_FOR[repeat];
 };
@@ -70,6 +75,8 @@ function usePlayerState() {
   const restoring = useRef(true);
   const unplayed = useRef<SongRow | null>(null);
   const lastNext = useRef<SongRow | null>(null);
+  const pendingReload = useRef<Reload | null>(null);
+  const wantsToPlay = useRef(false);
   const writes = useRef<Promise<unknown>>(Promise.resolve());
   const save = useCallback((work: () => Promise<unknown>) => {
     writes.current = writes.current.then(work).catch((error) => console.warn('Couldn’t save the queue', error));
@@ -156,6 +163,7 @@ function usePlayerState() {
       playlist.clear();
       playlist.add(source(start));
       playlist.play();
+      wantsToPlay.current = true;
       setList(songs);
       setQueue(order);
       setIndex(at);
@@ -205,6 +213,7 @@ function usePlayerState() {
       restoring.current = false;
       lastNext.current = null;
       unplayed.current = item;
+      wantsToPlay.current = false;
       fillRun.current++;
       playlist.clear();
       playlist.add(source(item));
@@ -310,6 +319,7 @@ function usePlayerState() {
   const stop = useCallback(() => {
     restoring.current = false;
     lastNext.current = null;
+    wantsToPlay.current = false;
     fillRun.current++;
     playlist.pause();
     if (lockScreenActive.current) playlist.setActiveForLockScreen(false);
@@ -324,35 +334,83 @@ function usePlayerState() {
     save(() => saveQueue(db, { items: [], index: 0, positionMs: 0, shuffle: false, repeat: 'off' }));
   }, [db, playlist, save]);
 
+  const load = useCallback(
+    (next: Reload) => {
+      playlist.add(source(next.items[next.index]));
+      if (next.positionMs > 0) playlist.seekTo(next.positionMs / 1000).catch(() => {});
+      if (next.play) playlist.play();
+      wantsToPlay.current = next.play;
+      setList(next.list);
+      setQueue(next.items);
+      setIndex(next.index);
+      fillInFrames(queueAround(next.items, next.index));
+    },
+    [playlist, fillInFrames, queueAround],
+  );
+
   useEffect(() => {
+    const reload = pendingReload.current;
+    if (reload) {
+      pendingReload.current = null;
+      load(reload);
+      return;
+    }
     loadQueue(db).then((saved) => {
       if (!saved || !restoring.current) return;
       restoring.current = false;
-      const start = saved.items[saved.index];
-      unplayed.current = start;
+      unplayed.current = saved.items[saved.index];
       setLoop(playlist, saved.repeat);
-      playlist.add(source(start));
-      playlist.seekTo(saved.positionMs / 1000).catch(() => {});
       setShuffleFlag(saved.shuffle);
       setRepeat(saved.repeat);
-      setList([...saved.items].sort((a, b) => a.listPosition - b.listPosition));
-      setQueue(saved.items);
-      setIndex(saved.index);
-      fillInFrames(queueAround(saved.items, saved.index));
+      const sorted = [...saved.items].sort((a, b) => a.listPosition - b.listPosition);
+      load({ items: saved.items, list: sorted, index: saved.index, positionMs: saved.positionMs, play: false });
     }, () => {});
-  }, [db, playlist, fillInFrames, queueAround]);
+  }, [db, playlist, load]);
+
+  const skipMissing = useEffectEvent((update: StatusWithError) => {
+    const failed = update.trackCount === queue.length ? update.currentIndex : index;
+    const missing = queue[failed];
+    if (!missing) return stop();
+    const kept = (song: SongRow) => song.id !== missing.id;
+    const items = queue.filter(kept);
+    const nextList = list.filter(kept);
+    let at = queue.slice(0, failed).filter(kept).length;
+    if (at >= items.length) at = repeat === 'all' && items.length > 0 ? 0 : -1;
+    tell(`${missing.title} couldn’t be found and was skipped`);
+    if (at < 0) return stop();
+    fillRun.current++;
+    if (lockScreenActive.current) playlist.setActiveForLockScreen(false);
+    lockScreenActive.current = false;
+    lastNext.current = null;
+    pendingReload.current = { items, list: nextList, index: at, positionMs: 0, play: wantsToPlay.current };
+    setLoading(true);
+    setSkipFrom(null);
+    setStatusIndex(0);
+    setSession((count) => count + 1);
+    save(() => saveQueue(db, { items: entries(items, nextList), index: at, positionMs: 0, shuffle, repeat }));
+  });
 
   useEffect(() => {
     let stopped = false;
     const subscription = playlist.addListener('playlistStatusUpdate', (update) => {
-      if (stopped || update.trackCount === 0 || update.isLoaded || update.isBuffering) return;
+      if (stopped) return;
+      if ((update as StatusWithError).error?.code === FILE_NOT_FOUND) {
+        stopped = true;
+        skipMissing(update);
+        return;
+      }
+      if (update.trackCount === 0 || update.isLoaded || update.isBuffering) return;
       stopped = true;
       stop();
     });
     return () => subscription.remove();
   }, [playlist, stop]);
 
-  const toggle = useCallback(() => (playlist.playing ? playlist.pause() : playlist.play()), [playlist]);
+  const toggle = useCallback(() => {
+    wantsToPlay.current = !playlist.playing;
+    if (wantsToPlay.current) playlist.play();
+    else playlist.pause();
+  }, [playlist]);
   const canSkip = !loading && skipFrom === null;
   const skip = useCallback(
     (step: 1 | -1) => {
@@ -373,6 +431,7 @@ function usePlayerState() {
         playlist.skipTo(at);
       }
       playlist.play();
+      wantsToPlay.current = true;
     },
     [playlist, canSkip, queue, index, status.currentIndex],
   );

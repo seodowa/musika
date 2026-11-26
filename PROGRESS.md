@@ -1,5 +1,19 @@
 # Progress
 
+## 2026-11-26 · A queued song whose file is missing
+
+- Decided first (user, after the agent raised a conflict with the 2026-11-23 SD-card rule): a missing file only leaves the queue, never the library; files aren't checked on restore. See `DECISIONS.md`.
+- Done:
+  - `src/controllers/player.tsx`: a status update with Media3's file-not-found error (`2005`) no longer stops playback. Every copy of the current song leaves the queue, "<title> couldn’t be found and was skipped" is said, and playback continues from the next song on a fresh native playlist (an ExoPlayer that hit an error stays idle, and expo-audio only prepares a playlist when it is created). If nothing is left (or the last song is missing with Repeat off), playback stops. The saved queue is rewritten. Other errors still stop playback, as before. The restore and this reload share one loader (`load`), run when the new playlist is created.
+  - `src/controllers/announce.ts`: `tell` and `BUSY` moved here from `src/components/song-actions.tsx` so the player controller can use them without importing a view; `song-actions.tsx` and `src/app/queue.tsx` import them from here.
+  - `jest/fake-audio.ts`: `failToOpen(code)` reports a playback error like the native playlist (status plus `error: { code, message }`).
+  - After review: the missing song is taken from the error's own `currentIndex` once the queue has fully loaded (the app's last-rendered index can lag right after a track change); playback after the skip continues only if it was meant to be playing (`wantsToPlay`, set by play, a jump or the play button, cleared by pause, stop, a restore or a paused one-song queue), so a missing file in a restored queue doesn't start playback.
+  - Tests: 8 in `controllers/player.test.tsx` (skipped and continues on a fresh player with the library untouched, and a later idle status doesn't stop it; every copy leaves; reached by Next, the right song is skipped (checked to fail without the fix); Repeat all wraps; a restored queue stays paused; a paused song stays paused; the last song missing stops with the message; other errors still stop).
+- Verified: `npm test` 433 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: not checked on the phone. That Media3 sends the error status before an idle status without the error (otherwise the old stop path would win) and that a missing `content://` file gives `2005` (not, say, `2006` no permission) are from reading Media3, not observed. While a queue is still loading the app's index is used, which is the chosen song, the one playing. A pause made from the notification or a headset isn't seen by `wantsToPlay`, so a missing song reached that way would resume playback. Skipping a missing song in a restored or paused queue records a play in Recently played for the next song although it didn't play (fix: move `unplayed` to it when not playing).
+- Next: try the whole queue on the phone (restore, Play next / Add to queue, Queue page swipe and drag, a deleted file), after rebuilding the dev client.
+- Blocked on: nothing.
+
 ## 2026-11-26 · Drag to reorder the queue
 
 - Done:

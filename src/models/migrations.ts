@@ -102,7 +102,26 @@ DROP TABLE albums;
 ALTER TABLE albums_v2 RENAME TO albums;
 `;
 
-export const MIGRATIONS: readonly string[] = [V1_LIBRARY, V2_ALBUMS_BY_TITLE];
+const V3_QUEUE = `
+CREATE TABLE queue_items (
+  id INTEGER PRIMARY KEY,
+  song_id INTEGER NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  list_position INTEGER NOT NULL
+);
+CREATE INDEX queue_items_position ON queue_items(position);
+CREATE INDEX queue_items_song ON queue_items(song_id);
+
+CREATE TABLE queue_state (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  current_item_id INTEGER REFERENCES queue_items(id) ON DELETE SET NULL,
+  position_ms INTEGER NOT NULL,
+  shuffle INTEGER NOT NULL CHECK (shuffle IN (0, 1)),
+  repeat TEXT NOT NULL CHECK (repeat IN ('off', 'all', 'one'))
+);
+`;
+
+export const MIGRATIONS: readonly string[] = [V1_LIBRARY, V2_ALBUMS_BY_TITLE, V3_QUEUE];
 
 export async function migrate(db: Db, migrations: readonly string[] = MIGRATIONS) {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;', []);

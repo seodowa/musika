@@ -30,13 +30,23 @@ function addLocalSong(scanPathId: number, uri = 'content://music/glass-hours.mp3
   );
 }
 
-test('creates the seven library tables and records the latest version', () => {
+test('creates the library and queue tables and records the latest version', () => {
   const tables = raw
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
     .all()
     .map((row) => (row as { name: string }).name);
 
-  expect(tables).toEqual(['albums', 'artists', 'playlist_songs', 'playlists', 'plays', 'scan_paths', 'songs']);
+  expect(tables).toEqual([
+    'albums',
+    'artists',
+    'playlist_songs',
+    'playlists',
+    'plays',
+    'queue_items',
+    'queue_state',
+    'scan_paths',
+    'songs',
+  ]);
   expect(version()).toBe(MIGRATIONS.length);
 });
 
@@ -163,7 +173,7 @@ test('version 2 merges albums that share a title, keeping their songs and plays'
     (3, 'Aura', 'aura', NULL, 3, 'local', 'content://music/c.mp3', 1, 3)`);
   sql('INSERT INTO plays (played_at, album_id) VALUES (5, 2)');
 
-  await migrate(old.db);
+  await migrate(old.db, MIGRATIONS.slice(0, 2));
 
   const all = (text: string) => old.raw.prepare(text).all();
   expect((old.raw.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(2);
@@ -188,4 +198,42 @@ test('a play points at exactly one song, playlist or album', () => {
   expect(() => run('INSERT INTO plays (played_at) VALUES (1)')).toThrow(/CHECK/);
   expect(() => run('INSERT INTO plays (played_at, song_id, album_id) VALUES (1, ?, ?)', songId, albumId)).toThrow(/CHECK/);
   expect(() => run('INSERT INTO plays (played_at, album_id) VALUES (1, ?)', albumId)).not.toThrow();
+});
+
+describe('queue', () => {
+  const addItem = (songId: number, position: number) =>
+    Number(
+      run('INSERT INTO queue_items (song_id, position, list_position) VALUES (?, ?, ?)', songId, position, position)
+        .lastInsertRowid,
+    );
+
+  test('deleting a song takes it out of the queue and clears it as the current song', () => {
+    const scanPathId = addScanPath();
+    const kept = addLocalSong(scanPathId, 'content://music/a.mp3');
+    const gone = addLocalSong(scanPathId, 'content://music/b.mp3');
+    addItem(kept, 0);
+    const current = addItem(gone, 1);
+    run("INSERT INTO queue_state (id, current_item_id, position_ms, shuffle, repeat) VALUES (1, ?, 5000, 0, 'off')", current);
+
+    run('DELETE FROM songs WHERE id = ?', gone);
+
+    expect(raw.prepare('SELECT song_id FROM queue_items').all()).toEqual([{ song_id: kept }]);
+    expect(raw.prepare('SELECT current_item_id FROM queue_state').get()).toEqual({ current_item_id: null });
+  });
+
+  test('a song can be queued twice', () => {
+    const songId = addLocalSong(addScanPath());
+    addItem(songId, 0);
+
+    expect(() => addItem(songId, 1)).not.toThrow();
+  });
+
+  test('the queue state is a single row with a known repeat mode', () => {
+    const insert = (id: number, repeat: string) =>
+      run('INSERT INTO queue_state (id, position_ms, shuffle, repeat) VALUES (?, 0, 0, ?)', id, repeat);
+
+    expect(() => insert(2, 'off')).toThrow(/CHECK/);
+    expect(() => insert(1, 'twice')).toThrow(/CHECK/);
+    expect(() => insert(1, 'all')).not.toThrow();
+  });
 });

@@ -4,6 +4,8 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-26
 
+- **The saved queue state also keeps the repeat mode, so Off / All songs / One song comes back with the queue.** Made by: agent.
+
 - **Back to one component and its test per run, as `AGENTS.md` says.** Replaces the 2026-11-20 permission to build several components per run. Commits still need the user's OK first. Made by: user.
 - **The play queue is one flat, editable list stored in a new database table. Each queue row has its own id, so a song can appear twice.** Tapping a song in a list still replaces the whole queue with that list from that song, and songs added by hand are lost. Made by: user (flat list, replace), agent (own row id).
 - **Played songs stay in the queue above the current one. The Queue page shows them dimmed and opens scrolled so the current song is at the top.** Made by: user.

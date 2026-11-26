@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-26 · Queue tables (migration 3)
+
+- Done: `src/models/migrations.ts` `V3_QUEUE`: `queue_items` (own `id`, `song_id … ON DELETE CASCADE`, `position` = play order, `list_position` = order with shuffle off) and `queue_state` (one row: `current_item_id … ON DELETE SET NULL`, `position_ms`, `shuffle`, `repeat`). Positions are indexed, not `UNIQUE`, so renumbering rows in one `UPDATE` can't trip a uniqueness check. Tests in `models/migrations.test.ts`: deleting a song empties its queue rows and clears it as current, a song can be queued twice, the state is one row with a known repeat mode; the version 2 test now migrates to version 2 only.
+- Verified: `npm test` 332 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: nothing reads or writes these tables yet. Not run on the phone (the app migrates on its next start).
+- Next: the queue model (`src/models/queue.ts`): save and load the queue and its state.
+- Blocked on: nothing.
+
 ## 2026-11-26 · Queue plan settled
 
 - Done: the user answered every queue question; the plan is in `DECISIONS.md` (2026-11-26). `OPEN-QUESTIONS.md` is empty; `docs/queue-research.md` points to the decisions. Back to one component and its test per run.

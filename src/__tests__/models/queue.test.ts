@@ -147,6 +147,15 @@ describe('a deleted song', () => {
     expect(await loadQueue(db)).toMatchObject({ index: 0, positionMs: 0 });
   });
 
+  test('leaves list positions that count from 0 with no gap', async () => {
+    const [a, b, c] = [await song('Afterglow'), await song('Bloom'), await song('Coast')];
+    await saveQueue(db, { ...settings, items: [a, b, c].map((songId, i) => ({ songId, listPosition: i })) });
+
+    raw.prepare('DELETE FROM songs WHERE id = ?').run(a);
+
+    expect((await loadQueue(db))?.items.map((item) => item.listPosition)).toEqual([0, 1]);
+  });
+
   test('that was the whole queue leaves no queue', async () => {
     const a = await song('Afterglow');
     await saveQueue(db, { ...settings, items: [{ songId: a, listPosition: 0 }] });

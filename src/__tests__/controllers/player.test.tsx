@@ -602,3 +602,164 @@ describe('saved queue', () => {
     await waitFor(async () => expect(await loadQueue(mockDb)).toBeNull());
   });
 });
+
+describe('play next and add to queue', () => {
+  const [a, b, c, d, e] = songs;
+  const queued = () => titles().map((title) => title[0]).join('');
+
+  async function playing(list: SongRow[], start: number) {
+    const player = await startPlayer();
+    await act(async () => player.current.play(list, start));
+    await frames();
+    return player;
+  }
+
+  test('play next goes after the current song, after earlier play next songs', async () => {
+    const player = await playing([a, b, c], 0);
+
+    await act(async () => expect(player.current.playNext(d)).toBe('queued'));
+    await act(async () => expect(player.current.playNext(e)).toBe('queued'));
+
+    expect(queued()).toBe('ADEBC');
+    expect(player.current.current?.title).toBe('Afterglow');
+    await waitFor(async () =>
+      expect((await loadQueue(mockDb))?.items.map((item) => item.title[0]).join('')).toBe('ADEBC'),
+    );
+  });
+
+  test('play next twice on the same song leaves it next', async () => {
+    const player = await playing([a, b, c], 0);
+
+    await act(async () => player.current.playNext(d));
+    await act(async () => player.current.playNext(d));
+
+    expect(queued()).toBe('ADBC');
+  });
+
+  test('after a shuffle toggle, play next goes right after the current song again', async () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+    const player = await playing([a, b, c], 0);
+    await act(async () => player.current.playNext(d));
+
+    await act(async () => player.current.setShuffle(true));
+    await frames();
+    expect(queued()).toBe('ABCD');
+    await act(async () => player.current.playNext(e));
+
+    expect(queued()).toBe('AEBCD');
+    jest.mocked(Math.random).mockRestore();
+  });
+
+  test('play next on the playing song adds a copy after it', async () => {
+    const player = await playing([a, b], 0);
+
+    await act(async () => player.current.playNext(a));
+
+    expect(queued()).toBe('AAB');
+    await waitFor(async () => expect((await loadQueue(mockDb))?.items).toHaveLength(3));
+  });
+
+  test('with shuffle on, a moved song keeps its list place', async () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+    const player = await startPlayer();
+    await act(async () => player.current.setShuffle(true));
+    await act(async () => player.current.play(songs, 0));
+    await frames();
+
+    await act(async () => player.current.playNext(e));
+    await waitFor(async () => expect((await loadQueue(mockDb))?.items.map((item) => item.title[0]).join('')).toBe(queued()));
+    const saved = await loadQueue(mockDb);
+    expect([...saved!.items].sort((x, y) => x.listPosition - y.listPosition).map((item) => item.title[0]).join('')).toBe(
+      'ABCDE',
+    );
+
+    await act(async () => player.current.setShuffle(false));
+    await frames();
+    expect(queued()).toBe('ABCDE');
+    jest.mocked(Math.random).mockRestore();
+  });
+
+  test('play next moves a song already coming up instead of copying it', async () => {
+    const player = await playing(songs, 0);
+
+    await act(async () => player.current.playNext(d));
+
+    expect(queued()).toBe('ADBCE');
+    await waitFor(async () => {
+      const saved = await loadQueue(mockDb);
+      expect(saved?.items.map((item) => `${item.title[0]}${item.listPosition}`).join(' ')).toBe('A0 D1 B2 C3 E4');
+    });
+  });
+
+  test('play next moves a song already played and keeps the current song', async () => {
+    const player = await playing(songs, 2);
+
+    await act(async () => player.current.playNext(a));
+
+    expect(queued()).toBe('BCADE');
+    expect(player.current.current?.title).toBe('Coast');
+    await waitFor(async () => expect(await loadQueue(mockDb)).toMatchObject({ index: 1 }));
+  });
+
+  test.each(['playNext', 'addToQueue'] as const)('with nothing playing, %s makes a paused one-song queue', async (action) => {
+    const player = await startPlayer();
+
+    await act(async () => expect(player.current[action](d)).toBe('queued'));
+
+    expect(queued()).toBe('D');
+    expect(player.current.current?.title).toBe('Drift');
+    expect(player.current.playing).toBe(false);
+    await waitFor(async () => expect((await loadQueue(mockDb))?.items.map((item) => item.title)).toEqual(['Drift']));
+    expect(await mockDb.getAllAsync('SELECT * FROM plays', [])).toEqual([]);
+  });
+
+  test('add to queue puts the song at the end', async () => {
+    const player = await playing([a, b], 0);
+
+    await act(async () => expect(player.current.addToQueue(e)).toBe('queued'));
+
+    expect(queued()).toBe('ABE');
+    await waitFor(async () => expect((await loadQueue(mockDb))?.items).toHaveLength(3));
+  });
+
+  test('add to queue leaves a song that is still coming up where it is', async () => {
+    const player = await playing(songs, 0);
+
+    await act(async () => expect(player.current.addToQueue(c)).toBe('alreadyQueued'));
+
+    expect(queued()).toBe('ABCDE');
+  });
+
+  test('add to queue adds another copy of a song already played', async () => {
+    const player = await playing(songs, 1);
+
+    await act(async () => expect(player.current.addToQueue(a)).toBe('queued'));
+
+    expect(queued()).toBe('ABCDEA');
+  });
+
+  test('both wait while the queue is still loading', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 0));
+
+    await act(async () => expect(player.current.playNext(d)).toBe('busy'));
+    await act(async () => expect(player.current.addToQueue(d)).toBe('busy'));
+  });
+
+  test('with shuffle on, play next still goes after the current song, and joins the list after it', async () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+    const player = await startPlayer();
+    await act(async () => player.current.setShuffle(true));
+    await act(async () => player.current.play([a, b, c], 1));
+    await frames();
+    const before = queued();
+
+    await act(async () => player.current.playNext(d));
+    expect(queued()).toBe(before[0] + 'D' + before.slice(1));
+
+    await act(async () => player.current.setShuffle(false));
+    await frames();
+    expect(queued()).toBe('ABDC');
+    jest.mocked(Math.random).mockRestore();
+  });
+});

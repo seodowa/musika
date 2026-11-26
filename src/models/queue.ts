@@ -107,7 +107,7 @@ export async function loadQueue(db: Db): Promise<SavedQueue | null> {
   if (!state) return null;
 
   const rows = await db.getAllAsync<QueuedSong & { itemId: number }>(
-    `SELECT r.*, q.id AS itemId, q.list_position AS listPosition
+    `SELECT r.*, q.id AS itemId, ROW_NUMBER() OVER (ORDER BY q.list_position) - 1 AS listPosition
      FROM queue_items q JOIN (${SONG_ROWS}) r ON r.id = q.song_id
      ORDER BY q.position`,
     [],

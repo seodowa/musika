@@ -4,6 +4,7 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-26
 
+- **Play next on the song that is playing adds a copy after it; Add to queue treats the playing song as not coming up, so it adds a copy at the end. While a queue is still loading (under about 2 seconds for a large library), Play next and Add to queue do nothing and report that the queue is busy.** Made by: agent.
 - **Queue edits (Play next, Add to queue, drag, remove) save only the rows they change. The whole saved queue is rewritten only for a new queue and when shuffle is toggled. With shuffle off, a move changes the list order too; with shuffle on, only the play order, so turning shuffle off puts the song back in its list place.** Made by: user (per-edit saves, replacing the agent's whole-rewrite choice), agent (shuffle rule).
 - **The saved queue state also keeps the repeat mode, so Off / All songs / One song comes back with the queue.** Made by: agent.
 

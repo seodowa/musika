@@ -1,5 +1,21 @@
 # Progress
 
+## 2026-11-26 · Play next and Add to queue in the player
+
+- Done: `src/controllers/player.tsx`: `playNext(song)` and `addToQueue(song)` return `'queued'`, `'alreadyQueued'` or `'busy'`.
+  - Play next puts the song after the current one, after earlier Play next songs (`lastNext`). An upcoming copy is moved there, else a played copy; the current song itself doesn't count, so Play next on it adds a copy. With shuffle on, a new song joins the unshuffled list after the same song it follows; a moved song keeps its list place.
+  - Add to queue appends a copy; a song still coming up gives `'alreadyQueued'` and nothing changes.
+  - With nothing playing, both make a paused one-song queue; it isn't recorded as played (`unplayed`, renamed from `restored`). While a queue is still loading, both return `'busy'` and change nothing.
+  - New entries are copies (`{ ...song }`), so a song queued twice is two objects and `indexOf` stays right. The native playlist, the in-memory queue and list, and the saved queue (`insertQueueSong` / `moveQueueItem`) change together.
+  - Failed queue writes now `console.warn` instead of vanishing (review of step 3).
+- `src/models/queue.ts`: `loadQueue` returns list positions as ranks (0, 1, 2… with no gaps), so they can be passed back as indexes (review of step 2).
+- After review: the remembered last Play next song is forgotten on a new queue, shuffle toggle and stop (otherwise a shuffled-away song pulled later Play next songs down the queue), and both actions also return `'busy'` while a Next/Previous press is landing.
+- Tests: 14 in `controllers/player.test.tsx` (order of two Play next songs, same song twice, Play next after a shuffle toggle (fails without the fix), Play next on the playing song, moves of upcoming and played copies with saved list positions checked, a move with shuffle on keeps the list place, empty queue for both actions, append, already queued, played copy added again, busy while loading, shuffle), 1 in `models/queue.test.ts` (ranks after a delete).
+- Verified: `npm test` 375 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: nothing in the UI calls these yet (step 5), so the `'alreadyQueued'` and `'busy'` messages aren't shown. A song queued paused from an empty queue, or restored, isn't recorded as played when you then press play; it is once the next song starts. From step 3's review, still open: if the restore's seek hasn't landed when loading ends, the saved position may be overwritten with 0:00; scans and playlist writes use transactions on the same connection outside the queue's write chain. Not checked on the phone.
+- Next: the song actions sheet with the "More options" button and long press (step 5).
+- Blocked on: nothing.
+
 ## 2026-11-26 · The player saves and restores the queue
 
 - Done: `src/controllers/player.tsx`:

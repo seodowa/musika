@@ -15,16 +15,19 @@ type Props = {
   onPress?: () => void;
   onMore?: () => void;
   actions?: RowAction[];
+  state?: 'played' | 'current';
 };
+
+const STATE_LABEL = { played: ', played', current: ', now playing' } as const;
 
 const ART_SIZE = 56;
 
-export function LibraryRow({ title, subtitle, artworkPath, round, onPress, onMore, actions }: Props) {
+export function LibraryRow({ title, subtitle, artworkPath, round, onPress, onMore, actions, state }: Props) {
   const content = (
     <>
       <Artwork uri={artworkPath} size={ART_SIZE} radius={Radius.md} round={round} />
       <View style={styles.text}>
-        <Text numberOfLines={1} style={styles.title}>
+        <Text numberOfLines={1} style={[styles.title, state === 'played' && styles.played]}>
           {title}
         </Text>
         <Text numberOfLines={1} style={styles.subtitle}>
@@ -33,7 +36,7 @@ export function LibraryRow({ title, subtitle, artworkPath, round, onPress, onMor
       </View>
     </>
   );
-  const label = `${title}, ${subtitle}`;
+  const label = `${title}, ${subtitle}${state ? STATE_LABEL[state] : ''}`;
 
   if (!onPress) {
     return (
@@ -45,13 +48,15 @@ export function LibraryRow({ title, subtitle, artworkPath, round, onPress, onMor
 
   const row = (
     <Touchable
+      tone={state === 'current' ? 'surface' : 'background'}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={state === 'current' ? { selected: true } : undefined}
       accessibilityActions={actions?.map(({ name, label: actionLabel }) => ({ name, label: actionLabel }))}
       onAccessibilityAction={(event) => actions?.find((action) => action.name === event.nativeEvent.actionName)?.run()}
       onPress={onPress}
       onLongPress={onMore}
-      style={[styles.row, styles.pressable, onMore && styles.fill]}>
+      style={[styles.row, styles.pressable, onMore && styles.fill, state === 'current' && styles.current]}>
       {content}
     </Touchable>
   );
@@ -86,5 +91,7 @@ const styles = StyleSheet.create({
   },
   text: { flex: 1, minWidth: 0, gap: 3 },
   title: { ...Type.bodyStrong, color: Palette.text },
+  played: { color: Palette.textMuted },
+  current: { backgroundColor: Palette.surface },
   subtitle: { ...Type.meta, color: Palette.textMuted },
 });

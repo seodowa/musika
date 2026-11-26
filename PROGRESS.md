@@ -1,5 +1,17 @@
 # Progress
 
+## 2026-11-26 · Queue page list
+
+- Done:
+  - `src/controllers/player.tsx`: the player exposes `queue` (play order) and `index`, and `jumpTo(at)` plays the song at that place: it skips there and plays, or just resumes when it is the current song. Like Next and Previous, it does nothing while the queue is loading or a skip is landing, and blocks them until the player reports the new song.
+  - `src/components/library-row.tsx`: `state: 'played' | 'current'`. Played rows have a muted title (`#8197b3`, 6.19:1 on the page) and ", played" in their name; the current row sits on the card colour, is marked selected and says ", now playing", so neither state relies on colour alone.
+  - `src/app/queue.tsx`: the Queue tab lists the whole queue (FlashList, one row per entry, keys per queued object so a song queued twice gets two rows), played songs above the current one. It scrolls to the current song each time the tab gains focus (`useIsFocused`, with the latest place read through `useEffectEvent`, so song changes while you are on the page don't pull the list). Tapping a row calls `jumpTo`. Empty: "Nothing in the queue".
+  - Tests: 4 in `controllers/player.test.tsx` (queue and index exposed, jump, jump to current resumes, jump waits while loading), 2 in `components/library-row.test.tsx`, `app/queue.test.tsx` (3: empty, played/current/upcoming in order, tap to jump).
+- Verified: `npm test` 397 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: the scroll to the current song isn't tested (FlashList's scrolling isn't observable in Jest) and not seen on the phone. The Queue screen has no design; it reuses the Library row. No swipe, drag or Clear queue yet (steps 7–8).
+- Next: swipe to remove and Clear queue (step 7).
+- Blocked on: nothing.
+
 ## 2026-11-26 · Song actions: More options, long press, Play next and Add to queue
 
 - Done:

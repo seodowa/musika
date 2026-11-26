@@ -763,3 +763,50 @@ describe('play next and add to queue', () => {
     jest.mocked(Math.random).mockRestore();
   });
 });
+
+describe('jumping in the queue', () => {
+  test('exposes the queue and the current place', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 2));
+    await frames();
+
+    expect(player.current.queue.map((song) => song.title)).toEqual(songs.map((song) => song.title));
+    expect(player.current.index).toBe(2);
+  });
+
+  test('jumpTo plays the song at that place', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 0));
+    await frames();
+    await act(async () => player.current.toggle());
+
+    await act(async () => player.current.jumpTo(3));
+
+    expect(mockPlaylist.skipTo).toHaveBeenCalledWith(3);
+    expect(player.current.current?.title).toBe('Drift');
+    expect(player.current.playing).toBe(true);
+  });
+
+  test('jumpTo the current song resumes it without starting over', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 1));
+    await frames();
+    await act(async () => player.current.toggle());
+    mockPlaylist.skipTo.mockClear();
+
+    await act(async () => player.current.jumpTo(1));
+
+    expect(mockPlaylist.skipTo).not.toHaveBeenCalled();
+    expect(player.current.playing).toBe(true);
+  });
+
+  test('jumpTo waits while the queue is loading', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 0));
+    mockPlaylist.skipTo.mockClear();
+
+    await act(async () => player.current.jumpTo(3));
+
+    expect(mockPlaylist.skipTo).not.toHaveBeenCalled();
+  });
+});

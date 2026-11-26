@@ -3,6 +3,7 @@ import { fireEvent, render, screen, userEvent } from '@testing-library/react-nat
 import { StyleSheet } from 'react-native';
 
 import { LibraryRow } from '@/components/library-row';
+import { Palette } from '@/constants/design';
 
 test('shows the title and subtitle, read as one item', async () => {
   await render(<LibraryRow title="Late Drive" subtitle="42 songs" artworkPath={null} />);
@@ -81,4 +82,20 @@ describe('with more options', () => {
     expect(actions[1].run).toHaveBeenCalledTimes(1);
     expect(actions[0].run).not.toHaveBeenCalled();
   });
+});
+
+test('a played song is muted and says so', async () => {
+  await render(<LibraryRow title="Glass Hours" subtitle="Northbound Static" artworkPath={null} state="played" onPress={jest.fn()} />);
+
+  const row = screen.getByRole('button', { name: 'Glass Hours, Northbound Static, played' });
+  expect(row).toBeTruthy();
+  expect(StyleSheet.flatten(screen.getByText('Glass Hours').props.style).color).toBe(Palette.textMuted);
+});
+
+test('the current song is marked as now playing', async () => {
+  await render(<LibraryRow title="Glass Hours" subtitle="Northbound Static" artworkPath={null} state="current" onPress={jest.fn()} />);
+
+  const row = screen.getByRole('button', { name: 'Glass Hours, Northbound Static, now playing' });
+  expect(row.props.accessibilityState).toMatchObject({ selected: true });
+  expect(StyleSheet.flatten(row.props.style).backgroundColor).toBe(Palette.surface);
 });

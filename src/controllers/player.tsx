@@ -333,6 +333,17 @@ function usePlayerState() {
     },
     [playlist, canSkip, status.currentIndex, status.trackCount, repeat],
   );
+  const jumpTo = useCallback(
+    (at: number) => {
+      if (!canSkip || !queue[at]) return;
+      if (at !== index) {
+        setSkipFrom(status.currentIndex);
+        playlist.skipTo(at);
+      }
+      playlist.play();
+    },
+    [playlist, canSkip, queue, index, status.currentIndex],
+  );
   const next = useCallback(() => skip(1), [skip]);
   const previous = useCallback(() => skip(-1), [skip]);
   const seekTo = useCallback((seconds: number) => playlist.seekTo(seconds).then(() => true, () => false), [playlist]);
@@ -355,6 +366,9 @@ function usePlayerState() {
       stop,
       playNext,
       addToQueue,
+      queue,
+      index,
+      jumpTo,
     }),
     [
       current,
@@ -373,6 +387,9 @@ function usePlayerState() {
       stop,
       playNext,
       addToQueue,
+      queue,
+      index,
+      jumpTo,
     ],
   );
   const progress = useMemo(() => ({ position: status.currentTime, duration: status.duration }), [status.currentTime, status.duration]);

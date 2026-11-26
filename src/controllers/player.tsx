@@ -17,6 +17,7 @@ import {
   insertQueueSong,
   loadQueue,
   moveQueueItem,
+  removeQueueItem,
   saveQueue,
   saveQueuePlace,
   saveRepeat,
@@ -268,6 +269,20 @@ function usePlayerState() {
     [db, playlist, current, loading, skipFrom, queue, list, index, save, startPaused],
   );
 
+  const removeFromQueue = useCallback(
+    (at: number) => {
+      const item = queue[at];
+      if (loading || skipFrom !== null || at <= index || !item) return false;
+      if (lastNext.current === item) lastNext.current = at - 1 > index ? queue[at - 1] : null;
+      playlist.remove(at);
+      setQueue(queue.filter((_, i) => i !== at));
+      setList(list.filter((song) => song !== item));
+      save(() => removeQueueItem(db, at));
+      return true;
+    },
+    [db, playlist, loading, skipFrom, queue, list, index, save],
+  );
+
   const cycleRepeat = useCallback(() => {
     const next = NEXT_REPEAT[repeat];
     setLoop(playlist, next);
@@ -369,6 +384,7 @@ function usePlayerState() {
       queue,
       index,
       jumpTo,
+      removeFromQueue,
     }),
     [
       current,
@@ -390,6 +406,7 @@ function usePlayerState() {
       queue,
       index,
       jumpTo,
+      removeFromQueue,
     ],
   );
   const progress = useMemo(() => ({ position: status.currentTime, duration: status.duration }), [status.currentTime, status.duration]);

@@ -5,9 +5,9 @@ import { BottomSheet, SheetOption } from '@/components/bottom-sheet';
 import { usePlayer, type QueueResult } from '@/controllers/player';
 import type { SongRow } from '@/models/songs';
 
-const BUSY = 'Your queue is still loading. Try again in a moment.';
+export const BUSY = 'Your queue is still loading. Try again in a moment.';
 
-function tell(message: string) {
+export function tell(message: string) {
   if (Platform.OS === 'android') ToastAndroid.show(message, ToastAndroid.SHORT);
   else AccessibilityInfo.announceForAccessibility(message);
 }

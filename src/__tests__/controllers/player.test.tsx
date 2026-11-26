@@ -810,3 +810,51 @@ describe('jumping in the queue', () => {
     expect(mockPlaylist.skipTo).not.toHaveBeenCalled();
   });
 });
+
+describe('removing from the queue', () => {
+  const order = () => titles().map((title) => title[0]).join('');
+
+  test('removes an upcoming song from the player, the queue and the saved queue', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 1));
+    await frames();
+
+    await act(async () => expect(player.current.removeFromQueue(3)).toBe(true));
+
+    expect(order()).toBe('ABCE');
+    expect(player.current.queue.map((song) => song.title[0]).join('')).toBe('ABCE');
+    expect(player.current.current?.title).toBe('Bloom');
+    await waitFor(async () => expect((await loadQueue(mockDb))?.items.map((item) => item.title[0]).join('')).toBe('ABCE'));
+  });
+
+  test('leaves the current and played songs alone', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 2));
+    await frames();
+
+    await act(async () => expect(player.current.removeFromQueue(2)).toBe(false));
+    await act(async () => expect(player.current.removeFromQueue(0)).toBe(false));
+
+    expect(order()).toBe('ABCDE');
+  });
+
+  test('waits while the queue is loading', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 0));
+
+    await act(async () => expect(player.current.removeFromQueue(3)).toBe(false));
+  });
+
+  test('removing the last Play next song keeps later Play next songs in order', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play([songs[0], songs[1]], 0));
+    await frames();
+    await act(async () => player.current.playNext(songs[2]));
+    await act(async () => player.current.playNext(songs[3]));
+
+    await act(async () => player.current.removeFromQueue(2));
+    await act(async () => player.current.playNext(songs[4]));
+
+    expect(order()).toBe('ACEB');
+  });
+});

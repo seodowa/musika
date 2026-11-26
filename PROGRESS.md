@@ -1,5 +1,17 @@
 # Progress
 
+## 2026-11-26 · Swipe to remove and Clear queue
+
+- Done:
+  - `src/controllers/player.tsx`: `removeFromQueue(at)` removes an upcoming song from the native playlist, the queue, the list and the saved queue (`removeQueueItem`). It refuses (returns `false`) the current and played songs, and while a queue is loading or a skip is landing. Removing the last Play next song moves that marker back to the song before it, so later Play next songs still line up.
+  - `src/components/swipe-away.tsx`: `onAway` may return `false` to spring the view back (a refused removal leaves the row visible); the gesture always calls the latest `onAway` through a ref, so a reused row never removes an old song.
+  - `src/app/queue.tsx`: upcoming rows are wrapped in `SwipeAway` (keyed per queue entry, so a reused row starts back in place) and get a "Remove from queue" screen reader action; played and current rows have neither. A refused removal shows the busy message (`tell`/`BUSY`, now exported from `src/components/song-actions.tsx`). A "Clear queue" button in the header (only when something is queued) asks "Clear the queue?" ("Playback stops and every song leaves the queue. Your library doesn’t change.", Cancel / Clear queue) and then calls `stop()`.
+  - Tests: 4 in `controllers/player.test.tsx` (remove upcoming, refuse current and played, refuse while loading, Play next order after removing the last one), 3 in `app/queue.test.tsx` (swipe wiring on upcoming rows only, Remove from queue action, Clear queue confirms then empties), 3 in `components/swipe-away.test.tsx` (the latest `onAway` is called, a refused swipe slides back, an accepted one stays away; the first two checked to fail without the change).
+- Verified: `npm test` 409 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: the queue screen test replaces `SwipeAway` with a stand-in: driving the real gesture inside FlashList with `react-native-gesture-handler/jest-utils` never reached the row's handler, so the swipe inside the list is only covered by `swipe-away.test.tsx` and needs a try on the phone. Whether a horizontal swipe and the list's vertical scroll get along is unchecked. A removal refused because the song became current during the slide also says the queue is loading (rare). Like the other queue edits, `removeFromQueue` works from the last render's queue, so two removals landing in the same frame could undo each other.
+- Next: drag to reorder upcoming songs (step 8).
+- Blocked on: nothing.
+
 ## 2026-11-26 · Shared swipe-away gesture
 
 - Done: `src/components/swipe-away.tsx` (`SwipeAway`): the mini player's sideways swipe (follows the finger; past 120 dp or faster than 800 dp/s it slides off and calls `onAway`, otherwise springs back; vertical moves fail it) taken out of `src/components/mini-player.tsx`, which now wraps its card in it with no change in behaviour. Refactor only, so queue rows can be swiped away next. Test `components/swipe-away.test.tsx` (2); the 12 `mini-player` tests pass unchanged.

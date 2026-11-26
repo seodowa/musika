@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -9,7 +9,7 @@ const SWIPE_SPEED = 800;
 
 type Props = {
   testID: string;
-  onAway: () => void;
+  onAway: () => boolean | void;
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 };
@@ -18,6 +18,13 @@ export function SwipeAway({ testID, onAway, style, children }: Props) {
   const { width } = useWindowDimensions();
   const offset = useSharedValue(0);
   const slide = useAnimatedStyle(() => ({ transform: [{ translateX: offset.get() }] }));
+  const latestOnAway = useRef(onAway);
+  useEffect(() => {
+    latestOnAway.current = onAway;
+  });
+  const settle = () => {
+    if (latestOnAway.current() === false) offset.set(withTiming(0));
+  };
   const swipe = usePanGesture({
     testID,
     activeOffsetX: [-12, 12],
@@ -35,7 +42,7 @@ export function SwipeAway({ testID, onAway, style, children }: Props) {
       }
       offset.set(
         withTiming(Math.sign(event.translationX || event.velocityX) * width, undefined, (finished) => {
-          if (finished) scheduleOnRN(onAway);
+          if (finished) scheduleOnRN(settle);
         }),
       );
     },

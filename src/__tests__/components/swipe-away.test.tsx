@@ -1,8 +1,9 @@
 import { expect, jest, test } from '@jest/globals';
-import { act, render } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
+import * as Reanimated from 'react-native-reanimated';
 
 import { SwipeAway } from '@/components/swipe-away';
 
@@ -15,8 +16,7 @@ const swipe = (translationX: number, velocityX = 0) =>
     ]),
   );
 
-async function renderSwipe() {
-  const onAway = jest.fn();
+async function renderSwipe(onAway = jest.fn<() => boolean | void>()) {
   await render(
     <SwipeAway testID="row-swipe" onAway={onAway}>
       <Text>Glass Hours</Text>
@@ -41,4 +41,43 @@ test('a short, slow swipe springs back', async () => {
   await swipe(60, 100);
 
   expect(onAway).not.toHaveBeenCalled();
+});
+
+test('a swipe calls the latest onAway, not one from an earlier render', async () => {
+  const first = jest.fn<() => void>();
+  const second = jest.fn<() => void>();
+  await renderSwipe(first);
+  await screen.rerender(
+    <SwipeAway testID="row-swipe" onAway={second}>
+      <Text>Glass Hours</Text>
+    </SwipeAway>,
+  );
+
+  await swipe(-200);
+
+  expect(second).toHaveBeenCalledTimes(1);
+  expect(first).not.toHaveBeenCalled();
+});
+
+test('a refused swipe slides back into place', async () => {
+  const timing = jest.spyOn(Reanimated, 'withTiming');
+  await renderSwipe(jest.fn(() => false));
+  timing.mockClear();
+
+  await swipe(-200);
+
+  expect(timing.mock.calls.map((call) => call[0])).toEqual([expect.any(Number), 0]);
+  expect(timing.mock.calls[0][0]).toBeLessThan(0);
+  timing.mockRestore();
+});
+
+test('an accepted swipe stays away', async () => {
+  const timing = jest.spyOn(Reanimated, 'withTiming');
+  await renderSwipe(jest.fn(() => undefined));
+  timing.mockClear();
+
+  await swipe(-200);
+
+  expect(timing.mock.calls.map((call) => call[0])).toEqual([expect.any(Number)]);
+  timing.mockRestore();
 });

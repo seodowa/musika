@@ -1,7 +1,8 @@
 import { beforeEach, expect, jest, test } from '@jest/globals';
-import { userEvent } from '@testing-library/react-native';
+import { fireEvent, userEvent } from '@testing-library/react-native';
 import { Slot } from 'expo-router';
 import { useEffect } from 'react';
+import { Alert, type AlertButton } from 'react-native';
 import { act, renderRouter, screen } from 'expo-router/testing-library';
 
 import { fakeAudio } from '../../../jest/fake-audio';
@@ -15,6 +16,17 @@ import type { SongRow } from '@/models/songs';
 let mockDb: Db;
 
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
+jest.mock('@/components/swipe-away', () => {
+  const { Pressable, View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    SwipeAway: ({ testID, onAway, children }: { testID: string; onAway: () => void; children: React.ReactNode }) => (
+      <View>
+        {children}
+        <Pressable testID={testID} onPress={onAway} />
+      </View>
+    ),
+  };
+});
 
 const songs: SongRow[] = ['Afterglow', 'Bloom', 'Coast'].map((title, i) => ({
   id: i + 1,
@@ -106,4 +118,53 @@ test('tapping a song plays it from the queue', async () => {
 
   expect(fakeAudio.latest!.skipTo).toHaveBeenCalledWith(2);
   expect(screen.getByRole('button', { name: 'Coast, Northbound Static, now playing' })).toBeTruthy();
+});
+
+test('swiping an upcoming song away removes it from the queue', async () => {
+  await openQueue();
+  await playFrom(0);
+
+  expect(screen.getByTestId('queue-swipe-1')).toBeTruthy();
+  expect(screen.queryByTestId('queue-swipe-0')).toBeNull();
+
+  await fireEvent.press(screen.getByTestId('queue-swipe-2'));
+
+  expect(screen.queryByRole('button', { name: /^Coast,/ })).toBeNull();
+  expect(player.queue.map((song) => song.title)).toEqual(['Afterglow', 'Bloom']);
+});
+
+test('upcoming songs have a Remove from queue action; played and current songs do not', async () => {
+  await openQueue();
+  await playFrom(1);
+
+  expect(screen.getByRole('button', { name: /^Afterglow,/ }).props.accessibilityActions).toBeUndefined();
+  expect(screen.getByRole('button', { name: /^Bloom,/ }).props.accessibilityActions).toBeUndefined();
+  const coast = screen.getByRole('button', { name: 'Coast, Northbound Static' });
+  expect(coast.props.accessibilityActions).toEqual([{ name: 'remove', label: 'Remove from queue' }]);
+
+  await fireEvent(coast, 'accessibilityAction', { nativeEvent: { actionName: 'remove' } });
+
+  expect(player.queue.map((song) => song.title)).toEqual(['Afterglow', 'Bloom']);
+});
+
+test('Clear queue asks first, then stops playback and empties the queue', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const user = await openQueue();
+  expect(screen.queryByRole('button', { name: 'Clear queue' })).toBeNull();
+  await playFrom(0);
+
+  await user.press(screen.getByRole('button', { name: 'Clear queue' }));
+  expect(player.queue).toHaveLength(3);
+  const [title, message, buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
+  expect(title).toBe('Clear the queue?');
+  expect(message).toBe('Playback stops and every song leaves the queue. Your library doesn’t change.');
+  expect(buttons.map((b) => [b.text, b.style])).toEqual([
+    ['Cancel', 'cancel'],
+    ['Clear queue', 'destructive'],
+  ]);
+
+  await act(async () => buttons[1].onPress?.());
+
+  expect(screen.getByText('Nothing in the queue')).toBeTruthy();
+  alert.mockRestore();
 });

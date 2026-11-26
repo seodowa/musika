@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-26 · Queue plan settled
+
+- Done: the user answered every queue question; the plan is in `DECISIONS.md` (2026-11-26). `OPEN-QUESTIONS.md` is empty; `docs/queue-research.md` points to the decisions. Back to one component and its test per run.
+- Verified: docs only, no code changed.
+- Not done / known issues: nothing built. The FlashList commit (`d5b4e72`) still has no entry of its own.
+- Next: the queue table (migration 3, `queue_items` with its own id, `song_id … ON DELETE CASCADE`, played and original order) and its model with tests.
+- Blocked on: nothing.
+
 ## 2026-11-23 · Queue research
 
 - Done: `docs/queue-research.md`: online sources on restoring a queue after the app closes, when to save the position, storing the order, and noticing deleted files; the user's first answers; points to settle. `OPEN-QUESTIONS.md` points to it.

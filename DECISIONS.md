@@ -2,6 +2,22 @@
 
 Newest first. Date, decision, reason, who made it.
 
+## 2026-11-26
+
+- **Back to one component and its test per run, as `AGENTS.md` says.** Replaces the 2026-11-20 permission to build several components per run. Commits still need the user's OK first. Made by: user.
+- **The play queue is one flat, editable list stored in a new database table. Each queue row has its own id, so a song can appear twice.** Tapping a song in a list still replaces the whole queue with that list from that song, and songs added by hand are lost. Made by: user (flat list, replace), agent (own row id).
+- **Played songs stay in the queue above the current one. The Queue page shows them dimmed and opens scrolled so the current song is at the top.** Made by: user.
+- **Song actions: Play next and Add to queue, in a bottom sheet opened from the design's "More options" button on song rows or by a long press. Screen readers get both actions on the row itself.** Made by: user.
+- **Play next puts the song after the current one, after any earlier Play next songs (A then B plays A first). If the song is already in the queue, played or upcoming, it is moved there rather than copied; when there are two copies, the upcoming one moves.** Made by: user (order, move), agent (which copy).
+- **Add to queue appends the song at the end. If the song is already upcoming, nothing changes and "Song already in queue" is announced. If it was only played already, a new copy is added at the end.** Made by: user.
+- **With nothing playing, Play next or Add to queue makes a one-song queue, paused, with the mini player showing.** Made by: user.
+- **Queue page: tap any row to play it (the queue stays as it is); drag upcoming rows to reorder; swipe an upcoming row away to remove it; a Clear queue button stops playback and empties the queue. Played songs and the current one can only be tapped. Screen readers get Move up, Move down and Remove from queue actions.** Drag is built on react-native-gesture-handler and Reanimated, with no new dependency. Made by: user.
+- **Shuffle treats every upcoming song the same, including ones added by hand. Play next still goes after the current song while shuffle is on; only toggling shuffle again mixes it in.** Made by: user.
+- **The queue, the current song and its position are restored when the app opens, paused. Not from a headset or system play button after the app was killed (that needs native `onPlaybackResumption` work in `expo-audio`).** Shuffle restores in the same order: both the played order and the original order are stored. The position is saved on pause, on track change and when the app goes to the background, not periodically. Made by: user.
+- **A queued song whose file is gone is found from the player's error, not by polling: on a file-not-found error the song leaves the queue and the library, the app says so and plays the next song. Files are also checked when the queue is restored, and rescans already delete missing songs (the queue table cascades).** Made by: user (approach), agent (from the research).
+- **If a play arrives before the saved queue finishes restoring, the new queue wins and the saved one is dropped.** Reason: losing the saved queue then is acceptable; the restore must just never overwrite a queue started after it. Made by: user.
+- **Playlist and album tiles in Recently played will open their page, once those pages exist; until then they stay inert.** Made by: user.
+
 ## 2026-11-23
 
 - **The Library list uses `@shopify/flash-list` 2.3.2 (the SDK 58 version, JavaScript only) instead of `FlatList`.** Reason: scrolling still stuttered in release-like builds, even over rows already seen; FlashList reuses row views instead of mounting new ones. Made by: user (approved), agent.

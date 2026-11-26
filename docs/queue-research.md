@@ -1,6 +1,6 @@
 # Play queue research (2026-11-23)
 
-Background for the open queue question in `OPEN-QUESTIONS.md`. Nothing here is decided yet. Next step: the user reviews this, then the agent grills the user on the plan.
+Background for the queue plan. The plan itself was settled on 2026-11-26 and is in `DECISIONS.md`; the "Points to settle" below are all answered there.
 
 ## What the user has said so far
 

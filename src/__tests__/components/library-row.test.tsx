@@ -1,5 +1,5 @@
-import { expect, jest, test } from '@jest/globals';
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { describe, expect, jest, test } from '@jest/globals';
+import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { LibraryRow } from '@/components/library-row';
@@ -34,4 +34,51 @@ test('keeps long titles to one line', async () => {
   await render(<LibraryRow title="A very long playlist name that will not fit" subtitle="1 song" artworkPath={null} />);
 
   expect(screen.getByText('A very long playlist name that will not fit').props.numberOfLines).toBe(1);
+});
+
+describe('with more options', () => {
+  const actions = [
+    { name: 'playNext', label: 'Play next', run: jest.fn() },
+    { name: 'addToQueue', label: 'Add to queue', run: jest.fn() },
+  ];
+
+  async function renderRow() {
+    const onPress = jest.fn();
+    const onMore = jest.fn();
+    await render(
+      <LibraryRow title="Glass Hours" subtitle="Northbound Static" artworkPath={null} onPress={onPress} onMore={onMore} actions={actions} />,
+    );
+    return { onPress, onMore, user: userEvent.setup() };
+  }
+
+  test('has a named more options button next to the row', async () => {
+    const { user, onMore, onPress } = await renderRow();
+
+    await user.press(screen.getByRole('button', { name: 'More options for Glass Hours' }));
+
+    expect(onMore).toHaveBeenCalledTimes(1);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  test('a long press opens more options instead of playing', async () => {
+    const { user, onMore, onPress } = await renderRow();
+
+    await user.longPress(screen.getByRole('button', { name: 'Glass Hours, Northbound Static' }));
+
+    expect(onMore).toHaveBeenCalledTimes(1);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  test('screen readers get the actions on the row itself', async () => {
+    await renderRow();
+    const row = screen.getByRole('button', { name: 'Glass Hours, Northbound Static' });
+
+    expect(row.props.accessibilityActions).toEqual([
+      { name: 'playNext', label: 'Play next' },
+      { name: 'addToQueue', label: 'Add to queue' },
+    ]);
+    fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'addToQueue' } });
+    expect(actions[1].run).toHaveBeenCalledTimes(1);
+    expect(actions[0].run).not.toHaveBeenCalled();
+  });
 });

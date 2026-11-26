@@ -9,12 +9,14 @@ import { useOpenNowPlaying } from '@/components/now-playing';
 import { LibrarySkeleton } from '@/components/library-skeleton';
 import { RecentlyPlayed } from '@/components/recently-played';
 import { SCREEN_GUTTER, Screen, useBottomBarSpace } from '@/components/screen';
+import { SongActions, useQueueActions } from '@/components/song-actions';
 import { SortButton } from '@/components/sort-button';
 import { Touchable } from '@/components/touchable';
 import { greeting } from '@/controllers/greeting';
 import { useLibrary, type LibraryFilter, type LibraryItem } from '@/controllers/library';
 import { usePlayer } from '@/controllers/player';
 import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
+import type { SongRow } from '@/models/songs';
 import type { LibrarySort } from '@/models/sort-key';
 
 const FILTERS = { Songs: 'songs', Playlists: 'playlists', Albums: 'albums', Artists: 'artists' } as const;
@@ -46,6 +48,8 @@ export default function LibraryScreen() {
   const bottomBars = useBottomBarSpace();
   const openNowPlaying = useOpenNowPlaying();
   const list = useRef<FlashListRef<LibraryItem>>(null);
+  const [menuSong, setMenuSong] = useState<SongRow | null>(null);
+  const runQueueAction = useQueueActions();
 
   useEffect(() => {
     list.current?.scrollToOffset({ offset: 0, animated: false });
@@ -72,16 +76,28 @@ export default function LibraryScreen() {
   );
 
   const renderItem = useCallback(
-    ({ item, index }: ListRenderItemInfo<LibraryItem>) => (
-      <LibraryRow
-        title={item.title}
-        subtitle={item.subtitle}
-        artworkPath={item.artworkPath}
-        round={item.kind === 'artist'}
-        onPress={item.kind === 'song' ? () => pressRow(item, index) : undefined}
-      />
-    ),
-    [pressRow],
+    ({ item, index }: ListRenderItemInfo<LibraryItem>) => {
+      const song = item.kind === 'song' ? data?.songs[index] : undefined;
+      return (
+        <LibraryRow
+          title={item.title}
+          subtitle={item.subtitle}
+          artworkPath={item.artworkPath}
+          round={item.kind === 'artist'}
+          onPress={song ? () => pressRow(item, index) : undefined}
+          onMore={song ? () => setMenuSong(song) : undefined}
+          actions={
+            song
+              ? [
+                  { name: 'playNext', label: 'Play next', run: () => runQueueAction('playNext', song) },
+                  { name: 'addToQueue', label: 'Add to queue', run: () => runQueueAction('addToQueue', song) },
+                ]
+              : undefined
+          }
+        />
+      );
+    },
+    [data, pressRow, runQueueAction],
   );
 
   const focusedBefore = useRef(false);
@@ -145,6 +161,7 @@ export default function LibraryScreen() {
         style={styles.list}
         contentContainerStyle={[styles.listContent, { paddingBottom: Space.xl + bottomBars }]}
       />
+      <SongActions song={menuSong} onClose={() => setMenuSong(null)} />
     </Screen>
   );
 }

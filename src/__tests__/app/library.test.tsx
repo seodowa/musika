@@ -1,7 +1,7 @@
 import { beforeEach, expect, jest, test } from '@jest/globals';
 import { userEvent } from '@testing-library/react-native';
 import { Slot } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, ToastAndroid } from 'react-native';
 import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import { fakeAudio } from '../../../jest/fake-audio';
@@ -260,4 +260,44 @@ test('the list runs under the floating bars and ends with room to scroll its las
 
   const content = StyleSheet.flatten(screen.getByTestId('library-list').props.contentContainerStyle);
   expect(content.paddingBottom).toBe(Space.xl + TAB_BAR_CLEARANCE);
+});
+
+test('a song row opens a menu that queues the song to play next, paused, when nothing is playing', async () => {
+  await seed();
+  const toast = jest.spyOn(ToastAndroid, 'show').mockImplementation(() => {});
+  const user = await openLibrary();
+
+  await user.press(await screen.findByRole('button', { name: 'More options for Glass Hours' }));
+  expect(screen.getByRole('header', { name: 'Glass Hours' })).toBeTruthy();
+  await user.press(screen.getByRole('button', { name: 'Play next' }));
+
+  const playlist = fakeAudio.latest!;
+  expect(playlist.sources.map((s) => s.uri)).toEqual(['content://music/glass.mp3']);
+  expect(playlist.playing).toBe(false);
+  expect(screen.queryByRole('header', { name: 'Glass Hours' })).toBeNull();
+  expect(nowPlaying()).toBeNull();
+  toast.mockRestore();
+});
+
+test('a song row has Play next and Add to queue for screen readers', async () => {
+  await seed();
+  await openLibrary();
+
+  const row = await screen.findByRole('button', { name: 'Glass Hours, Northbound Static' });
+
+  expect(row.props.accessibilityActions).toEqual([
+    { name: 'playNext', label: 'Play next' },
+    { name: 'addToQueue', label: 'Add to queue' },
+  ]);
+});
+
+test('playlist rows have no more options yet', async () => {
+  await seed();
+  const user = await openLibrary();
+
+  await user.press(await screen.findByRole('radio', { name: 'Playlists' }));
+
+  await screen.findByRole('header', { name: 'Your playlists' });
+  expect(screen.getByLabelText('Late Drive, 1 song')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^More options/ })).toBeNull();
 });

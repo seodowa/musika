@@ -1,5 +1,17 @@
 # Progress
 
+## 2026-11-26 · Song actions: More options, long press, Play next and Add to queue
+
+- Done:
+  - `src/components/library-row.tsx`: optional `onMore` and `actions`. With `onMore`, a 44 dp "More options for <title>" button (three dots, muted) sits beside the row, and a long press on the row opens the same menu. `actions` become screen reader actions on the row (`accessibilityActions` / `onAccessibilityAction`).
+  - `src/components/song-actions.tsx`: `SongActions` (a `BottomSheet` headed by the song title, with Play next and Add to queue; closes after a choice or a tap outside) and `useQueueActions()`, which calls the player and says what happened: "<title> will play next", "Added <title> to the queue", "Song already in queue", or "Your queue is still loading. Try again in a moment." On Android it is a short toast (TalkBack reads toasts); elsewhere it is announced to screen readers.
+  - `src/app/index.tsx`: song rows get the button, long press and the two screen reader actions; playlist, album and artist rows don't.
+  - Tests: 3 in `components/library-row.test.tsx`, 4 in `components/song-actions.test.tsx`, 3 in `app/library.test.tsx` (menu → Play next makes a paused one-song queue without opening Now playing; row actions; no menu on playlist rows).
+- Verified: `npm test` 388 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: not seen on the phone. The design canvas wasn't available here, so the dots icon, its colour and the button's place are my reading of "More options"; check against "Midnight × Deck". Toasts show only on Android; iOS and web only announce to screen readers, with nothing visible. Song rows in other lists (playlist and album pages) don't exist yet.
+- Next: the Queue page list (played songs dimmed, current, upcoming; tap to jump) (step 6).
+- Blocked on: nothing.
+
 ## 2026-11-26 · Shared bottom sheet
 
 - Done: `src/components/bottom-sheet.tsx`: `BottomSheet` (modal with dimmed backdrop that closes on tap, heading up to two lines, safe-area padding) and `SheetOption` (52 dp row with a role, state and optional trailing icon), taken out of `src/components/sort-button.tsx`, which now uses them with no change in behaviour. Refactor only, so the song actions sheet can reuse it. Test `components/bottom-sheet.test.tsx` (3); the 4 `sort-button` tests pass unchanged.

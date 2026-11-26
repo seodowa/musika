@@ -81,3 +81,25 @@ test('an accepted swipe stays away', async () => {
   expect(timing.mock.calls.map((call) => call[0])).toEqual([expect.any(Number)]);
   timing.mockRestore();
 });
+
+test('a reused row showing a different item starts back in place', async () => {
+  const set = jest.fn();
+  const shared = { value: 0, get: () => 0, set };
+  const spy = jest.spyOn(Reanimated, 'useSharedValue').mockReturnValue(shared as never);
+  await render(
+    <SwipeAway testID="row-swipe" id="a" onAway={jest.fn<() => void>()}>
+      <Text>Glass Hours</Text>
+    </SwipeAway>,
+    { wrapper: GestureHandlerRootView },
+  );
+  set.mockClear();
+
+  await screen.rerender(
+    <SwipeAway testID="row-swipe" id="b" onAway={jest.fn<() => void>()}>
+      <Text>Afterglow</Text>
+    </SwipeAway>,
+  );
+
+  expect(set).toHaveBeenCalledWith(0);
+  spy.mockRestore();
+});

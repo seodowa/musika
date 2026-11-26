@@ -1,5 +1,16 @@
 # Progress
 
+## 2026-11-26 · Queue tab stutter: let FlashList reuse rows
+
+- Found on the phone (user): scrolling the Queue tab stutters in `--no-dev --minify`.
+- Likely cause: each upcoming row was wrapped in `<SwipeAway key={keyOf(item)}>`. A `key` inside `renderItem` makes FlashList mount a brand-new row (with two gesture handlers and animated views) every time it reuses a cell for another song, instead of reusing it.
+- Done: `src/app/queue.tsx`: no per-row `key`; `getItemType` tells FlashList that upcoming rows (swipe and drag) and played/current rows are different shapes, so it reuses cells only within a shape. `src/components/swipe-away.tsx`: new `id` prop; when a reused row shows a different song it slides back to place (the reason for the old `key`). `ReorderRow` already resets on `place`.
+- Tests: 1 in `components/swipe-away.test.tsx` (a new `id` resets the offset; checked to fail without the effect).
+- Verified: `npm test` 439 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: whether it is smooth now can only be seen on the phone. Rows still re-render on every song change (their `renderItem` depends on the current place), and every upcoming row still has two gesture handlers.
+- Next: check the Queue tab scroll and the crash fix on the phone.
+- Blocked on: nothing.
+
 ## 2026-11-26 · Crash after adding songs while the lock-screen controls are on
 
 - Found on the phone (user): from an empty queue, Add to queue twice, then tapping the second song on the Queue tab crashed with `Invalid PlayerInfo update, old index: 0 (count=1), new index = 1`. The user confirmed it also crashes when a song is added to a long playing list and then tapped. Likely cause, from reading expo-audio 58.0.12: `service/MetadataInjectingPlayer.kt` wraps the session player's listeners with `Player.Listener by listener`, overriding only `onMediaMetadataChanged` and `onEvents`; Media3's callbacks are Java default methods, which Kotlin delegation doesn't forward, so the session never gets `onTimelineChanged` and keeps the song count it started with. Not confirmed on a device. Same pattern as the earlier `count=1, new index = 11` and `count=4, new index = 4` crashes.

@@ -9,15 +9,19 @@ const SWIPE_SPEED = 800;
 
 type Props = {
   testID: string;
+  id?: string;
   onAway: () => boolean | void;
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 };
 
-export function SwipeAway({ testID, onAway, style, children }: Props) {
+export function SwipeAway({ testID, id, onAway, style, children }: Props) {
   const { width } = useWindowDimensions();
   const offset = useSharedValue(0);
   const slide = useAnimatedStyle(() => ({ transform: [{ translateX: offset.get() }] }));
+  useEffect(() => {
+    offset.set(0);
+  }, [offset, id]);
   const latestOnAway = useRef(onAway);
   useEffect(() => {
     latestOnAway.current = onAway;

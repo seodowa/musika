@@ -87,7 +87,7 @@ export default function QueueScreen() {
       );
       if (!upcoming) return row;
       return (
-        <SwipeAway key={keyOf(item)} testID={`queue-swipe-${at}`} onAway={() => remove(at)}>
+        <SwipeAway id={keyOf(item)} testID={`queue-swipe-${at}`} onAway={() => remove(at)}>
           <ReorderRow
             testID={`queue-drag-${at}`}
             place={at}
@@ -126,6 +126,7 @@ export default function QueueScreen() {
           data={queue}
           extraData={index}
           keyExtractor={keyOf}
+          getItemType={(_, at) => (at > index ? 'upcoming' : 'other')}
           renderItem={renderItem}
           initialScrollIndex={queue.length > 0 ? index : undefined}
           ListEmptyComponent={

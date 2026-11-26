@@ -383,6 +383,66 @@ test('turns on the lock screen only once the first queue has loaded', async () =
   expect(mockPlaylist.sources).toHaveLength(5);
 });
 
+describe('lock screen controls after the queue grows', () => {
+  const calls = () => mockPlaylist.setActiveForLockScreen.mock.calls.map((call) => call[0]);
+
+  test('adding to a one-song queue rebuilds the controls with the longer list, without turning them off', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.addToQueue(songs[0]));
+    expect(calls()).toEqual([true]);
+
+    await act(async () => player.current.addToQueue(songs[1]));
+
+    expect(calls()).toEqual([true, true]);
+    expect(mockPlaylist.setActiveForLockScreen).toHaveBeenLastCalledWith(true, expect.objectContaining({ title: 'Afterglow' }));
+  });
+
+  test('play next while playing does the same', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play([songs[0], songs[1]], 0));
+    await frames();
+
+    await act(async () => player.current.playNext(songs[2]));
+
+    expect(calls()).toEqual([true, true]);
+  });
+
+  test('a new, longer list turns the controls off while it loads and back on once it has loaded', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.addToQueue(songs[0]));
+
+    await act(async () => player.current.play(songs, 2));
+    expect(calls()).toEqual([true, false]);
+    await frames();
+
+    expect(calls()).toEqual([true, false, true]);
+    expect(mockPlaylist.setActiveForLockScreen).toHaveBeenLastCalledWith(true, expect.objectContaining({ title: 'Coast' }));
+  });
+
+  test('a new list no longer than the one the controls know keeps them on', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 0));
+    await frames();
+
+    await act(async () => player.current.play([songs[1], songs[2]], 0));
+    await frames();
+
+    expect(calls()).toEqual([true]);
+  });
+
+  test('removing a song or changing songs only updates the shown song', async () => {
+    const player = await startPlayer();
+    await act(async () => player.current.play(songs, 0));
+    await frames();
+
+    await act(async () => player.current.removeFromQueue(4));
+    await act(async () => player.current.next());
+
+    expect(calls()).toEqual([true]);
+    expect(mockPlaylist.updateLockScreenMetadata).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Bloom' }));
+  });
+});
+
 test('a song still goes into Recently played while the queue loads', async () => {
   const player = await startPlayer();
   await act(async () => player.current.play(songs, 2));

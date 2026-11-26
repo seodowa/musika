@@ -72,6 +72,7 @@ function usePlayerState() {
   const [list, setList] = useState<SongRow[]>([]);
   const [queue, setQueue] = useState<SongRow[]>([]);
   const lockScreenActive = useRef(false);
+  const lockScreenTracks = useRef(0);
   const restoring = useRef(true);
   const unplayed = useRef<SongRow | null>(null);
   const lastNext = useRef<SongRow | null>(null);
@@ -119,13 +120,16 @@ function usePlayerState() {
 
   useEffect(() => {
     if (!current) return;
-    if (lockScreenActive.current) {
+    const grew = status.trackCount > lockScreenTracks.current;
+    if (lockScreenActive.current && (!grew || loading)) {
       playlist.updateLockScreenMetadata(metadata(current));
     } else if (!loading) {
+      // expo-audio's lock-screen session never hears about songs added after it starts, and Media3 crashes on an index past them.
       playlist.setActiveForLockScreen(true, metadata(current));
       lockScreenActive.current = true;
+      lockScreenTracks.current = playlist.trackCount;
     }
-  }, [playlist, current, loading]);
+  }, [playlist, current, loading, status.trackCount]);
 
   const fillInFrames = useCallback(async (steps: (() => void)[]) => {
     const run = ++fillRun.current;
@@ -160,6 +164,10 @@ function usePlayerState() {
       restoring.current = false;
       lastNext.current = null;
       fillRun.current++;
+      if (lockScreenActive.current && songs.length > lockScreenTracks.current) {
+        playlist.setActiveForLockScreen(false);
+        lockScreenActive.current = false;
+      }
       playlist.clear();
       playlist.add(source(start));
       playlist.play();

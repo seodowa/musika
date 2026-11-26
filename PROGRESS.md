@@ -1,5 +1,15 @@
 # Progress
 
+## 2026-11-26 · Crash after adding songs while the lock-screen controls are on
+
+- Found on the phone (user): from an empty queue, Add to queue twice, then tapping the second song on the Queue tab crashed with `Invalid PlayerInfo update, old index: 0 (count=1), new index = 1`. The user confirmed it also crashes when a song is added to a long playing list and then tapped. Likely cause, from reading expo-audio 58.0.12: `service/MetadataInjectingPlayer.kt` wraps the session player's listeners with `Player.Listener by listener`, overriding only `onMediaMetadataChanged` and `onEvents`; Media3's callbacks are Java default methods, which Kotlin delegation doesn't forward, so the session never gets `onTimelineChanged` and keeps the song count it started with. Not confirmed on a device. Same pattern as the earlier `count=1, new index = 11` and `count=4, new index = 4` crashes.
+- Done: `src/controllers/player.tsx`: the lock-screen effect remembers the native song count when it turned the controls on (`lockScreenTracks`, read from `playlist.trackCount`); if the count grows and nothing is loading, it calls `setActiveForLockScreen(true, …)` again, which in expo-audio (`setPlayableOptions`) rebuilds the session in place without hiding the notification. `play()` with a list longer than the session knows turns the controls off before loading (they come back once it has loaded), so the index can't pass the old session's count mid-load. Other changes still only update the shown song.
+- Tests: 5 in `controllers/player.test.tsx` (adding to a one-song queue, Play next while playing, a new longer list off while loading and on after, a shorter new list keeps them on, removal or Next only updating the song).
+- Verified: `npm test` 439 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: needs the phone to confirm the crash is gone. Starting a longer list hides the notification while it loads (under about 2 seconds). Shuffle or a move reorders the list without a new session, so the notification's idea of neighbouring songs may be stale (its Next/Previous go through the app, so no crash). Worth reporting upstream to Expo.
+- Next: the Queue tab stutter in `--no-dev --minify` (likely the per-row `key` defeating FlashList's recycling).
+- Blocked on: nothing.
+
 ## 2026-11-26 · A queued song whose file is missing
 
 - Decided first (user, after the agent raised a conflict with the 2026-11-23 SD-card rule): a missing file only leaves the queue, never the library; files aren't checked on restore. See `DECISIONS.md`.

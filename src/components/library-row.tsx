@@ -15,19 +15,17 @@ type Props = {
   onPress?: () => void;
   onMore?: () => void;
   actions?: RowAction[];
-  state?: 'played' | 'current';
+  current?: boolean;
 };
-
-const STATE_LABEL = { played: ', played', current: ', now playing' } as const;
 
 const ART_SIZE = 56;
 
-export function LibraryRow({ title, subtitle, artworkPath, round, onPress, onMore, actions, state }: Props) {
+export function LibraryRow({ title, subtitle, artworkPath, round, onPress, onMore, actions, current }: Props) {
   const content = (
     <>
       <Artwork uri={artworkPath} size={ART_SIZE} radius={Radius.md} round={round} />
       <View style={styles.text}>
-        <Text numberOfLines={1} style={[styles.title, state === 'played' && styles.played]}>
+        <Text numberOfLines={1} style={styles.title}>
           {title}
         </Text>
         <Text numberOfLines={1} style={styles.subtitle}>
@@ -36,7 +34,7 @@ export function LibraryRow({ title, subtitle, artworkPath, round, onPress, onMor
       </View>
     </>
   );
-  const label = `${title}, ${subtitle}${state ? STATE_LABEL[state] : ''}`;
+  const label = `${title}, ${subtitle}${current ? ', now playing' : ''}`;
 
   if (!onPress) {
     return (
@@ -48,15 +46,15 @@ export function LibraryRow({ title, subtitle, artworkPath, round, onPress, onMor
 
   const row = (
     <Touchable
-      tone={state === 'current' ? 'surface' : 'background'}
+      tone={current ? 'surface' : 'background'}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={state === 'current' ? { selected: true } : undefined}
+      accessibilityState={current ? { selected: true } : undefined}
       accessibilityActions={actions?.map(({ name, label: actionLabel }) => ({ name, label: actionLabel }))}
       onAccessibilityAction={(event) => actions?.find((action) => action.name === event.nativeEvent.actionName)?.run()}
       onPress={onPress}
       onLongPress={onMore}
-      style={[styles.row, styles.pressable, onMore && styles.fill, state === 'current' && styles.current]}>
+      style={[styles.row, styles.pressable, onMore && styles.fill, current && styles.current]}>
       {content}
     </Touchable>
   );
@@ -91,7 +89,6 @@ const styles = StyleSheet.create({
   },
   text: { flex: 1, minWidth: 0, gap: 3 },
   title: { ...Type.bodyStrong, color: Palette.text },
-  played: { color: Palette.textMuted },
   current: { backgroundColor: Palette.surface },
   subtitle: { ...Type.meta, color: Palette.textMuted },
 });

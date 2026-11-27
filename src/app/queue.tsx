@@ -80,7 +80,7 @@ export default function QueueScreen() {
           title={item.title}
           subtitle={item.artistName ?? 'Unknown artist'}
           artworkPath={item.artworkPath}
-          state={at < index ? 'played' : at === index ? 'current' : undefined}
+          current={at === index}
           onPress={() => jumpTo(at)}
           actions={upcoming ? actions : undefined}
         />

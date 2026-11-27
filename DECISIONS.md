@@ -4,6 +4,7 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-26
 
+- **Songs above the current one on the Queue page are not marked as played (no dimmed title, no "played" in their name); only the current song is marked.** Reason: a song skipped with a jump ends up above the current one without having played, so the marking was wrong. Replaces "shows them dimmed" in the 2026-11-26 entry on played songs. Made by: user.
 - **When the native song count grows while the lock-screen controls are on (Play next, Add to queue), the app turns them on again, which makes expo-audio rebuild the media session with the full list without hiding the notification. A new list longer than the session knows turns the controls off before it loads and on once it has loaded, like the first queue (2026-11-21).** Reason: the `Invalid PlayerInfo update, old index: 0 (count=1), new index = 1` crash; the user confirmed it also happens when a song is added while a long list plays. expo-audio's lock-screen session never learns about songs added after it starts (likely its `MetadataInjectingPlayer` listener wrapper doesn't forward Media3's timeline callbacks), and Media3 throws when the index passes them. Patching expo-audio was the alternative. Made by: user (approach), agent (diagnosis).
 - **Short spoken or toast messages (`tell` in `src/controllers/announce.ts`) live with the controllers, though a toast is UI, so the player controller can report a skipped song without importing a view.** Made by: agent.
 - **When a missing song is skipped, playback continues only if it was meant to be playing (a play, a song tap or a jump, and not paused since); a restored or paused queue stays paused.** Made by: agent, from review.
@@ -16,7 +17,7 @@ Newest first. Date, decision, reason, who made it.
 
 - **Back to one component and its test per run, as `AGENTS.md` says.** Replaces the 2026-11-20 permission to build several components per run. Commits still need the user's OK first. Made by: user.
 - **The play queue is one flat, editable list stored in a new database table. Each queue row has its own id, so a song can appear twice.** Tapping a song in a list still replaces the whole queue with that list from that song, and songs added by hand are lost. Made by: user (flat list, replace), agent (own row id).
-- **Played songs stay in the queue above the current one. The Queue page shows them dimmed and opens scrolled so the current song is at the top.** Made by: user.
+- **Played songs stay in the queue above the current one. The Queue page opens scrolled so the current song is at the top.** Made by: user.
 - **Song actions: Play next and Add to queue, in a bottom sheet opened from the design's "More options" button on song rows or by a long press. Screen readers get both actions on the row itself.** Made by: user.
 - **Play next puts the song after the current one, after any earlier Play next songs (A then B plays A first). If the song is already in the queue, played or upcoming, it is moved there rather than copied; when there are two copies, the upcoming one moves.** Made by: user (order, move), agent (which copy).
 - **Add to queue appends the song at the end. If the song is already upcoming, nothing changes and "Song already in queue" is announced. If it was only played already, a new copy is added at the end.** Made by: user.

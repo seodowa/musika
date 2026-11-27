@@ -2,12 +2,13 @@ import { beforeEach, expect, jest, test } from '@jest/globals';
 import { fireEvent, userEvent } from '@testing-library/react-native';
 import { Slot } from 'expo-router';
 import { useEffect } from 'react';
-import { AccessibilityInfo, Alert, type AlertButton } from 'react-native';
+import { AccessibilityInfo, Alert, StyleSheet, type AlertButton } from 'react-native';
 import { act, renderRouter, screen } from 'expo-router/testing-library';
 
 import { fakeAudio } from '../../../jest/fake-audio';
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import QueueScreen from '@/app/queue';
+import { Palette } from '@/constants/design';
 import { PlayerProvider, usePlayer } from '@/controllers/player';
 import type { Db } from '@/models/db';
 import { migrate } from '@/models/migrations';
@@ -111,12 +112,13 @@ test('with nothing queued, says how songs get there', async () => {
   expect(screen.getByText('Songs you play, or add with Play next and Add to queue, will appear here.')).toBeTruthy();
 });
 
-test('lists played songs, the current song and what comes next, in order', async () => {
+test('lists earlier songs, the current song and what comes next, marking only the current one', async () => {
   await openQueue();
 
   await playFrom(1);
 
-  expect(screen.getByRole('button', { name: 'Afterglow, Northbound Static, played' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Afterglow, Northbound Static' })).toBeTruthy();
+  expect(StyleSheet.flatten(screen.getByText('Afterglow').props.style).color).toBe(Palette.text);
   expect(screen.getByRole('button', { name: 'Bloom, Unknown artist, now playing' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Coast, Northbound Static' })).toBeTruthy();
   expect(screen.queryByText('Nothing in the queue')).toBeNull();
@@ -145,7 +147,7 @@ test('swiping an upcoming song away removes it from the queue', async () => {
   expect(player.queue.map((song) => song.title)).toEqual(['Afterglow', 'Bloom']);
 });
 
-test('upcoming songs have a Remove from queue action; played and current songs do not', async () => {
+test('upcoming songs have a Remove from queue action; earlier and current songs do not', async () => {
   await openQueue();
   await playFrom(1);
 
@@ -183,7 +185,7 @@ test('Clear queue asks first, then stops playback and empties the queue', async 
 
 const queuedLetters = () => player.queue.map((song) => song.title[0]).join('');
 
-test('dragging an upcoming song moves it; played and current songs have no handle', async () => {
+test('dragging an upcoming song moves it; earlier and current songs have no handle', async () => {
   await openQueue();
   await playFrom(0);
 

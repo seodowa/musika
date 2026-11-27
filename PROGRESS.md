@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-26 · Queue: stop marking earlier songs as played
+
+- Done: `src/components/library-row.tsx`: `state: 'played' | 'current'` is now `current?: boolean`; no muted title or ", played" in the name. `src/app/queue.tsx` marks only the current song. Reason (user): jumping over a song left it above the current one, marked as played. `DECISIONS.md` updated.
+- Tests: `components/library-row.test.tsx` loses the played test; `app/queue.test.tsx` checks an earlier song has a plain name and normal text colour (fails on the old code).
+- Verified: `npm test` 438 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Next: hold-to-reorder that stops at the neighbouring row.
+- Blocked on: nothing.
+
 ## 2026-11-26 · Queue tab stutter: let FlashList reuse rows
 
 - Found on the phone (user): scrolling the Queue tab stutters in `--no-dev --minify`.

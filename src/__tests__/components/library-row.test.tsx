@@ -84,16 +84,8 @@ describe('with more options', () => {
   });
 });
 
-test('a played song is muted and says so', async () => {
-  await render(<LibraryRow title="Glass Hours" subtitle="Northbound Static" artworkPath={null} state="played" onPress={jest.fn()} />);
-
-  const row = screen.getByRole('button', { name: 'Glass Hours, Northbound Static, played' });
-  expect(row).toBeTruthy();
-  expect(StyleSheet.flatten(screen.getByText('Glass Hours').props.style).color).toBe(Palette.textMuted);
-});
-
 test('the current song is marked as now playing', async () => {
-  await render(<LibraryRow title="Glass Hours" subtitle="Northbound Static" artworkPath={null} state="current" onPress={jest.fn()} />);
+  await render(<LibraryRow title="Glass Hours" subtitle="Northbound Static" artworkPath={null} current onPress={jest.fn()} />);
 
   const row = screen.getByRole('button', { name: 'Glass Hours, Northbound Static, now playing' });
   expect(row.props.accessibilityState).toMatchObject({ selected: true });

@@ -9,13 +9,14 @@ import { ReorderRow } from '@/components/reorder-row';
 
 const ROW_HEIGHT = 68;
 const GAP = 4;
+const STRIDE = ROW_HEIGHT + GAP;
 
 const onDrag = jest.fn<(dragging: boolean) => void>();
 
-async function renderRow(onMove = jest.fn<(steps: number) => boolean | void>()) {
+async function renderRow(onMove = jest.fn<(step: 1 | -1) => boolean | void>(), room = { above: 3, below: 3 }) {
   onDrag.mockClear();
   await render(
-    <ReorderRow testID="row-drag" place={1} gap={GAP} onMove={onMove} onDrag={onDrag}>
+    <ReorderRow testID="row-drag" place={1} {...room} gap={GAP} onMove={onMove} onDrag={onDrag}>
       <Text>Glass Hours</Text>
     </ReorderRow>,
     { wrapper: GestureHandlerRootView },
@@ -26,37 +27,81 @@ async function renderRow(onMove = jest.fn<(steps: number) => boolean | void>()) 
   return onMove;
 }
 
-const drag = (translationY: number) =>
+const drag = (...path: number[]) =>
   act(() =>
     fireGestureHandler(getByGestureTestId('row-drag'), [
       { state: State.BEGAN },
-      { state: State.ACTIVE, translationY: translationY / 2 },
-      { state: State.END, translationY },
+      ...path.map((translationY) => ({ state: State.ACTIVE, translationY })),
+      { state: State.END, translationY: path[path.length - 1] },
     ]),
   );
 
-test('dragging the handle down moves the row by the rows passed', async () => {
+test('moves one place once the row passes half of the next row, while dragging', async () => {
   const onMove = await renderRow();
 
-  await drag(2 * (ROW_HEIGHT + GAP) + 10);
+  await drag(10, 30, STRIDE / 2 + 1);
 
-  expect(onMove).toHaveBeenCalledWith(2);
+  expect(onMove.mock.calls).toEqual([[1]]);
+});
+
+test('asks for one place at a time, until the list has moved the row', async () => {
+  const onMove = await renderRow();
+
+  await drag(10, STRIDE / 2 + 1, STRIDE, STRIDE * 1.5 + 1, STRIDE * 2);
+
+  expect(onMove.mock.calls).toEqual([[1]]);
+});
+
+test('after a refused move it stops trying for the rest of the drag', async () => {
+  const onMove = await renderRow(jest.fn(() => false));
+
+  await drag(10, STRIDE / 2 + 1, STRIDE, STRIDE * 2);
+
+  expect(onMove.mock.calls).toEqual([[1]]);
 });
 
 test('dragging up moves it up', async () => {
   const onMove = await renderRow();
 
-  await drag(-(ROW_HEIGHT + GAP));
+  await drag(-10, -(STRIDE / 2 + 1));
 
-  expect(onMove).toHaveBeenCalledWith(-1);
+  expect(onMove.mock.calls).toEqual([[-1]]);
 });
 
 test('a drag shorter than half a row leaves it in place', async () => {
   const onMove = await renderRow();
 
-  await drag(20);
+  await drag(10, 20, 30);
 
   expect(onMove).not.toHaveBeenCalled();
+});
+
+test('stops at the end of the upcoming songs, either way', async () => {
+  const onMove = await renderRow(undefined, { above: 0, below: 1 });
+
+  await drag(STRIDE / 2 + 1, STRIDE, STRIDE * 2, STRIDE * 3);
+  await drag(-STRIDE, -STRIDE * 2);
+
+  expect(onMove.mock.calls).toEqual([[1]]);
+});
+
+test('says when a drag starts and ends', async () => {
+  await renderRow();
+
+  await drag(STRIDE);
+
+  expect(onDrag.mock.calls).toEqual([[true], [false]]);
+});
+
+test('on release the row settles into its place', async () => {
+  const timing = jest.spyOn(Reanimated, 'withTiming');
+  await renderRow();
+  timing.mockClear();
+
+  await drag(STRIDE / 2 + 1, STRIDE * 0.7);
+
+  expect(timing.mock.calls.map((call) => call[0])).toEqual([0]);
+  timing.mockRestore();
 });
 
 test('the handle is hidden from screen readers, which use the row actions instead', async () => {
@@ -69,46 +114,15 @@ test('the handle is hidden from screen readers, which use the row actions instea
 
 test('a drag calls the latest onMove, not one from an earlier render', async () => {
   const first = await renderRow();
-  const second = jest.fn<(steps: number) => boolean | void>();
+  const second = jest.fn<(step: 1 | -1) => boolean | void>();
   await screen.rerender(
-    <ReorderRow testID="row-drag" place={1} gap={GAP} onMove={second}>
+    <ReorderRow testID="row-drag" place={1} above={3} below={3} gap={GAP} onMove={second}>
       <Text>Glass Hours</Text>
     </ReorderRow>,
   );
 
-  await drag(ROW_HEIGHT + GAP);
+  await drag(10, STRIDE);
 
   expect(second).toHaveBeenCalledWith(1);
   expect(first).not.toHaveBeenCalled();
-});
-
-test('says when a drag starts and ends', async () => {
-  await renderRow();
-
-  await drag(ROW_HEIGHT + GAP);
-
-  expect(onDrag.mock.calls).toEqual([[true], [false]]);
-});
-
-test('a short drag or a refused move slides the row back', async () => {
-  const timing = jest.spyOn(Reanimated, 'withTiming');
-  await renderRow(jest.fn(() => false));
-  timing.mockClear();
-
-  await drag(20);
-  await drag(ROW_HEIGHT + GAP);
-
-  expect(timing.mock.calls.map((call) => call[0])).toEqual([0, 0]);
-  timing.mockRestore();
-});
-
-test('an accepted move keeps the row where it was dropped until the list reorders', async () => {
-  const timing = jest.spyOn(Reanimated, 'withTiming');
-  await renderRow(jest.fn(() => true));
-  timing.mockClear();
-
-  await drag(ROW_HEIGHT + GAP);
-
-  expect(timing).not.toHaveBeenCalled();
-  timing.mockRestore();
 });

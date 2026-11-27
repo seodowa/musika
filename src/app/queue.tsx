@@ -32,7 +32,7 @@ export default function QueueScreen() {
   const { queue, index, jumpTo, removeFromQueue, moveInQueue, stop } = usePlayer();
   const bottomBars = useBottomBarSpace();
   const list = useRef<FlashListRef<SongRow>>(null);
-  const [dragging, setDragging] = useState<number | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
 
   const scrollToCurrent = useEffectEvent(() => {
     if (queue[index]) list.current?.scrollToIndex({ index, animated: false });
@@ -91,9 +91,11 @@ export default function QueueScreen() {
           <ReorderRow
             testID={`queue-drag-${at}`}
             place={at}
+            above={at - index - 1}
+            below={queue.length - 1 - at}
             gap={Space.xs}
-            onDrag={(on) => setDragging(on ? at : null)}
-            onMove={(steps) => move(at, Math.min(Math.max(at + steps, index + 1), queue.length - 1))}>
+            onDrag={(on) => setDragging(on ? keyOf(item) : null)}
+            onMove={(step) => move(at, at + step)}>
             {row}
           </ReorderRow>
         </SwipeAway>
@@ -118,7 +120,7 @@ export default function QueueScreen() {
           </Touchable>
         )
       }>
-      <Dragging.Provider value={dragging}>
+      <Dragging.Provider value={dragging === null ? null : queue.findIndex((song) => keyOf(song) === dragging)}>
         <FlashList
           ref={list}
           CellRendererComponent={Cell}

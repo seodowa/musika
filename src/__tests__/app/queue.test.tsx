@@ -20,11 +20,23 @@ jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
 jest.mock('@/components/reorder-row', () => {
   const { Pressable, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    ReorderRow: ({ testID, onMove, children }: { testID: string; onMove: (steps: number) => unknown; children: React.ReactNode }) => (
+    ReorderRow: ({
+      testID,
+      above,
+      below,
+      onMove,
+      children,
+    }: {
+      testID: string;
+      above: number;
+      below: number;
+      onMove: (step: number) => unknown;
+      children: React.ReactNode;
+    }) => (
       <View>
         {children}
-        <Pressable testID={`${testID}-up`} onPress={() => onMove(-1)} />
-        <Pressable testID={`${testID}-down`} onPress={() => onMove(1)} />
+        {above > 0 && <Pressable testID={`${testID}-up`} onPress={() => onMove(-1)} />}
+        {below > 0 && <Pressable testID={`${testID}-down`} onPress={() => onMove(1)} />}
       </View>
     ),
   };
@@ -212,14 +224,12 @@ test('Move up and Move down move upcoming songs for screen readers, within the u
   announce.mockRestore();
 });
 
-test('dragging the first upcoming song up past the current one leaves everything in place, quietly', async () => {
+test('each row may only be dragged within the upcoming songs', async () => {
   await openQueue();
   await playFrom(0);
-  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
 
-  await fireEvent.press(screen.getByTestId('queue-drag-1-up'));
-
-  expect(queuedLetters()).toBe('ABC');
-  expect(announce).not.toHaveBeenCalled();
-  announce.mockRestore();
+  expect(screen.queryByTestId('queue-drag-1-up')).toBeNull();
+  expect(screen.getByTestId('queue-drag-1-down')).toBeTruthy();
+  expect(screen.getByTestId('queue-drag-2-up')).toBeTruthy();
+  expect(screen.queryByTestId('queue-drag-2-down')).toBeNull();
 });

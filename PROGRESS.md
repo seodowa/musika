@@ -1,5 +1,18 @@
 # Progress
 
+## 2026-11-26 · Queue drag reorders as you drag
+
+- Found on the phone (user): holding a row's drag handle and moving made the row bump toward its neighbour and stop; the list didn't scroll. Likely cause: the row had to travel out of its own FlashList cell to pass a neighbour, where it was clipped or drawn under the next (opaque) row.
+- Done:
+  - `src/components/reorder-row.tsx`: while dragging, each time the row passes half of the next row it calls `onMove(1 | -1)` and keeps following the finger from its new place, so it never needs to leave its cell by more than half a row. New `above` / `below` props say how many rows it may pass each way; the room is fixed when the drag starts, so the worklet doesn't wait on JavaScript to learn where the ends are (`scheduleOnRN` answers later). A step the screen refuses (queue busy) is rolled back. On release the leftover offset settles to 0. The `place` reset is skipped mid-drag.
+  - `src/app/queue.tsx`: passes `above` / `below`, moves one place per step, and tracks the raised cell by song (`keyOf`) since the dragged row changes place during the drag. The old clamp is gone.
+  - After review: one step at a time. After asking for a step, the row waits until the list has moved it (its `place` changes) before asking again; two quick steps against the same stale queue would have lost a song and duplicated another in the native playlist. The row's offset subtracts only the moves the list has made, adjusted in a layout effect when `place` changes, so it stays under the finger without a flash. A refused step (queue busy) stops stepping for the rest of that drag, so the busy toast shows once. A move that lands after release still settles smoothly. The row reports the drag as ended if it unmounts mid-drag.
+  - Tests: `components/reorder-row.test.tsx` (10: a step once past half a row, one step at a time until the list moves it, a refused step stops the drag's stepping (both checked to fail without the gate), up, short drag, stops at both ends, drag start/end, settles on release, handle hidden, latest `onMove`); `app/queue.test.tsx` checks a row can only be dragged within the upcoming songs.
+- Verified: `npm test` 438 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: needs the phone. No auto-scroll at the list's edges, so a song can't be dragged past what is on screen. Each step saves the queue and moves the song in the native playlist while the finger is down, so a fast drag moves at most one place per list update. Up to half a row of the dragged row can still sit under its neighbour. The layout-effect offset adjustment and the unmount case aren't covered by tests (the Reanimated mock doesn't keep shared values; the gesture helper always ends a gesture).
+- Next: try the drag on the phone.
+- Blocked on: nothing.
+
 ## 2026-11-26 · Queue: stop marking earlier songs as played
 
 - Done: `src/components/library-row.tsx`: `state: 'played' | 'current'` is now `current?: boolean`; no muted title or ", played" in the name. `src/app/queue.tsx` marks only the current song. Reason (user): jumping over a song left it above the current one, marked as played. `DECISIONS.md` updated.

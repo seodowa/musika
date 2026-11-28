@@ -14,7 +14,7 @@ export function currentLine(lines: LyricLine[], position: number): number {
 }
 
 async function loadLyrics(fileUri: string): Promise<Lyrics | null> {
-  const [{ lyrics: embedded }, fromLrc] = await Promise.all([readTags(fileUri).catch(() => ({}) as AudioTags), readLrcFor(fileUri)]);
+  const [{ lyrics: embedded }, fromLrc] = await Promise.all([readTags(fileUri, { cover: false }).catch(() => ({}) as AudioTags), readLrcFor(fileUri)]);
   if (embedded?.synced) return embedded;
   return fromLrc ?? embedded ?? null;
 }

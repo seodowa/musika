@@ -38,7 +38,7 @@ const hasNames = (tags: AudioTags) => Boolean(tags.title || tags.artist || tags.
 
 export class UnknownSizeError extends Error {}
 
-export async function readTagsOrThrow(uri: string): Promise<AudioTags> {
+export async function readTagsOrThrow(uri: string, { cover = true } = {}): Promise<AudioTags> {
   const file = new File(uri);
   const handle = file.open();
   try {
@@ -47,7 +47,7 @@ export async function readTagsOrThrow(uri: string): Promise<AudioTags> {
     const headTags = fromHead instanceof Error ? null : (fromHead as AudioTags);
     const named = headTags !== null && hasNames(headTags);
     const size = handle.size || file.size;
-    if (headTags && ((size && size <= head.length) || (named && headTags.cover))) return headTags;
+    if (headTags && ((size && size <= head.length) || (named && (headTags.cover || !cover)))) return headTags;
     const canReadRest = Boolean(size && size > head.length && size <= MAX_FULL_READ_BYTES);
     if (!canReadRest && named) return headTags;
     const why = headTags ? 'no title, artist or album' : (fromHead as Error).message;

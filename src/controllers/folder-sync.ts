@@ -10,6 +10,8 @@ export type SyncResult = { added: number; updated: number; removed: number; fail
 
 type ReadTags = (uri: string) => Promise<AudioTags>;
 
+const WRITE_BATCH = 50;
+
 function titleFromFileName(name: string) {
   return name.replace(/\.[^.]+$/, '').trim() || name;
 }
@@ -37,10 +39,14 @@ export async function syncScanPath(
   const known = new Set((await db.getAllAsync<{ uri: string }>('SELECT file_uri AS uri FROM songs', [])).map((s) => s.uri));
   const result: SyncResult = { added: 0, updated: 0, removed: gone.length, failed: 0, unsized: 0 };
 
-  for (const file of files) {
-    const id = ours.get(file.uri);
-    if (id === undefined && known.has(file.uri)) continue;
-    try {
+  for (let start = 0; start < files.length; start += WRITE_BATCH) {
+    const read: { file: AudioFile; id: number | undefined; tags: AudioTags; artworkPath: string | null | undefined }[] = [];
+    for (const file of files.slice(start, start + WRITE_BATCH)) {
+      const id = ours.get(file.uri);
+      if (id === undefined) {
+        if (known.has(file.uri)) continue;
+        known.add(file.uri);
+      }
       let tags: AudioTags;
       try {
         tags = await readTags(file.uri);
@@ -50,20 +56,26 @@ export async function syncScanPath(
         if (id !== undefined) continue;
         tags = {};
       }
-      const artworkPath = await saveArtwork(tags.cover).catch(() => undefined);
-      const artistId = await findOrCreateArtist(db, tags.artist);
-      const albumId = await findOrCreateAlbum(db, tags.album, { artworkPath: artworkPath ?? null });
-      const title = tags.title?.trim() || titleFromFileName(file.name);
-      if (id !== undefined) {
-        if (await updateSongTags(db, id, { title, artistId, albumId, artworkPath })) result.updated++;
-        continue;
-      }
-      await addSong(db, { source: 'local', title, fileUri: file.uri, scanPathId, artistId, albumId, artworkPath: artworkPath ?? null, addedAt: now });
-      known.add(file.uri);
-      result.added++;
-    } catch {
-      result.failed++;
+      read.push({ file, id, tags, artworkPath: await saveArtwork(tags.cover).catch(() => undefined) });
     }
+
+    await inTransaction(db, async () => {
+      for (const { file, id, tags, artworkPath } of read) {
+        try {
+          const artistId = await findOrCreateArtist(db, tags.artist);
+          const albumId = await findOrCreateAlbum(db, tags.album, { artworkPath: artworkPath ?? null });
+          const title = tags.title?.trim() || titleFromFileName(file.name);
+          if (id !== undefined) {
+            if (await updateSongTags(db, id, { title, artistId, albumId, artworkPath })) result.updated++;
+            continue;
+          }
+          await addSong(db, { source: 'local', title, fileUri: file.uri, scanPathId, artistId, albumId, artworkPath: artworkPath ?? null, addedAt: now });
+          result.added++;
+        } catch {
+          result.failed++;
+        }
+      }
+    });
   }
 
   await removeEmptyAlbumsAndArtists(db);

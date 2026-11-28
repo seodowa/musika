@@ -1,5 +1,15 @@
 # Progress
 
+## 2026-11-28 · Folder scan saves in batches
+
+- Found in a performance and security audit (no device measurement): a scan saved each song's 5–7 statements as separate commits.
+- Done: `src/controllers/folder-sync.ts`: files are handled 50 at a time. Tags and covers are read first, outside any transaction, then the batch's database writes run in one `inTransaction`, so the transaction never stays open during file reads. A song whose write fails is counted as failed and the rest of its batch still saves.
+- Tests: 2 in `controllers/folder-sync.test.ts` (120 files save in 4 commits, which fails on the old code with 1; a failing write in a batch keeps the other songs).
+- Verified: `npm test` 442 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: the speedup is not measured on the phone. A rescan still rereads the tags of every known file (needs a size/modified-time column, which is a schema change). `inTransaction` is not serialized against queue saves on the same connection. Other audit findings: lyrics reread the file on each song change, `Directory.list()` blocks the JS thread, no production EAS profile, `allowBackup` left at the default, `httpx2` dev dependency name to confirm.
+- Next: decide on storing file size and modified time so a rescan skips unchanged files.
+- Blocked on: approval for that migration.
+
 ## 2026-11-26 · Queue drag reorders as you drag
 
 - Found on the phone (user): holding a row's drag handle and moving made the row bump toward its neighbour and stop; the list didn't scroll. Likely cause: the row had to travel out of its own FlashList cell to pass a neighbour, where it was clipped or drawn under the next (opaque) row.

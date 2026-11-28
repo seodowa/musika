@@ -203,6 +203,30 @@ test('a rescan whose tag read fails keeps the song as it was', async () => {
   expect(songs()).toMatchObject([{ title: 'Glass Hours', artist: 'Northbound Static', album: 'Low Tide' }]);
 });
 
+test('saves a large folder in a few commits, not one per song', async () => {
+  const exec = jest.spyOn(db, 'execAsync');
+  const many = Array.from({ length: 120 }, (_, i) => file(`song ${i}.mp3`));
+
+  const result = await syncScanPath(db, music, many, tagsBy({}));
+
+  expect(result.added).toBe(120);
+  expect(songs()).toHaveLength(120);
+  expect(exec.mock.calls.filter(([sql]) => sql === 'COMMIT;')).toHaveLength(4);
+});
+
+test('a song that cannot be saved does not undo the others saved with it', async () => {
+  const failing: Db = {
+    ...db,
+    runAsync: (sql, params) => (params.includes('Bad Song') ? Promise.reject(new Error('disk I/O error')) : db.runAsync(sql, params)),
+  };
+  const readTags = tagsBy({ 'a.mp3': { title: 'Good Song' }, 'b.mp3': { title: 'Bad Song' }, 'c.mp3': { title: 'Also Good' } });
+
+  const result = await syncScanPath(failing, music, [file('a.mp3'), file('b.mp3'), file('c.mp3')], readTags, 1);
+
+  expect(result).toEqual({ added: 2, updated: 0, removed: 0, failed: 1, unsized: 0 });
+  expect(songs().map((s) => (s as { title: string }).title)).toEqual(['Also Good', 'Good Song']);
+});
+
 test('a rescan whose cover cannot be saved keeps the old cover', async () => {
   const withCover = (n: number) => async () => ({ title: 'Glass Hours', cover: { format: 'image/jpeg', data: Uint8Array.from([n]) } });
   await syncScanPath(db, music, [file('glass.mp3')], withCover(1));

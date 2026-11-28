@@ -4,6 +4,10 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-28
 
+- **Android backups are off (`android.allowBackup: false`).** Reason: the backup held the library database with play history, and a rescan rebuilds the library. A new phone starts with no library or queue. Made by: agent, from the audit, as the user asked.
+- **The plays table keeps only each item's latest play.** Reason: nothing reads older plays, and the table grew by a row on every song change. A future play count or history feature would need to change this. Made by: agent, from the audit, as the user asked.
+- **For the audit fixes in this session, the agent could commit once tests, type-check and lint passed.** This applied to this session only. Made by: user.
+
 - **The play queue has a TLA+ model (`formal/play-queue/`), checked with TLC from `tla2tools.jar` v1.7.4. `formal/check.sh` downloads the jar into the git-ignored `formal/.tools/` and checks its SHA-256.** It is not an npm or Python dependency. Reason: the queue lives in React state, the native playlist and SQLite, and the bugs come from the order of frames, status events and writes, which tests rarely reach. Made by: user (approved TLA+ and the download), agent (target and model).
 
 - **A rescan rereads a file's tags only when its size or modified time changed, or the phone didn't report them. Songs store both (migration 4).** Reason: every rescan reread every file, sometimes in full. Made by: user (approved the migration), agent (design).

@@ -1,5 +1,28 @@
 # Progress
 
+## 2026-11-28 · Audit findings: fixes
+
+- Done (one commit each):
+  - `0e28cc4` `src/models/audio-tags.ts`, `src/controllers/lyrics.ts`: lyrics read tags with `{ cover: false }`, so they no longer read the whole file to look for a cover. A tag cut off at 256 KB still fails to parse and falls back to the whole file (checked with music-metadata on a hand-built ID3 tag).
+  - `bb55f29` `src/models/plays.ts`: recording a play replaces the item's earlier plays, so the table holds one row per item. Every query reads only `MAX(played_at)`. Rows from before this change stay until the item is played again.
+  - `f2051a2` `app.json`: `android.allowBackup: false`. `npx expo config --type introspect` shows `android:allowBackup="false"` in the manifest.
+  - `bd85e5c` `eas.json`: a `production` profile with `autoIncrement`. `eas config --profile production -p android` resolves it to `distribution: store`.
+  - `8abc926` `.github/workflows/ci.yml`: `uv audit --locked --preview-features audit` in the backend job. It reports no issues on `uv.lock`, and exits 1 on a scratch project that pins `requests==2.19.0`.
+  - `03e6815` `src/models/audio-files.ts`: the folder walk yields to the UI every 50 entries (`FILES_PER_YIELD`), not only between folders.
+- Not changed, with reason:
+  - `httpx2` is the intended package. Starlette 1.10's `TestClient` imports `httpx2 as httpx` first, and Pydantic maintains it.
+  - The 20 moderate `npm audit` issues: the only fix npm offers is a downgrade to Expo 52 or Jest 29. CI still fails on high.
+  - `Directory.list()` itself stays one blocking call per folder. The only async listing is the deprecated SAF `readDirectoryAsync`, which needs another native call per file.
+- Tests: `models/audio-tags.test.ts` (new, 2), `models/plays.test.ts` +1, `models/audio-files.test.ts` +1. Each new test fails on the old code.
+- Verified: `npm test` 451 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues:
+  - Nothing tried on the phone.
+  - `node_modules` was missing `@shopify/flash-list`, so I ran `npm ci` before testing.
+  - `allowBackup: false` means a new phone starts with an empty library and queue until the user adds folders again.
+  - `uv audit` is a uv preview feature, and CI installs the latest uv, so the command could change.
+- Next: the play queue race question in `OPEN-QUESTIONS.md`.
+- Blocked on: that question.
+
 ## 2026-11-28 · Formal check of the play queue (TLA+)
 
 - Done:

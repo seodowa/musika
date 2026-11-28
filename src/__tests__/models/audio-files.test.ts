@@ -1,6 +1,6 @@
 import { expect, jest, test } from '@jest/globals';
 
-import { findAudioFiles } from '@/models/audio-files';
+import { FILES_PER_YIELD, findAudioFiles } from '@/models/audio-files';
 
 type Entry = { uri: string; name: string; size?: number; lastModified?: number | null; list?: () => Entry[] };
 
@@ -72,4 +72,22 @@ test('lets the app draw before listing each folder', async () => {
   expect(outer).not.toHaveBeenCalled();
 
   expect((await walk).map((f) => f.name)).toEqual(['a.mp3', 'b.mp3']);
+});
+
+test('lets the app draw while reading a large folder', async () => {
+  let read = 0;
+  let readWhenAppDrew = -1;
+  const entries = Array.from({ length: FILES_PER_YIELD * 2 }, (_, i) => ({
+    uri: `content://music/Music/${i}.mp3`,
+    name: `${i}.mp3`,
+    get size() {
+      if (read++ === 0) setTimeout(() => (readWhenAppDrew = read), 0);
+      return 4096;
+    },
+  }));
+
+  await findAudioFiles({ list: () => entries });
+
+  expect(readWhenAppDrew).toBeGreaterThan(0);
+  expect(readWhenAppDrew).toBeLessThan(entries.length);
 });

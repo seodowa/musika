@@ -12,21 +12,20 @@ EXTENDS Integers, Sequences, FiniteSets
 
 CONSTANTS Songs, MaxEvents, FillBatch, Races
 
-NULL == -1
 None == <<0, "none">>
 
 VARIABLES
-  queue, list, idx, statusIdx, shuffle, loading, skipFrom, lastNext,
+  queue, list, idx, shuffle, loading, lastNext,
   native, ncur, stat,
   fill, writes,
   dbOrder, dbList, dbCur, dbShuffle,
   dirty, seen, nextId, events, harm
 
-vars == <<queue, list, idx, statusIdx, shuffle, loading, skipFrom, lastNext,
+vars == <<queue, list, idx, shuffle, loading, lastNext,
           native, ncur, stat, fill, writes, dbOrder, dbList, dbCur, dbShuffle,
           dirty, seen, nextId, events, harm>>
 
-app == <<queue, list, idx, statusIdx, shuffle, loading, skipFrom, lastNext>>
+app == <<queue, list, idx, shuffle, loading, lastNext>>
 db == <<dbOrder, dbList, dbCur, dbShuffle>>
 
 Min(a, b) == IF a < b THEN a ELSE b
@@ -57,17 +56,10 @@ NRemove(p, i) ==
   IF i < 0 \/ i >= Len(p.n) THEN p
   ELSE LET m == RemoveAt(p.n, i)
        IN N(m, IF i < p.c THEN p.c - 1 ELSE IF p.c >= Len(m) THEN Max(Len(m) - 1, 0) ELSE p.c)
-NStep(p, step) ==
-  CASE step.k = "add" -> NAdd(p, step.x)
-    [] step.k = "ins0" -> NInsert(p, step.x, 0)
-    [] step.k = "rm" -> NRemove(p, step.i)
-RECURSIVE NSteps(_, _)
-NSteps(p, steps) == IF steps = <<>> THEN p ELSE NSteps(NStep(p, Head(steps)), Tail(steps))
-Hits(p, step) == step.k = "rm" /\ step.i = p.c /\ p.n # <<>>
-RECURSIVE AnyHit(_, _)
-AnyHit(p, steps) == IF steps = <<>> THEN FALSE
-                    ELSE Hits(p, Head(steps)) \/ AnyHit(NStep(p, Head(steps)), Tail(steps))
 Now == N(native, ncur)
+Live(p) == [cur |-> p.c, count |-> Len(p.n)]
+(* The playlist holds files, not queue items, so it is compared song by song. *)
+Names(s) == [i \in DOMAIN s |-> Song(s[i])]
 
 (* queueAround in player.tsx *)
 QueueAround(order, at) ==
@@ -80,24 +72,45 @@ QueueAround(order, at) ==
       build(j) == IF j > k THEN <<>> ELSE pair(j) \o build(j + 1)
   IN build(1)
 
-Removals(count, keep) ==
-  LET RECURSIVE build(_)
-      build(i) == IF i < 0 THEN <<>>
-                  ELSE (IF i = keep THEN <<>> ELSE <<[k |-> "rm", x |-> None, i |-> i]>>) \o build(i - 1)
-  IN build(count - 1)
+(* removeOne in setShuffle: drop the last track, or the first once the playing one is last. *)
+RemoveOneAt(p) == IF p.c < Len(p.n) - 1 THEN Len(p.n) - 1 ELSE 0
+Removals(count) == [i \in 1..(count - 1) |-> [k |-> "rmOne", x |-> None, i |-> 0]]
+
+(* rebuild in setShuffle: queue the new order around whichever song survived the removals. *)
+Kept(order, playing, survivor) ==
+  IF Song(survivor) = Song(playing) THEN playing
+  ELSE LET at == FirstIndex(order, LAMBDA i : Song(order[i + 1]) = Song(survivor))
+       IN IF at >= 0 THEN At(order, at) ELSE playing
+
+(* One fill step: the playlist after it, the steps it queues, and whether it removed the playing track. *)
+NStep(p, step) ==
+  CASE step.k = "add" -> [p |-> NAdd(p, step.x), more |-> <<>>, hit |-> FALSE]
+    [] step.k = "ins0" -> [p |-> NInsert(p, step.x, 0), more |-> <<>>, hit |-> FALSE]
+    [] step.k = "rmOne" -> [p |-> NRemove(p, RemoveOneAt(p)), more |-> <<>>,
+                            hit |-> p.n # <<>> /\ RemoveOneAt(p) = p.c]
+    [] step.k = "rebuild" ->
+         [p |-> p, hit |-> FALSE,
+          more |-> QueueAround(step.order, IndexOf(step.order, Kept(step.order, step.x, At(p.n, 0))))]
+RECURSIVE RunSteps(_, _)
+RunSteps(r, steps) ==
+  IF steps = <<>> THEN r
+  ELSE LET s1 == NStep(r.p, Head(steps))
+       IN RunSteps([p |-> s1.p, more |-> r.more \o s1.more, hit |-> r.hit \/ s1.hit], Tail(steps))
 
 Fresh(songs) == [i \in 1..Len(songs) |-> <<nextId + i - 1, songs[i]>>]
 Event == events' = events + 1 /\ dirty' = TRUE
 (* With Races FALSE, React always reads the native playlist's latest status,
    and no track ends while the playlist is still filling. *)
-Status == IF Races THEN stat ELSE [cur |-> ncur, count |-> Len(native)]
-StatusCurrent == Status = [cur |-> ncur, count |-> Len(native)]
+(* React's copy of the playlist position, read from the playlist when a status
+   event lands and after each handler. With Races FALSE it is never behind. *)
+Status == IF Races THEN stat ELSE Live(Now)
+StatusCurrent == Status = Live(Now)
 Ready == ~dirty /\ events < MaxEvents
-CanEdit == Ready /\ queue # <<>> /\ ~loading /\ skipFrom = NULL
+CanEdit == Ready /\ queue # <<>> /\ ~loading
 
 Init ==
-  /\ queue = <<>> /\ list = <<>> /\ idx = 0 /\ statusIdx = 0 /\ shuffle = FALSE
-  /\ loading = FALSE /\ skipFrom = NULL /\ lastNext = None
+  /\ queue = <<>> /\ list = <<>> /\ idx = 0 /\ shuffle = FALSE
+  /\ loading = FALSE /\ lastNext = None
   /\ native = <<>> /\ ncur = 0 /\ stat = [cur |-> 0, count |-> 0]
   /\ fill = <<>> /\ writes = <<>>
   /\ dbOrder = <<>> /\ dbList = <<>> /\ dbCur = None /\ dbShuffle = FALSE
@@ -117,11 +130,11 @@ Play ==
                    steps == QueueAround(order, at)
                IN /\ queue' = order /\ list' = songs /\ idx' = at /\ lastNext' = None
                   /\ native' = <<first>> /\ ncur' = 0
-                  /\ fill' = steps /\ loading' = (steps # <<>>) /\ skipFrom' = NULL
+                  /\ fill' = steps /\ loading' = (steps # <<>>)
                   /\ writes' = Append(writes, [k |-> "save", order |-> order, list |-> songs, at |-> at, sh |-> shuffle])
                   /\ nextId' = nextId + Len(songs)
   /\ Event
-  /\ UNCHANGED <<statusIdx, shuffle, stat, db, seen, harm>>
+  /\ UNCHANGED <<shuffle, stat, db, seen, harm>>
 
 SetShuffle ==
   /\ Ready /\ queue # <<>>
@@ -131,24 +144,24 @@ SetShuffle ==
      IN \E rest \in (IF on THEN Perms(others) ELSE {others}) :
           LET order == IF on THEN <<playing>> \o rest ELSE list
               at == IF on THEN 0 ELSE IndexOf(list, playing)
-              steps == Removals(Len(native), ncur) \o QueueAround(order, at)
+              steps == Removals(Len(native)) \o <<[k |-> "rebuild", order |-> order, x |-> playing, i |-> 0]>>
           IN /\ shuffle' = on /\ lastNext' = None
              /\ queue' = order /\ idx' = at
-             /\ fill' = steps /\ loading' = (steps # <<>>) /\ skipFrom' = NULL
+             /\ fill' = steps /\ loading' = TRUE
              /\ writes' = Append(writes, [k |-> "save", order |-> order, list |-> list, at |-> at, sh |-> on])
   /\ Event
-  /\ UNCHANGED <<list, statusIdx, native, ncur, stat, db, seen, nextId, harm>>
+  /\ UNCHANGED <<list, native, ncur, stat, db, seen, nextId, harm>>
 
 PlayNext ==
   /\ CanEdit
   /\ \E s \in Songs :
-       LET current == At(queue, idx)
-           upcoming == FirstIndex(queue, LAMBDA i : i > idx /\ Song(queue[i + 1]) = s)
-           earlier == FirstIndex(queue, LAMBDA i : i < idx /\ Song(queue[i + 1]) = s)
+       LET current == At(queue, ncur)
+           upcoming == FirstIndex(queue, LAMBDA i : i > ncur /\ Song(queue[i + 1]) = s)
+           earlier == FirstIndex(queue, LAMBDA i : i < ncur /\ Song(queue[i + 1]) = s)
            from == IF upcoming >= 0 THEN upcoming ELSE earlier
            item == IF from >= 0 THEN At(queue, from) ELSE <<nextId, s>>
            lastAt == IF lastNext # None THEN IndexOf(queue, lastNext) ELSE -1
-           anchor0 == IF lastAt > idx THEN At(queue, lastAt) ELSE current
+           anchor0 == IF lastAt > ncur THEN At(queue, lastAt) ELSE current
            anchor == IF anchor0 = item THEN At(queue, from - 1) ELSE anchor0
            rest == IF from >= 0 THEN RemoveAt(queue, from) ELSE queue
            to == IndexOf(rest, anchor) + 1
@@ -158,74 +171,73 @@ PlayNext ==
            nextList == IF ~shuffle THEN order ELSE IF from >= 0 THEN list ELSE InsertAt(others, listTo, item)
            removed == IF from >= 0 THEN NRemove(Now, from) ELSE Now
            after == NInsert(removed, item, to)
-       IN /\ native' = after.n /\ ncur' = after.c
+       IN /\ native' = after.n /\ ncur' = after.c /\ stat' = Live(after)
           /\ harm' = (harm \/ (from >= 0 /\ from = ncur))
           /\ lastNext' = item /\ list' = nextList /\ queue' = order /\ idx' = IndexOf(order, current)
           /\ writes' = Append(writes, IF from >= 0 THEN [k |-> "move", from |-> from, to |-> to]
                                       ELSE [k |-> "insert", x |-> item, to |-> to, listTo |-> listTo])
           /\ nextId' = IF from >= 0 THEN nextId ELSE nextId + 1
   /\ Event
-  /\ UNCHANGED <<statusIdx, shuffle, loading, skipFrom, stat, fill, db, seen>>
+  /\ UNCHANGED <<shuffle, loading, fill, db, seen>>
 
 AddToQueue ==
   /\ CanEdit
   /\ \E s \in Songs :
        LET item == <<nextId, s>>
-       IN /\ ~\E i \in 0..(Len(queue) - 1) : i > idx /\ Song(queue[i + 1]) = s
+       IN /\ ~\E i \in 0..(Len(queue) - 1) : i > ncur /\ Song(queue[i + 1]) = s
           /\ native' = Append(native, item)
+          /\ stat' = [cur |-> ncur, count |-> Len(native) + 1]
           /\ queue' = Append(queue, item) /\ list' = Append(list, item)
           /\ writes' = Append(writes, [k |-> "insert", x |-> item, to |-> Len(queue), listTo |-> Len(list)])
           /\ nextId' = nextId + 1
   /\ Event
-  /\ UNCHANGED <<idx, statusIdx, shuffle, loading, skipFrom, lastNext, ncur, stat, fill, db, seen, harm>>
+  /\ UNCHANGED <<idx, shuffle, loading, lastNext, ncur, fill, db, seen, harm>>
 
 RemoveFromQueue ==
   /\ CanEdit
-  /\ \E at \in (idx + 1)..(Len(queue) - 1) :
+  /\ \E at \in (ncur + 1)..(Len(queue) - 1) :
        LET item == At(queue, at)
            after == NRemove(Now, at)
-       IN /\ lastNext' = IF lastNext = item THEN (IF at - 1 > idx THEN At(queue, at - 1) ELSE None) ELSE lastNext
-          /\ native' = after.n /\ ncur' = after.c
+       IN /\ lastNext' = IF lastNext = item THEN (IF at - 1 > ncur THEN At(queue, at - 1) ELSE None) ELSE lastNext
+          /\ native' = after.n /\ ncur' = after.c /\ stat' = Live(after)
           /\ harm' = (harm \/ at = ncur)
           /\ queue' = RemoveAt(queue, at) /\ list' = Without(list, item)
           /\ writes' = Append(writes, [k |-> "remove", at |-> at])
   /\ Event
-  /\ UNCHANGED <<idx, statusIdx, shuffle, loading, skipFrom, stat, fill, db, seen, nextId>>
+  /\ UNCHANGED <<idx, shuffle, loading, fill, db, seen, nextId>>
 
 MoveInQueue ==
   /\ CanEdit
-  /\ \E from, to \in (idx + 1)..(Len(queue) - 1) :
+  /\ \E from, to \in (ncur + 1)..(Len(queue) - 1) :
        LET item == At(queue, from)
            order == InsertAt(RemoveAt(queue, from), to, item)
            after == NInsert(NRemove(Now, from), item, to)
        IN /\ from # to
           /\ lastNext' = None
-          /\ native' = after.n /\ ncur' = after.c
+          /\ native' = after.n /\ ncur' = after.c /\ stat' = Live(after)
           /\ harm' = (harm \/ from = ncur)
           /\ queue' = order /\ list' = IF shuffle THEN list ELSE order
           /\ writes' = Append(writes, [k |-> "move", from |-> from, to |-> to])
   /\ Event
-  /\ UNCHANGED <<idx, statusIdx, shuffle, loading, skipFrom, stat, fill, db, seen, nextId>>
+  /\ UNCHANGED <<idx, shuffle, loading, fill, db, seen, nextId>>
 
 Skip ==
   /\ CanEdit
   /\ \E step \in {1, -1} :
-       LET at == Status.cur
-           moves == Status.count > 1 /\ (IF step = 1 THEN at < Status.count - 1 ELSE at > 0)
-       IN /\ skipFrom' = IF moves THEN at ELSE skipFrom
-          /\ ncur' = IF step = 1 THEN (IF ncur < Len(native) - 1 THEN ncur + 1 ELSE ncur)
-                     ELSE (IF ncur > 0 THEN ncur - 1 ELSE ncur)
+       /\ ncur' = IF step = 1 THEN (IF ncur < Len(native) - 1 THEN ncur + 1 ELSE ncur)
+                  ELSE (IF ncur > 0 THEN ncur - 1 ELSE ncur)
+       /\ stat' = [cur |-> ncur', count |-> Len(native)]
   /\ Event
-  /\ UNCHANGED <<queue, list, idx, statusIdx, shuffle, loading, lastNext, native, stat, fill, writes, db, seen, nextId, harm>>
+  /\ UNCHANGED <<queue, list, idx, shuffle, loading, lastNext, native, fill, writes, db, seen, nextId, harm>>
 
 JumpTo ==
   /\ CanEdit
   /\ \E at \in 0..(Len(queue) - 1) :
-       /\ at # idx
-       /\ skipFrom' = Status.cur
+       /\ at # ncur
        /\ ncur' = IF at < Len(native) THEN at ELSE ncur
+       /\ stat' = [cur |-> ncur', count |-> Len(native)]
   /\ Event
-  /\ UNCHANGED <<queue, list, idx, statusIdx, shuffle, loading, lastNext, native, stat, fill, writes, db, seen, nextId, harm>>
+  /\ UNCHANGED <<queue, list, idx, shuffle, loading, lastNext, native, fill, writes, db, seen, nextId, harm>>
 
 TrackEnds ==
   /\ Ready /\ (Races \/ fill = <<>>)
@@ -237,34 +249,31 @@ TrackEnds ==
 DeliverStatus ==
   /\ Races /\ ~dirty
   /\ ~StatusCurrent
-  /\ stat' = [cur |-> ncur, count |-> Len(native)]
+  /\ stat' = Live(Now)
   /\ dirty' = TRUE
   /\ UNCHANGED <<app, native, ncur, fill, writes, db, seen, nextId, events, harm>>
 
-(* fillInFrames: one frame runs FillBatch steps; the last frame clears loading. *)
+(* fillInFrames: one frame runs FillBatch steps; the last frame reads the playlist and clears loading. *)
 Frame ==
   /\ ~dirty /\ fill # <<>>
   /\ LET n == Min(FillBatch, Len(fill))
-         batch == SubSeq(fill, 1, n)
-         after == NSteps(Now, batch)
-     IN /\ native' = after.n /\ ncur' = after.c
-        /\ harm' = (harm \/ AnyHit(Now, batch))
-        /\ fill' = SubSeq(fill, n + 1, Len(fill))
+         r == RunSteps([p |-> Now, more |-> <<>>, hit |-> FALSE], SubSeq(fill, 1, n))
+     IN /\ native' = r.p.n /\ ncur' = r.p.c
+        /\ harm' = (harm \/ r.hit)
+        /\ fill' = SubSeq(fill, n + 1, Len(fill)) \o r.more
         /\ loading' = (fill' # <<>>)
+        /\ stat' = IF fill' = <<>> THEN Live(r.p) ELSE stat
   /\ dirty' = TRUE
-  /\ UNCHANGED <<queue, list, idx, statusIdx, shuffle, skipFrom, lastNext, stat, writes, db, seen, nextId, events>>
+  /\ UNCHANGED <<queue, list, idx, shuffle, lastNext, writes, db, seen, nextId, events>>
 
 (* The render-phase index sync and the saveQueuePlace effect in usePlayerState. *)
 Render ==
   /\ dirty
-  /\ LET clearSkip == skipFrom # NULL /\ Status.cur # skipFrom
-         sync == Status.cur # statusIdx /\ Status.count = Len(queue)
+  /\ LET sync == ~loading /\ Status.count = Len(queue)
          i == IF sync THEN Status.cur ELSE idx
          cur == At(queue, i)
          place == ~loading /\ cur # None /\ (i # seen.idx \/ cur # seen.cur \/ loading # seen.loading)
-     IN /\ skipFrom' = IF clearSkip THEN NULL ELSE skipFrom
-        /\ statusIdx' = IF sync THEN Status.cur ELSE statusIdx
-        /\ idx' = i
+     IN /\ idx' = i
         /\ writes' = IF place THEN Append(writes, [k |-> "place", at |-> i]) ELSE writes
         /\ seen' = [idx |-> i, cur |-> cur, loading |-> loading]
   /\ dirty' = FALSE
@@ -309,7 +318,7 @@ Settled == ~dirty /\ fill = <<>> /\ writes = <<>> /\ StatusCurrent
 (* Once everything has landed, the phone plays, shows and saves the same queue. *)
 CopiesAgree ==
   Settled =>
-    /\ native = queue
+    /\ Names(native) = Names(queue)
     /\ ncur = idx
     /\ dbOrder = queue
     /\ dbList = list

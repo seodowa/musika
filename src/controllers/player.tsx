@@ -53,6 +53,7 @@ const metadata = (song: SongRow): AudioMetadata => ({
 const FILE_NOT_FOUND = 2005;
 type Reload = { items: SongRow[]; list: SongRow[]; index: number; positionMs: number; play: boolean };
 type StatusWithError = { currentIndex: number; trackCount: number; error?: { code?: number } };
+type Step = () => void | Step[];
 
 const setLoop = (playlist: AudioPlaylist, repeat: Repeat) => {
   playlist.loop = LOOP_FOR[repeat];
@@ -84,14 +85,15 @@ function usePlayerState() {
   }, []);
   const fillRun = useRef(0);
   const [loading, setLoading] = useState(false);
-  const [skipFrom, setSkipFrom] = useState<number | null>(null);
-  if (skipFrom !== null && status.currentIndex !== skipFrom) setSkipFrom(null);
-  const [index, setIndex] = useState(status.currentIndex);
-  const [statusIndex, setStatusIndex] = useState(status.currentIndex);
-  if (status.currentIndex !== statusIndex && status.trackCount === queue.length) {
-    setStatusIndex(status.currentIndex);
-    setIndex(status.currentIndex);
-  }
+  const [index, setIndex] = useState(0);
+  const [native, setNative] = useState({ at: 0, count: 0 });
+  // Status events can be emitted before a tap's own playlist changes, so the playlist is read when they land instead.
+  const readNative = useCallback(() => {
+    const at = playlist.currentIndex;
+    const count = playlist.trackCount;
+    setNative((last) => (last.at === at && last.count === count ? last : { at, count }));
+  }, [playlist]);
+  if (!loading && native.count === queue.length && native.at !== index) setIndex(native.at);
 
   const current = queue[index] ?? null;
 
@@ -131,17 +133,21 @@ function usePlayerState() {
     }
   }, [playlist, current, loading, status.trackCount]);
 
-  const fillInFrames = useCallback(async (steps: (() => void)[]) => {
-    const run = ++fillRun.current;
-    setLoading(true);
-    setSkipFrom(null);
-    for (let i = 0; i < steps.length; i += FILL_BATCH) {
-      await nextFrame();
-      if (fillRun.current !== run) return;
-      steps.slice(i, i + FILL_BATCH).forEach((step) => step());
-    }
-    setLoading(false);
-  }, []);
+  const fillInFrames = useCallback(
+    async (steps: Step[]) => {
+      const run = ++fillRun.current;
+      setLoading(true);
+      const todo = [...steps];
+      while (todo.length > 0) {
+        await nextFrame();
+        if (fillRun.current !== run) return;
+        todo.splice(0, FILL_BATCH).forEach((step) => todo.push(...(step() ?? [])));
+      }
+      readNative();
+      setLoading(false);
+    },
+    [readNative],
+  );
 
   const queueAround = useCallback(
     (order: SongRow[], at: number) => {
@@ -198,17 +204,23 @@ function usePlayerState() {
       lastNext.current = null;
       const playing = queue[index];
       if (!playing) return;
-      const playingAt = playlist.currentIndex;
-      const removals = Array.from({ length: playlist.trackCount }, (_, i) => playlist.trackCount - 1 - i)
-        .filter((i) => i !== playingAt)
-        .map((i) => () => playlist.remove(i));
+      // A track can end before these frames run, so each removal spares whichever track is playing by then.
+      const removeOne = () => {
+        const last = playlist.trackCount - 1;
+        playlist.remove(playlist.currentIndex < last ? last : 0);
+      };
       const others = list.filter((song) => song !== playing);
       const rest = on ? shuffled(others) : others;
       const at = on ? 0 : list.indexOf(playing);
       const order = on ? [playing, ...rest] : list;
+      const rebuild = () => {
+        const uri = playlist.sources[0]?.uri;
+        const kept = uri === playing.fileUri ? playing : (order.find((song) => song.fileUri === uri) ?? playing);
+        return queueAround(order, order.indexOf(kept));
+      };
       setQueue(order);
       setIndex(at);
-      fillInFrames([...removals, ...queueAround(order, at)]);
+      fillInFrames([...Array.from({ length: playlist.trackCount - 1 }, () => removeOne), rebuild]);
       const positionMs = Math.round(playlist.currentTime * 1000);
       save(() => saveQueue(db, { items: entries(order, list), index: at, positionMs, shuffle: on, repeat }));
     },
@@ -239,12 +251,14 @@ function usePlayerState() {
         startPaused(song);
         return 'queued';
       }
-      if (loading || skipFrom !== null) return 'busy';
-      const upcoming = queue.findIndex((s, i) => i > index && s.id === song.id);
-      const from = upcoming >= 0 ? upcoming : queue.findIndex((s, i) => i < index && s.id === song.id);
+      if (loading) return 'busy';
+      const playingAt = playlist.currentIndex;
+      const playing = queue[playingAt];
+      const upcoming = queue.findIndex((s, i) => i > playingAt && s.id === song.id);
+      const from = upcoming >= 0 ? upcoming : queue.findIndex((s, i) => i < playingAt && s.id === song.id);
       const item = from >= 0 ? queue[from] : { ...song };
       const lastAt = lastNext.current ? queue.indexOf(lastNext.current) : -1;
-      let anchor = lastAt > index ? queue[lastAt] : current;
+      let anchor = lastAt > playingAt ? queue[lastAt] : playing;
       if (anchor === item) anchor = queue[from - 1];
       const rest = from >= 0 ? queue.filter((_, i) => i !== from) : queue;
       const to = rest.indexOf(anchor) + 1;
@@ -259,13 +273,14 @@ function usePlayerState() {
       if (from >= 0) playlist.remove(from);
       playlist.insert(source(item), to);
       lastNext.current = item;
+      readNative();
       setList(nextList);
       setQueue(order);
-      setIndex(order.indexOf(current));
+      setIndex(order.indexOf(playing));
       save(() => (from >= 0 ? moveQueueItem(db, from, to) : insertQueueSong(db, item.id, to, listTo)));
       return 'queued';
     },
-    [db, playlist, current, loading, skipFrom, queue, list, index, shuffle, save, startPaused],
+    [db, playlist, current, loading, queue, list, shuffle, save, readNative, startPaused],
   );
 
   const addToQueue = useCallback(
@@ -274,47 +289,55 @@ function usePlayerState() {
         startPaused(song);
         return 'queued';
       }
-      if (loading || skipFrom !== null) return 'busy';
-      if (queue.some((s, i) => i > index && s.id === song.id)) return 'alreadyQueued';
+      if (loading) return 'busy';
+      const playingAt = playlist.currentIndex;
+      if (queue.some((s, i) => i > playingAt && s.id === song.id)) return 'alreadyQueued';
       const item = { ...song };
       playlist.add(source(item));
+      readNative();
       setQueue([...queue, item]);
       setList([...list, item]);
       save(() => insertQueueSong(db, item.id, queue.length, list.length));
       return 'queued';
     },
-    [db, playlist, current, loading, skipFrom, queue, list, index, save, startPaused],
+    [db, playlist, current, loading, queue, list, save, readNative, startPaused],
   );
 
   const removeFromQueue = useCallback(
     (at: number) => {
       const item = queue[at];
-      if (loading || skipFrom !== null || at <= index || !item) return false;
-      if (lastNext.current === item) lastNext.current = at - 1 > index ? queue[at - 1] : null;
+      if (loading || !item) return false;
+      const playingAt = playlist.currentIndex;
+      if (at <= playingAt) return false;
+      if (lastNext.current === item) lastNext.current = at - 1 > playingAt ? queue[at - 1] : null;
       playlist.remove(at);
+      readNative();
       setQueue(queue.filter((_, i) => i !== at));
       setList(list.filter((song) => song !== item));
       save(() => removeQueueItem(db, at));
       return true;
     },
-    [db, playlist, loading, skipFrom, queue, list, index, save],
+    [db, playlist, loading, queue, list, save, readNative],
   );
 
   const moveInQueue = useCallback(
     (from: number, to: number) => {
       const item = queue[from];
-      if (loading || skipFrom !== null || from === to || from <= index || to <= index || !item || !queue[to]) return false;
+      if (loading || from === to || !item || !queue[to]) return false;
+      const playingAt = playlist.currentIndex;
+      if (from <= playingAt || to <= playingAt) return false;
       const order = queue.filter((_, i) => i !== from);
       order.splice(to, 0, item);
       lastNext.current = null;
       playlist.remove(from);
       playlist.insert(source(item), to);
+      readNative();
       setQueue(order);
       if (!shuffle) setList(order);
       save(() => moveQueueItem(db, from, to));
       return true;
     },
-    [db, playlist, loading, skipFrom, queue, index, shuffle, save],
+    [db, playlist, loading, queue, shuffle, save, readNative],
   );
 
   const cycleRepeat = useCallback(() => {
@@ -336,9 +359,7 @@ function usePlayerState() {
     setList([]);
     setQueue([]);
     setIndex(0);
-    setStatusIndex(0);
     setLoading(false);
-    setSkipFrom(null);
     save(() => saveQueue(db, { items: [], index: 0, positionMs: 0, shuffle: false, repeat: 'off' }));
   }, [db, playlist, save]);
 
@@ -392,11 +413,14 @@ function usePlayerState() {
     lastNext.current = null;
     pendingReload.current = { items, list: nextList, index: at, positionMs: 0, play: wantsToPlay.current };
     setLoading(true);
-    setSkipFrom(null);
-    setStatusIndex(0);
     setSession((count) => count + 1);
     save(() => saveQueue(db, { items: entries(items, nextList), index: at, positionMs: 0, shuffle, repeat }));
   });
+
+  useEffect(() => {
+    const subscription = playlist.addListener('playlistStatusUpdate', readNative);
+    return () => subscription.remove();
+  }, [playlist, readNative]);
 
   useEffect(() => {
     let stopped = false;
@@ -419,29 +443,25 @@ function usePlayerState() {
     if (wantsToPlay.current) playlist.play();
     else playlist.pause();
   }, [playlist]);
-  const canSkip = !loading && skipFrom === null;
+  const canSkip = !loading;
   const skip = useCallback(
     (step: 1 | -1) => {
       if (!canSkip) return;
-      const at = status.currentIndex;
-      const moves = status.trackCount > 1 && (repeat === 'all' || (step === 1 ? at < status.trackCount - 1 : at > 0));
-      if (moves) setSkipFrom(at);
       if (step === 1) playlist.next();
       else playlist.previous();
+      readNative();
     },
-    [playlist, canSkip, status.currentIndex, status.trackCount, repeat],
+    [playlist, canSkip, readNative],
   );
   const jumpTo = useCallback(
     (at: number) => {
       if (!canSkip || !queue[at]) return;
-      if (at !== index) {
-        setSkipFrom(status.currentIndex);
-        playlist.skipTo(at);
-      }
+      if (at !== playlist.currentIndex) playlist.skipTo(at);
       playlist.play();
+      readNative();
       wantsToPlay.current = true;
     },
-    [playlist, canSkip, queue, index, status.currentIndex],
+    [playlist, canSkip, queue, readNative],
   );
   const next = useCallback(() => skip(1), [skip]);
   const previous = useCallback(() => skip(-1), [skip]);

@@ -17,8 +17,8 @@ The queue lives in three places: React state in `usePlayerState` (`queue`, `list
 ## Run
 
 ```
-formal/check.sh                     # regression checks, must print PASS twice (about 1.5 min)
-formal/check.sh PlayQueueRaces      # findings check, FAILs on the known findings below
+formal/check.sh                     # all three configs, must print PASS three times (about 2.5 min)
+formal/check.sh PlayQueueRaces      # only the races config (about 45 s)
 ```
 
 The script downloads `tla2tools.jar` v1.7.4 into `formal/.tools/` (git-ignored) and checks its SHA-256. It needs Java 11 or newer. The full TLC output for each config goes to `formal/.tools/<config>.out`.
@@ -29,7 +29,7 @@ The script downloads `tla2tools.jar` v1.7.4 into `formal/.tools/` (git-ignored) 
 | `PlayQueueOneFrame.cfg` | FALSE | 20 | The real batch size: the modelled queues fill in one frame. |
 | `PlayQueueRaces.cfg` | TRUE | 1 | Status events may arrive late and merge, and a track may end while the playlist fills. |
 
-With `Races = FALSE`, React always reads the playlist's latest status, and no track ends while a fill runs. The two regression configs show that the index arithmetic in each handler and in each SQLite write is right when nothing races. `PlayQueueRaces` adds the timing the phone really has.
+With `Races = FALSE`, React's copy of the playlist position is never behind, and no track ends while a fill runs. Those two configs show that the index arithmetic in each handler and in each SQLite write is right when nothing races. `PlayQueueRaces` adds the timing the phone really has.
 
 Bounds: songs `a`, `b`, `c`, and at most 3 events (taps or track ends) after the first. Status deliveries, frames, renders and writes are not counted. A run with 4 events found no error in 56 million states, then ran out of disk after 13 minutes. Treat it as unfinished.
 
@@ -45,16 +45,25 @@ When TLC reports a violation:
 
 `Error: The third argument of SubSeq must be in the domain...` means an index went out of range. The code would either throw there or quietly clamp the index. Treat it as a bug in the code or in the model, never as a pass.
 
-## Known findings (code at the sync commit)
+## Fixed findings
 
-`PlayQueueRaces` fails on these. None is fixed. Each one needs a tap inside a gap of a few milliseconds to one frame.
+`PlayQueueRaces` used to fail on four races, each a tap within a few milliseconds to one frame of a track change, a fill or a new play. All four shared one premise: handlers trusted React's copy of the playlist position, and that copy lags. The fix:
 
-1. **Merged status hides a skip (CopiesAgree).** A song starts from a list longer than 20 songs, so `fillInFrames` inserts earlier songs over several frames. Before the status for that reaches React, the user taps Previous. `skip` reads the old status, sees no room to move back, and sets no `skipFrom`. The playlist still moves back. The status events merge into one render whose `currentIndex` equals `statusIndex`, so `index` never updates. The phone plays song N-1, while the app shows and saves song N as current.
-2. **Edit hits the song that just started (PlayingTrackKept).** A track ends and the playlist moves on. Before that status reaches React, the user taps Play next, Remove or a drag on the song that just started. `index` still points at the old song, so the guard `at <= index` lets the edit through. `playlist.remove(from)` then removes the playing track.
-3. **Track ends before shuffle's removals (PlayingTrackKept).** `setShuffle` computes its removals from `playlist.currentIndex` and runs them on the next frame. If the track ends in that gap, the removals delete the song that just started.
-4. **Old status after a new play (CopiesAgree).** `play()` renders before the new status arrives. If the previous queue's last-seen `trackCount` equals the new queue's length, the render sets `index` to the old `currentIndex`. A shuffle toggle before the next status rebuilds the order around the wrong song. The native playlist then has one song twice and another missing, and nothing repairs it. TLC first found this before the model's `Races` switch existed. With `Races = TRUE` it is the same path: Play, Play, then SetShuffle.
+- Handlers read `playlist.currentIndex` and `playlist.trackCount` directly. These getters are synchronous on Android (`runOnMain` in expo-audio's `AudioModule.kt`).
+- The status listener reads the playlist again when an event lands, not the event's own values. An event emitted before a tap's own changes can land after it.
+- `index` follows that copy whenever no fill runs and the counts match. `skipFrom` and `statusIndex` are gone.
+- Shuffle's removals pick their target when they run, so they always spare the track playing at that time. A last `rebuild` step finds the song that survived (by file URI) and fills the new order around it.
 
-TLC stops at the first violation. To see a different finding, run `PlayQueueRaces.cfg` with one invariant, or bring the code and model in line on the finding already reported.
+The findings, kept as regression cases:
+
+1. **Merged status hid a skip.** Previous before the status from a long fill reached React. The phone played song N-1 while the app showed and saved song N.
+2. **An edit hit the song that had just started.** A track ended, and Play next, Remove or a drag then touched the new track before React heard of it.
+3. **A track ended before shuffle's removals.** The removals, computed at the tap, deleted the song that had just started.
+4. **An old status after a new play.** The old status count matched the new queue length, so `index` took the old position. A shuffle right after then left one song twice and another missing.
+
+The jest tests under "when the player reports late" in `src/__tests__/controllers/player.test.tsx` replay each one.
+
+TLC can't see one guard: `index` doesn't sync while `loading`. Without it, a shuffle shows and records the wrong song until its fill ends, but every copy agrees once the fill has landed. The jest assertion in "turning shuffle on shows at once" covers it.
 
 ## Model to code map
 
@@ -67,10 +76,10 @@ TLC stops at the first violation. To see a different finding, run `PlayQueueRace
 | `RemoveFromQueue` | `removeFromQueue` |
 | `MoveInQueue` | `moveInQueue` |
 | `Skip`, `JumpTo` | `skip`, `jumpTo` |
-| `Frame` | one `await nextFrame()` turn of `fillInFrames`, `FILL_BATCH` steps |
-| `QueueAround`, `Removals` | `queueAround`, the `removals` list in `setShuffle` |
-| `Render` | the render-phase `skipFrom` and `statusIndex` sync, and the `saveQueuePlace` effect |
-| `DeliverStatus` | a `useAudioPlaylistStatus` update reaching React |
+| `Frame` | one `await nextFrame()` turn of `fillInFrames`, `FILL_BATCH` steps, with the `readNative` after the last |
+| `QueueAround`, `Removals`, `RemoveOneAt`, `Kept` | `queueAround`, and `removeOne` and `rebuild` in `setShuffle` |
+| `Render` | the render-phase `index` sync from `native`, and the `saveQueuePlace` effect |
+| `DeliverStatus` | the `playlistStatusUpdate` listener calling `readNative` |
 | `TrackEnds` | expo-audio moving to the next track on its own |
 | `ApplyWrite` | one queued `save(...)` call: `saveQueue`, `insertQueueSong`, `moveQueueItem`, `removeQueueItem`, `saveQueuePlace` in `src/models/queue.ts` |
 | `NAdd`, `NInsert`, `NRemove` | `playlist.add`, `insert`, `remove`, with Media3's rules for the current track |
@@ -81,8 +90,8 @@ A handler is one synchronous JavaScript call, so it is one step. A transaction i
 
 1. Check whether the diff touches a covered function (see Coverage). If not, you do not need this check.
 2. Change the matching action in `PlayQueue.tla` so it does what the new code does. Keep the names the code uses.
-3. Run `formal/check.sh`. Both configs must PASS. Then run `formal/check.sh PlayQueueRaces`. A finding that a change fixed should disappear. A new violation is a regression until you prove otherwise.
-4. Check that the check can still fail. Break the model the way a code bug would. For example, drop `list' = IF shuffle THEN list ELSE order` in `MoveInQueue`, or write `at - 1` in the `remove` write. Confirm that TLC fails, then revert the break.
+3. Run `formal/check.sh`. All three configs must PASS. A violation is a regression until you prove otherwise.
+4. Check that the check can still fail. Break the model the way a code bug would, run `formal/check.sh PlayQueueRaces`, confirm that TLC fails, then revert the break. Breaks that must fail: `RemoveFromQueue` ranging from `idx + 1` instead of `ncur + 1`, `Kept` always returning `playing`, and `RemoveOneAt` always returning `Len(p.n) - 1`.
 5. Update the sync commit below only after you have confirmed that the model matches the code at the new commit.
 
 ## Scope and assumptions
@@ -93,13 +102,15 @@ Assumed, not verified:
 - expo-audio follows Media3's rules. Inserting at or before the current track moves the current index up by one. Removing an earlier track moves it down. Removing the current track keeps the index, clamped to the end. An out-of-range `remove` does nothing.
 - `previous()` always moves back one track. Restart-on-seek behaviour is not modelled.
 - Each tap runs on the handler from the latest render. Two taps never share one render.
+- `playlist.currentIndex` and `trackCount` reflect a `next`, `previous`, `skipTo`, `add`, `insert` or `remove` as soon as the call returns. Media3 masks its state this way, but nobody has checked it on the phone.
+- Copies of one song in the queue share a file, so the model compares the native playlist with the queue song by song.
 - The SQL in `src/models/queue.ts` does what `ApplyWrite` says. TLC does not run SQLite.
 
 Left out: `startPaused`, `stop`, `skipMissing` and the reload after a missing file, restoring the queue on launch (`loadQueue`), repeat modes (`loop` is always `none`), the lock-screen calls, `recordPlay`, positions in milliseconds, and the end of the last track.
 
 ## Coverage
 
-- `src/controllers/player.tsx`: `usePlayerState`, as listed in the map.
+- `src/controllers/player.tsx`: `usePlayerState`, as listed in the map, and `readNative`.
 - `src/models/queue.ts`: `saveQueue`, `insertQueueSong`, `moveQueueItem`, `removeQueueItem`, `saveQueuePlace`.
 - `src/models/db.ts`: `inTransaction` (one at a time).
 

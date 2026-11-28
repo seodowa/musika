@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Model-checks formal/play-queue/PlayQueue.tla with TLC.
-# Usage: formal/check.sh [config ...]   (default: PlayQueue PlayQueueOneFrame)
+# Usage: formal/check.sh [config ...]   (default: PlayQueue PlayQueueOneFrame PlayQueueRaces)
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -15,7 +15,7 @@ if [ ! -f "$jar" ]; then
 fi
 
 configs=("$@")
-[ ${#configs[@]} -eq 0 ] && configs=(PlayQueue PlayQueueOneFrame)
+[ ${#configs[@]} -eq 0 ] && configs=(PlayQueue PlayQueueOneFrame PlayQueueRaces)
 
 status=0
 cd "$here/play-queue"

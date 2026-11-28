@@ -121,7 +121,12 @@ CREATE TABLE queue_state (
 );
 `;
 
-export const MIGRATIONS: readonly string[] = [V1_LIBRARY, V2_ALBUMS_BY_TITLE, V3_QUEUE];
+const V4_FILE_STAMPS = `
+ALTER TABLE songs ADD COLUMN file_size INTEGER;
+ALTER TABLE songs ADD COLUMN file_modified_at INTEGER;
+`;
+
+export const MIGRATIONS: readonly string[] = [V1_LIBRARY, V2_ALBUMS_BY_TITLE, V3_QUEUE, V4_FILE_STAMPS];
 
 export async function migrate(db: Db, migrations: readonly string[] = MIGRATIONS) {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;', []);

@@ -203,6 +203,36 @@ test('a rescan whose tag read fails keeps the song as it was', async () => {
   expect(songs()).toMatchObject([{ title: 'Glass Hours', artist: 'Northbound Static', album: 'Low Tide' }]);
 });
 
+const stamped = (name: string, size: number, modifiedAt: number): AudioFile => ({ ...file(name), stamp: { size, modifiedAt } });
+
+test('a rescan skips files whose size and modified time are unchanged and rereads the rest', async () => {
+  await syncScanPath(db, music, [stamped('glass.mp3', 10, 1), stamped('drift.mp3', 20, 1), file('memo.mp3')], tagsBy({}), 1);
+  const readTags = tagsBy({ 'drift.mp3': { title: 'Drift' } });
+
+  const result = await syncScanPath(db, music, [stamped('glass.mp3', 10, 1), stamped('drift.mp3', 20, 2), file('memo.mp3')], readTags, 2);
+
+  expect(readTags.mock.calls.map(([uri]) => decodeURIComponent(uri.split('/').pop()!))).toEqual(['drift.mp3', 'memo.mp3']);
+  expect(result).toEqual({ added: 0, updated: 1, removed: 0, failed: 0, unsized: 0 });
+  expect(await syncScanPath(db, music, [stamped('glass.mp3', 10, 1), stamped('drift.mp3', 20, 2)], readTags, 3)).toEqual({
+    added: 0,
+    updated: 0,
+    removed: 1,
+    failed: 0,
+    unsized: 0,
+  });
+  expect(readTags).toHaveBeenCalledTimes(2);
+});
+
+test('a new file whose tags could not be read is read again on the next scan', async () => {
+  await syncScanPath(db, music, [stamped('broken.mp3', 10, 1)], tagsBy({}), 1);
+  const readTags = jest.fn(async () => ({ title: 'Glass Hours' }));
+
+  await syncScanPath(db, music, [stamped('broken.mp3', 10, 1)], readTags, 2);
+
+  expect(readTags).toHaveBeenCalledTimes(1);
+  expect(songs()).toMatchObject([{ title: 'Glass Hours' }]);
+});
+
 test('saves a large folder in a few commits, not one per song', async () => {
   const exec = jest.spyOn(db, 'execAsync');
   const many = Array.from({ length: 120 }, (_, i) => file(`song ${i}.mp3`));

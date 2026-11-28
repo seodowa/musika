@@ -1,9 +1,10 @@
-export type AudioFile = { uri: string; name: string };
+export type FileStamp = { size: number; modifiedAt: number };
+export type AudioFile = { uri: string; name: string; stamp?: FileStamp };
 
 export const AUDIO_EXTENSIONS: ReadonlySet<string> = new Set(['mp3', 'm4a', 'aac', 'flac', 'ogg', 'opus', 'wav']);
 export const MAX_FOLDER_DEPTH = 12;
 
-type Entry = { uri: string; name: string; list?: () => Entry[] };
+type Entry = { uri: string; name: string; size?: number | null; lastModified?: number | null; list?: () => Entry[] };
 type Folder = { list(): Entry[] };
 
 function isAudio(name: string) {
@@ -20,7 +21,9 @@ async function visit(folder: Folder, depth: number, maxDepth: number, found: Aud
     if (typeof entry.list === 'function') {
       if (depth < maxDepth) await visit(entry as Folder, depth + 1, maxDepth, found);
     } else if (isAudio(entry.name)) {
-      found.push({ uri: entry.uri, name: entry.name });
+      const { size, lastModified } = entry;
+      const stamp = size && lastModified ? { size, modifiedAt: lastModified } : undefined;
+      found.push({ uri: entry.uri, name: entry.name, ...(stamp && { stamp }) });
     }
   }
 }

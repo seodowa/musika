@@ -2,7 +2,7 @@ import { expect, jest, test } from '@jest/globals';
 
 import { findAudioFiles } from '@/models/audio-files';
 
-type Entry = { uri: string; name: string; list?: () => Entry[] };
+type Entry = { uri: string; name: string; size?: number; lastModified?: number | null; list?: () => Entry[] };
 
 const fileEntry = (path: string): Entry => ({ uri: `content://music/${path}`, name: path.split('/').pop()! });
 const folder = (path: string, children: Entry[]): Entry => ({
@@ -20,6 +20,16 @@ test('finds audio files in a folder and its subfolders, in listing order', async
   ]);
 
   expect((await findAudioFiles(root as { list(): Entry[] })).map((f) => f.name)).toEqual(['Glass Hours.MP3', '01 Bloom.flac', 'memo.m4a']);
+});
+
+test('keeps the size and modified time the phone reports, and none when either is unknown', async () => {
+  const root = folder('Music', [
+    { ...fileEntry('Music/a.mp3'), size: 4096, lastModified: 1700 },
+    { ...fileEntry('Music/b.mp3'), size: 0, lastModified: 1700 },
+    { ...fileEntry('Music/c.mp3'), size: 4096, lastModified: null },
+  ]);
+
+  expect((await findAudioFiles(root as { list(): Entry[] })).map((f) => f.stamp)).toEqual([{ size: 4096, modifiedAt: 1700 }, undefined, undefined]);
 });
 
 test('recognises every supported audio type', async () => {

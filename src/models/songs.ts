@@ -1,3 +1,4 @@
+import type { FileStamp } from '@/models/audio-files';
 import type { Db } from '@/models/db';
 import { sortKey, type LibrarySort } from '@/models/sort-key';
 
@@ -9,6 +10,7 @@ type SongDetails = {
   durationMs?: number | null;
   artworkPath?: string | null;
   addedAt?: number;
+  stamp?: FileStamp;
 };
 
 export type NewSong =
@@ -36,8 +38,8 @@ export async function addSong(db: Db, song: NewSong): Promise<number> {
   const youtube = song.source === 'youtube';
   const { lastInsertRowId } = await db.runAsync(
     `INSERT INTO songs (title, title_key, artist_id, album_id, source, yt_video_id, file_uri,
-       quality, duration_ms, artwork_path, scan_path_id, added_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       quality, duration_ms, artwork_path, scan_path_id, added_at, file_size, file_modified_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       song.title,
       sortKey(song.title),
@@ -51,9 +53,19 @@ export async function addSong(db: Db, song: NewSong): Promise<number> {
       song.artworkPath ?? null,
       youtube ? null : song.scanPathId,
       song.addedAt ?? Date.now(),
+      song.stamp?.size ?? null,
+      song.stamp?.modifiedAt ?? null,
     ],
   );
   return lastInsertRowId;
+}
+
+export async function saveSongStamp(db: Db, id: number, stamp: FileStamp | undefined) {
+  await db.runAsync('UPDATE songs SET file_size = ?, file_modified_at = ? WHERE id = ?', [
+    stamp?.size ?? null,
+    stamp?.modifiedAt ?? null,
+    id,
+  ]);
 }
 
 export type SongTags = { title: string; artistId: number | null; albumId: number | null; artworkPath?: string | null };

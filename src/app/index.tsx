@@ -8,7 +8,7 @@ import { LibraryRow } from '@/components/library-row';
 import { useOpenNowPlaying } from '@/components/now-playing';
 import { LibrarySkeleton } from '@/components/library-skeleton';
 import { RecentlyPlayed } from '@/components/recently-played';
-import { SCREEN_GUTTER, Screen, useBottomBarSpace } from '@/components/screen';
+import { SCREEN_GUTTER, Screen, useBottomBarSpace, useStopScrollOnBlur } from '@/components/screen';
 import { SongActions, useQueueActions } from '@/components/song-actions';
 import { SortButton } from '@/components/sort-button';
 import { Touchable } from '@/components/touchable';
@@ -48,6 +48,7 @@ export default function LibraryScreen() {
   const bottomBars = useBottomBarSpace();
   const openNowPlaying = useOpenNowPlaying();
   const list = useRef<FlashListRef<LibraryItem>>(null);
+  useStopScrollOnBlur(list);
   const [menuSong, setMenuSong] = useState<SongRow | null>(null);
   const runQueueAction = useQueueActions();
 

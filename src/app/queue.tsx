@@ -1,11 +1,10 @@
 import { FlashList, type FlashListRef, type ListRenderItemInfo } from '@shopify/flash-list';
-import { useIsFocused } from 'expo-router';
-import { createContext, useCallback, useContext, useEffect, useEffectEvent, useRef, useState, type ComponentProps } from 'react';
+import { createContext, useCallback, useContext, useRef, useState, type ComponentProps } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { LibraryRow, type RowAction } from '@/components/library-row';
 import { ReorderRow } from '@/components/reorder-row';
-import { SCREEN_GUTTER, Screen, useBottomBarSpace } from '@/components/screen';
+import { SCREEN_GUTTER, Screen, useBottomBarSpace, useStopScrollOnBlur } from '@/components/screen';
 import { SwipeAway } from '@/components/swipe-away';
 import { Touchable } from '@/components/touchable';
 import { BUSY, tell } from '@/controllers/announce';
@@ -34,13 +33,7 @@ export default function QueueScreen() {
   const list = useRef<FlashListRef<SongRow>>(null);
   const [dragging, setDragging] = useState<string | null>(null);
 
-  const scrollToCurrent = useEffectEvent(() => {
-    if (queue[index]) list.current?.scrollToIndex({ index, animated: false });
-  });
-  const focused = useIsFocused();
-  useEffect(() => {
-    if (focused) scrollToCurrent();
-  }, [focused]);
+  useStopScrollOnBlur(list);
 
   const remove = useCallback(
     (at: number) => {

@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import type { FlashListRef } from '@shopify/flash-list';
+import { useNavigation } from 'expo-router';
+import { useEffect, type ReactNode, type RefObject } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -21,6 +23,19 @@ export function useBottomBarSpace() {
   const insets = useSafeAreaInsets();
   const miniPlayer = useMiniPlayerShown();
   return insets.bottom + TAB_BAR_CLEARANCE + (miniPlayer ? MINI_PLAYER_CLEARANCE : 0);
+}
+
+export function useStopScrollOnBlur<T>(list: RefObject<FlashListRef<T> | null>) {
+  const navigation = useNavigation();
+  useEffect(
+    () =>
+      navigation.addListener('blur', () => {
+        const offset = list.current?.getAbsoluteLastScrollOffset();
+        // A scroll to where the list already is cancels a fling that would otherwise carry on off screen.
+        if (offset !== undefined) list.current?.scrollToOffset({ offset, animated: false });
+      }),
+    [navigation, list],
+  );
 }
 
 export function Screen({ title, eyebrow, withTabBar = true, action, children }: Props) {

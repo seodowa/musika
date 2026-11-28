@@ -1,10 +1,14 @@
-import { expect, test } from '@jest/globals';
-import { render, screen } from '@testing-library/react-native';
+import { expect, jest, test } from '@jest/globals';
+import type { FlashListRef } from '@shopify/flash-list';
+import { act, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import { Tabs } from 'expo-router/tabs';
+import { renderRouter } from 'expo-router/testing-library';
 import { StyleSheet, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { TAB_BAR_CLEARANCE } from '@/components/pill-tab-bar';
-import { Screen, useBottomBarSpace } from '@/components/screen';
+import { Screen, useBottomBarSpace, useStopScrollOnBlur } from '@/components/screen';
 
 const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -73,4 +77,30 @@ test('tells scrolling content how much room the floating bars take', async () =>
   );
 
   expect(screen.getByText(`room ${34 + TAB_BAR_CLEARANCE}`)).toBeTruthy();
+});
+
+test('leaving a screen stops its list where it is, and coming back leaves it there', async () => {
+  const scrollToOffset = jest.fn();
+  const list = { current: { getAbsoluteLastScrollOffset: () => 420, scrollToOffset } as unknown as FlashListRef<unknown> };
+  function Listed() {
+    useStopScrollOnBlur(list);
+    return <Text>Listed</Text>;
+  }
+  await renderRouter({
+    _layout: () => (
+      <Tabs>
+        <Tabs.Screen name="index" />
+        <Tabs.Screen name="profile" />
+      </Tabs>
+    ),
+    index: Listed,
+    profile: () => <Text>Profile</Text>,
+  });
+
+  await act(async () => router.push('/profile'));
+  expect(scrollToOffset).toHaveBeenCalledTimes(1);
+  expect(scrollToOffset).toHaveBeenCalledWith({ offset: 420, animated: false });
+
+  await act(async () => router.back());
+  expect(scrollToOffset).toHaveBeenCalledTimes(1);
 });

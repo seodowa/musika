@@ -2,6 +2,12 @@
 
 Newest first. Date, decision, reason, who made it.
 
+## 2026-11-28
+
+- **A rescan rereads a file's tags only when its size or modified time changed, or the phone didn't report them. Songs store both (migration 4).** Reason: every rescan reread every file, sometimes in full. Made by: user (approved the migration), agent (design).
+- **Database transactions run one at a time per connection, and the database uses WAL.** Reason: a queue save during a scan could fail on a second `BEGIN`; WAL keeps reads from waiting on scan writes. Made by: agent.
+- **For this audit's fixes, the agent could commit without asking as long as tests and lint passed.** This applied to this session only; the usual rule (ask before committing) still stands. Made by: user.
+
 ## 2026-11-26
 
 - **Dragging a queue row reorders the queue while you drag: each time the row passes half of the next row it moves one place, and it can't be dragged above the first or below the last upcoming song. On release it settles into its place.** Replaces the same-day choice that the queue reorders only on release. Reason: on the phone the dragged row couldn't be drawn past its neighbouring row, so it seemed to stop there (user). Made by: agent, after the user's report.

@@ -1,14 +1,30 @@
 # Progress
 
-## 2026-11-28 · Folder scan saves in batches
+## 2026-11-28 · Performance and security audit: scan and database fixes
 
-- Found in a performance and security audit (no device measurement): a scan saved each song's 5–7 statements as separate commits.
-- Done: `src/controllers/folder-sync.ts`: files are handled 50 at a time. Tags and covers are read first, outside any transaction, then the batch's database writes run in one `inTransaction`, so the transaction never stays open during file reads. A song whose write fails is counted as failed and the rest of its batch still saves.
-- Tests: 2 in `controllers/folder-sync.test.ts` (120 files save in 4 commits, which fails on the old code with 1; a failing write in a batch keeps the other songs).
-- Verified: `npm test` 442 passed. `npx tsc --noEmit` and `npx expo lint` clean.
-- Not done / known issues: the speedup is not measured on the phone. A rescan still rereads the tags of every known file (needs a size/modified-time column, which is a schema change). `inTransaction` is not serialized against queue saves on the same connection. Other audit findings: lyrics reread the file on each song change, `Directory.list()` blocks the JS thread, no production EAS profile, `allowBackup` left at the default, `httpx2` dev dependency name to confirm.
-- Next: decide on storing file size and modified time so a rescan skips unchanged files.
-- Blocked on: approval for that migration.
+- Audit (read-only, nothing measured on a device). Security is in good shape: every SQL value is a bound parameter, artwork file names come from a content hash, `/debug-tags` only works in `__DEV__`, and the backend hides `/docs`. The fixes below came from the performance findings.
+- Done (one commit each):
+  - `e7f1d9b` `src/controllers/folder-sync.ts`: a scan writes 50 songs per transaction. Tags and covers are read first, outside the transaction.
+  - `e35c172` `src/models/db.ts`: `inTransaction` waits for the previous transaction on the same `Db`, so a queue save during a scan no longer fails on a second `BEGIN`. Nested `inTransaction` calls would now deadlock; none exist.
+  - `46de7bc` `src/app/_layout.tsx`: `PRAGMA journal_mode = WAL` before migrating (expo-sqlite doesn't turn it on).
+  - `5c37c11` migration 4 adds `songs.file_size` and `songs.file_modified_at`. `findAudioFiles` keeps the `size` and `lastModified` the phone reports (none if either is 0 or null). A rescan skips a known file whose stamp is unchanged. A new file whose tags failed gets no stamp, so the next scan tries again.
+- Tests: `controllers/folder-sync.test.ts` +4 (4 commits for 120 files; a failed write keeps the rest of its batch; unchanged files skipped; failed new file reread). `models/db.test.ts` +2 (overlapping transactions both save; a failed one doesn't block the next; both fail on the old code). `models/audio-files.test.ts` +1 (stamp from the listing).
+- Verified: `npm test` 447 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues:
+  - Nothing tried on the phone. Whether SAF reports a real `lastModified` for SD card and USB files is unknown; if it reports 0, those files are still reread on every scan.
+  - Reading `size` and `lastModified` is two native calls per file during listing.
+  - The first rescan after updating rereads everything, since old songs have no stamp yet.
+  - Audit findings not fixed:
+    - Lyrics call `readTags` on every song change, which can read the whole file (`src/controllers/lyrics.ts:17`).
+    - `Directory.list()` is synchronous on the JS thread.
+    - The `plays` table grows without limit.
+    - `eas.json` has no production profile.
+    - `android.allowBackup` is left at Expo's default (true).
+    - The backend dev dependency is `httpx2`, not `httpx`; confirm it's the intended package.
+    - CI has no Python dependency audit.
+    - `npm audit --omit=dev` shows 20 moderate issues (minimatch/glob in Jest and `@expo/fingerprint`).
+- Next: rescan a large folder on the phone and check that the second rescan is fast (that proves `lastModified` works on SAF).
+- Blocked on: nothing.
 
 ## 2026-11-26 · Queue drag reorders as you drag
 

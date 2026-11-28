@@ -4,6 +4,7 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-28
 
+- **Leaving Library or Queue stops a fling where it is, and coming back shows the same place. The Queue no longer jumps to the current song each time it opens; it starts there only the first time.** Made by: user (behaviour), agent (a scroll to the current offset on blur).
 - **The player reads the playlist position from expo-audio directly, not from status events. Next and Previous no longer wait for the player to report the last skip.** Reason: status events lag, and four model-checked races came from trusting them. Made by: agent, after the user asked to address the open race question.
 - **Android backups are off (`android.allowBackup: false`).** Reason: the backup held the library database with play history, and a rescan rebuilds the library. A new phone starts with no library or queue. Made by: agent, from the audit, as the user asked.
 - **The plays table keeps only each item's latest play.** Reason: nothing reads older plays, and the table grew by a row on every song change. A future play count or history feature would need to change this. Made by: agent, from the audit, as the user asked.

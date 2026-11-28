@@ -1,5 +1,16 @@
 # Progress
 
+## 2026-11-28 · Lists keep their place when you switch screens
+
+- Done (`89f44dc`):
+  - `src/components/screen.tsx`: `useStopScrollOnBlur(list)` scrolls a FlashList to its last offset, with no animation, when its screen loses focus. That cancels a fling still running.
+  - `src/app/index.tsx`, `src/app/queue.tsx`: both lists use it. Queue's scroll-to-current on every focus is deleted; `initialScrollIndex` still opens it at the current song the first time.
+  - `src/__tests__/components/screen.test.tsx`: one test (blur stops the list once, refocus doesn't scroll). It fails if the hook listens to the wrong event.
+- Verified: `npm test` 457 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: not tried on the phone. That a non-animated `scrollTo` cancels an Android fling is a guess from common practice.
+- Next: fling Library and Queue on the phone, switch tabs mid-fling, and come back.
+- Blocked on: nothing.
+
 ## 2026-11-28 · Play queue races: fixed
 
 - Done (`cdfd5f6`):

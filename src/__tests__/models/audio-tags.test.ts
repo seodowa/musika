@@ -6,9 +6,6 @@ let mockBytes = new Uint8Array();
 const mockReads: number[] = [];
 jest.mock('expo-file-system', () => ({
   File: class {
-    get size() {
-      return mockBytes.length;
-    }
     open() {
       let offset = 0;
       return {

@@ -1,5 +1,16 @@
 # Progress
 
+## 2026-11-28 · Queue drag: edge auto-scroll
+
+- Done:
+  - `src/components/reorder-row.tsx`: the drag state lives in `Reorder` (one drag per list). `useEdgeScroll` runs one Reanimated frame loop while a row is held. When the floating row's centre is within 72 px of the top or bottom edge (above the bottom bars), and the finger is heading that way, it scrolls the list by up to 14 px a frame (`edgeSpeed`). The drop slot counts the finger and the scrolled distance (`slotFor`), so the gap follows during a scroll with the finger still. The settle animation subtracts the scrolled distance.
+  - `src/app/queue.tsx`: tracks the list offset with `onScroll`, and scrolls with `scrollToOffset`.
+  - `src/__tests__/components/reorder-row.test.tsx`: tests for `slotFor` and `edgeSpeed`.
+- Verified: `npm test` 459 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: not tried on the phone. Each scroll step crosses to JS and back (`scheduleOnRN`, then `onScroll`), so it may scroll a little unevenly. The frame loop and the scroll reaction are untested in jest, because the Reanimated mock skips them.
+- Next: try a long drag on the phone, in both directions.
+- Blocked on: nothing.
+
 ## 2026-11-28 · Queue drag: floating row, move once on drop
 
 - Done:

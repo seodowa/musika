@@ -3,7 +3,9 @@ import { StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   measure,
+  useAnimatedReaction,
   useAnimatedRef,
+  useFrameCallback,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -15,16 +17,82 @@ import Svg, { Path } from 'react-native-svg';
 
 import { MinTouchTarget, Palette, Radius, Space } from '@/constants/design';
 
+const EDGE = 72;
+const MAX_SCROLL_PER_FRAME = 14;
+
 export type Reorder = {
-  y: SharedValue<number>;
-  frame: SharedValue<{ x: number; y: number; width: number }>;
   area: AnimatedRef<Animated.View>;
+  dragging: SharedValue<boolean>;
+  y: SharedValue<number>;
+  frame: SharedValue<{ x: number; y: number; width: number; height: number }>;
+  viewport: SharedValue<number>;
+  stride: SharedValue<number>;
+  origin: SharedValue<number>;
+  target: SharedValue<number>;
+  room: SharedValue<{ up: number; down: number }>;
+  scroll: SharedValue<number>;
+  start: SharedValue<number>;
 };
 
 export function useReorder(area: AnimatedRef<Animated.View>): Reorder {
+  const dragging = useSharedValue(false);
   const y = useSharedValue(0);
-  const frame = useSharedValue({ x: 0, y: 0, width: 0 });
-  return useMemo(() => ({ y, frame, area }), [y, frame, area]);
+  const frame = useSharedValue({ x: 0, y: 0, width: 0, height: 0 });
+  const viewport = useSharedValue(0);
+  const stride = useSharedValue(0);
+  const origin = useSharedValue(0);
+  const target = useSharedValue(0);
+  const room = useSharedValue({ up: 0, down: 0 });
+  const scroll = useSharedValue(0);
+  const start = useSharedValue(0);
+  return useMemo(
+    () => ({ area, dragging, y, frame, viewport, stride, origin, target, room, scroll, start }),
+    [area, dragging, y, frame, viewport, stride, origin, target, room, scroll, start],
+  );
+}
+
+export function slotFor(origin: number, moved: number, stride: number, room: { up: number; down: number }) {
+  'worklet';
+  if (stride <= 0) return origin;
+  return origin + Math.min(room.down, Math.max(-room.up, Math.round(moved / stride)));
+}
+
+function retarget(reorder: Reorder) {
+  'worklet';
+  const moved = reorder.y.get() + reorder.scroll.get() - reorder.start.get();
+  const next = slotFor(reorder.origin.get(), moved, reorder.stride.get(), reorder.room.get());
+  if (next === reorder.target.get()) return null;
+  reorder.target.set(next);
+  return next;
+}
+
+export function edgeSpeed(at: number, length: number) {
+  'worklet';
+  if (at < EDGE) return -MAX_SCROLL_PER_FRAME * Math.min(1, (EDGE - at) / EDGE);
+  if (at > length - EDGE) return MAX_SCROLL_PER_FRAME * Math.min(1, (at - length + EDGE) / EDGE);
+  return 0;
+}
+
+export function useEdgeScroll(reorder: Reorder, active: boolean, bottomInset: number, scrollBy: (delta: number) => void, onHover: (to: number) => void) {
+  const { dragging, y, frame, viewport, scroll } = reorder;
+  const loop = useFrameCallback(() => {
+    if (!dragging.get()) return;
+    const { y: top, height } = frame.get();
+    const speed = edgeSpeed(top + y.get() + height / 2, viewport.get() - bottomInset);
+    // A row picked up near an edge waits until the finger heads that way.
+    if (speed !== 0 && Math.sign(speed) === Math.sign(y.get())) scheduleOnRN(scrollBy, speed);
+  }, false);
+  useEffect(() => {
+    loop.setActive(active);
+  }, [loop, active]);
+  useAnimatedReaction(
+    () => scroll.get(),
+    () => {
+      if (!dragging.get()) return;
+      const next = retarget(reorder);
+      if (next !== null) scheduleOnRN(onHover, next);
+    },
+  );
 }
 
 type Props = {
@@ -42,31 +110,28 @@ type Props = {
 };
 
 export function ReorderRow({ testID, reorder, place, above, below, gap, hidden, onLift, onHover, onDrop, children }: Props) {
-  const { y, frame, area } = reorder;
+  const { area, dragging, y, frame, viewport, stride, origin, target, room, scroll, start } = reorder;
   const [height, setHeight] = useState(0);
   const self = useAnimatedRef<Animated.View>();
-  const origin = useSharedValue(place);
-  const target = useSharedValue(place);
-  const roomUp = useSharedValue(0);
-  const roomDown = useSharedValue(0);
-  const dragging = useSharedValue(false);
+  const holding = useSharedValue(false);
   const latest = useRef({ onLift, onHover, onDrop });
   useLayoutEffect(() => {
     latest.current = { onLift, onHover, onDrop };
   });
-  const stride = height + gap;
 
   useEffect(
     () => () => {
-      if (dragging.get()) latest.current.onDrop(origin.get());
+      if (!holding.get()) return;
+      dragging.set(false);
+      latest.current.onDrop(origin.get());
     },
-    [dragging, origin],
+    [holding, dragging, origin],
   );
 
   const lift = () => latest.current.onLift();
   const hover = (to: number) => latest.current.onHover(to);
   const drop = (to: number) => {
-    dragging.set(false);
+    holding.set(false);
     latest.current.onDrop(to);
   };
 
@@ -78,28 +143,32 @@ export function ReorderRow({ testID, reorder, place, above, below, gap, hidden, 
       'worklet';
       const row = measure(self);
       const list = measure(area);
-      if (row && list) frame.set({ x: row.pageX - list.pageX, y: row.pageY - list.pageY, width: row.width });
+      if (row && list) {
+        frame.set({ x: row.pageX - list.pageX, y: row.pageY - list.pageY, width: row.width, height: row.height });
+        viewport.set(list.height);
+      }
+      holding.set(true);
       dragging.set(true);
       y.set(0);
+      stride.set(height > 0 ? height + gap : 0);
       origin.set(place);
       target.set(place);
-      roomUp.set(above);
-      roomDown.set(below);
+      room.set({ up: above, down: below });
+      start.set(scroll.get());
       scheduleOnRN(lift);
     },
     onUpdate: (event) => {
       'worklet';
       y.set(event.translationY);
-      const step = stride > gap ? Math.round(event.translationY / stride) : 0;
-      const next = origin.get() + Math.min(roomDown.get(), Math.max(-roomUp.get(), step));
-      if (next === target.get()) return;
-      target.set(next);
-      scheduleOnRN(hover, next);
+      const next = retarget(reorder);
+      if (next !== null) scheduleOnRN(hover, next);
     },
     onDeactivate: () => {
       'worklet';
+      dragging.set(false);
       const to = target.get();
-      y.set(withTiming((to - origin.get()) * stride, undefined, (finished) => finished && scheduleOnRN(drop, to)));
+      const slot = (to - origin.get()) * stride.get() - (scroll.get() - start.get());
+      y.set(withTiming(slot, undefined, (finished) => finished && scheduleOnRN(drop, to)));
     },
   });
 

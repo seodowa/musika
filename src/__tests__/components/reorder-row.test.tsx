@@ -6,7 +6,7 @@ import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-han
 import * as Reanimated from 'react-native-reanimated';
 import { useAnimatedRef } from 'react-native-reanimated';
 
-import { ReorderRow, useReorder } from '@/components/reorder-row';
+import { edgeSpeed, ReorderRow, slotFor, useReorder } from '@/components/reorder-row';
 
 const ROW_HEIGHT = 68;
 const GAP = 4;
@@ -97,6 +97,24 @@ test('on release the floating copy settles into the slot it lands in', async () 
 
   expect(timing.mock.calls.map((call) => call[0])).toEqual([STRIDE]);
   timing.mockRestore();
+});
+
+test('the drop slot counts the finger and the rows the list scrolled past, within the room', () => {
+  const room = { up: 2, down: 5 };
+  expect(slotFor(4, 10 + STRIDE * 2, STRIDE, room)).toBe(6);
+  expect(slotFor(4, STRIDE * 2 - STRIDE * 2, STRIDE, room)).toBe(4);
+  expect(slotFor(4, STRIDE * 20, STRIDE, room)).toBe(9);
+  expect(slotFor(4, -STRIDE * 20, STRIDE, room)).toBe(2);
+  expect(slotFor(4, STRIDE * 3, 0, room)).toBe(4);
+});
+
+test('the list scrolls faster the closer the floating row gets to an edge, and not in the middle', () => {
+  expect(edgeSpeed(300, 600)).toBe(0);
+  expect(edgeSpeed(36, 600)).toBeLessThan(0);
+  expect(edgeSpeed(0, 600)).toBeLessThan(edgeSpeed(36, 600));
+  expect(edgeSpeed(600, 600)).toBeGreaterThan(edgeSpeed(564, 600));
+  expect(edgeSpeed(564, 600)).toBeGreaterThan(0);
+  expect(edgeSpeed(-500, 600)).toBe(edgeSpeed(0, 600));
 });
 
 test('the handle is hidden from screen readers, which use the row actions instead', async () => {

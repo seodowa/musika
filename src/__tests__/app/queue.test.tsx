@@ -21,6 +21,7 @@ jest.mock('@/components/reorder-row', () => {
   const { Pressable, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
     useReorder: () => ({}),
+    useEdgeScroll: () => {},
     LiftedRow: ({ children }: { children: React.ReactNode }) => <View testID="lifted-row">{children}</View>,
     ReorderRow: ({
       testID,

@@ -4,7 +4,7 @@ import { Alert, LayoutAnimation, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedRef } from 'react-native-reanimated';
 
 import { LibraryRow, type RowAction } from '@/components/library-row';
-import { LiftedRow, ReorderRow, useReorder } from '@/components/reorder-row';
+import { LiftedRow, ReorderRow, useEdgeScroll, useReorder } from '@/components/reorder-row';
 import { SCREEN_GUTTER, Screen, useBottomBarSpace, useStopScrollOnBlur } from '@/components/screen';
 import { SwipeAway } from '@/components/swipe-away';
 import { Touchable } from '@/components/touchable';
@@ -42,6 +42,13 @@ export default function QueueScreen() {
     LayoutAnimation.configureNext(LayoutAnimation.create(150, 'easeInEaseOut', 'opacity'));
     setLift((held) => held && { ...held, to });
   }, []);
+
+  const { scroll } = reorder;
+  const scrollBy = useCallback(
+    (delta: number) => list.current?.scrollToOffset({ offset: Math.max(0, scroll.get() + delta), animated: false }),
+    [scroll],
+  );
+  useEdgeScroll(reorder, lift !== null, bottomBars, scrollBy, hover);
 
   const remove = useCallback(
     (at: number) => {
@@ -139,6 +146,7 @@ export default function QueueScreen() {
           keyExtractor={(at) => keyOf(queue[at])}
           getItemType={(_, at) => (at > index ? 'upcoming' : 'other')}
           renderItem={renderItem}
+          onScroll={(event) => scroll.set(event.nativeEvent.contentOffset.y)}
           initialScrollIndex={queue.length > 0 ? index : undefined}
           ListEmptyComponent={
             <View style={styles.message}>

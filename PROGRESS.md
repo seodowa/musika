@@ -1,5 +1,27 @@
 # Progress
 
+## 2026-11-28 · Formal check of the play queue (TLA+)
+
+- Done:
+  - `formal/play-queue/PlayQueue.tla`: a model of the queue handlers in `src/controllers/player.tsx`, the native playlist, and the writes in `src/models/queue.ts`. Invariants: `CopiesAgree` (once everything has landed, all three copies match) and `PlayingTrackKept` (no edit removes the playing track).
+  - Configs: `PlayQueue.cfg` and `PlayQueueOneFrame.cfg` (no races, must pass), and `PlayQueueRaces.cfg` (late or merged status events, and a track ending mid-fill).
+  - `formal/check.sh`: downloads TLC v1.7.4 (SHA-256 checked) into `formal/.tools/`, which is git-ignored, then runs the configs.
+  - `.claude/skills/verify-play-queue/SKILL.md`: when to run it, how to read results, the known findings, the model-to-code map, scope, and coverage with sync commit `d082fa7`.
+- Verified:
+  - `formal/check.sh`: both configs PASS (2.0 M and 1.5 M distinct states, about 1.5 min).
+  - `formal/check.sh PlayQueueRaces` FAILs on the findings.
+  - Three model mutants all fail: `moveInQueue` without `setList`, remove at `at - 1`, and the `playNext` target from `queue`.
+  - A scratch break in `player.tsx` (dropped `if (!shuffle) setList(order)`), mirrored in the model, fails `PlayQueue`. I reverted both and re-ran: PASS.
+  - No app code changed, so I didn't rerun `npm test`, `tsc` or lint.
+- Not done / known issues:
+  - Four race findings are unfixed (see the skill and `OPEN-QUESTIONS.md`).
+  - Bounds are 3 songs and 3 events. A 4-event run ran out of disk after 56 M states, with no error so far.
+  - Not modelled: stop, the missing-file reload, restore on launch, repeat modes, the lock screen.
+  - The Media3 index rules are assumed, not checked on the phone.
+  - The user skipped the app-driving verification skill: no phone is connected and there is no emulator.
+- Next: the user decides whether to fix the queue races. If yes, fix one, then update the model and run `formal/check.sh PlayQueueRaces`.
+- Blocked on: the race-fix question in `OPEN-QUESTIONS.md`.
+
 ## 2026-11-28 · Performance and security audit: scan and database fixes
 
 - Audit (read-only, nothing measured on a device). Security is in good shape: every SQL value is a bound parameter, artwork file names come from a content hash, `/debug-tags` only works in `__DEV__`, and the backend hides `/docs`. The fixes below came from the performance findings.

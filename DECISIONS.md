@@ -4,6 +4,8 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-28
 
+- **The play queue has a TLA+ model (`formal/play-queue/`), checked with TLC from `tla2tools.jar` v1.7.4. `formal/check.sh` downloads the jar into the git-ignored `formal/.tools/` and checks its SHA-256.** It is not an npm or Python dependency. Reason: the queue lives in React state, the native playlist and SQLite, and the bugs come from the order of frames, status events and writes, which tests rarely reach. Made by: user (approved TLA+ and the download), agent (target and model).
+
 - **A rescan rereads a file's tags only when its size or modified time changed, or the phone didn't report them. Songs store both (migration 4).** Reason: every rescan reread every file, sometimes in full. Made by: user (approved the migration), agent (design).
 - **Database transactions run one at a time per connection, and the database uses WAL.** Reason: a queue save during a scan could fail on a second `BEGIN`; WAL keeps reads from waiting on scan writes. Made by: agent.
 - **For this audit's fixes, the agent could commit without asking as long as tests and lint passed.** This applied to this session only; the usual rule (ask before committing) still stands. Made by: user.

@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android 
+
+# TLA+ tools and model-checker output
+/formal/.tools/

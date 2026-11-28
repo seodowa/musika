@@ -1,5 +1,5 @@
 import { ALBUM_ARTISTS } from '@/models/albums';
-import type { Db } from '@/models/db';
+import { inTransaction, type Db } from '@/models/db';
 
 export const RECENTLY_PLAYED_LIMIT = 10;
 
@@ -20,8 +20,12 @@ const COLUMN: Record<PlayKind, string> = {
   album: 'album_id',
 };
 
+// Every reader only wants each item's latest play, so older rows are dropped to keep the table from growing with each play.
 export async function recordPlay(db: Db, kind: PlayKind, id: number, at = Date.now()) {
-  await db.runAsync(`INSERT INTO plays (played_at, ${COLUMN[kind]}) VALUES (?, ?)`, [at, id]);
+  await inTransaction(db, async () => {
+    await db.runAsync(`DELETE FROM plays WHERE ${COLUMN[kind]} = ?`, [id]);
+    await db.runAsync(`INSERT INTO plays (played_at, ${COLUMN[kind]}) VALUES (?, ?)`, [at, id]);
+  });
 }
 
 export async function listRecentlyPlayed(db: Db, limit = RECENTLY_PLAYED_LIMIT): Promise<RecentItem[]> {

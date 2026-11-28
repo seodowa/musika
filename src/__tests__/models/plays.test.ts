@@ -77,6 +77,18 @@ test('shows each item once, at its latest play', async () => {
   ]);
 });
 
+test('keeps one play per item however often it is played', async () => {
+  const a = await song('Afterglow');
+  const playlistId = await createPlaylist(db, 'Late Drive', 1);
+  for (const at of [10, 20, 30]) await recordPlay(db, 'song', a, at);
+  await recordPlay(db, 'playlist', playlistId, 40);
+
+  expect(raw.prepare('SELECT played_at, song_id, playlist_id FROM plays ORDER BY played_at').all()).toEqual([
+    { played_at: 30, song_id: a, playlist_id: null },
+    { played_at: 40, song_id: null, playlist_id: playlistId },
+  ]);
+});
+
 test('a song and a playlist with the same id are different items', async () => {
   const songId = await song('Glass Hours');
   const playlistId = await createPlaylist(db, 'Late Drive', 1);

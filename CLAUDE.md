@@ -1,9 +1,5 @@
-# AGENTS.md
+# CLAUDE.md
 
-> Instructions for AI coding agents (Claude Code, Codex, Cursor and others) working in this repository.
-> Keep this file short. Detail lives in the linked files. Fill in every `<…>` placeholder and delete what doesn't apply.
-
----
 
 ## 1. Project
 
@@ -28,7 +24,7 @@ Run these exactly. Don't guess alternatives.
 
 ## 3. Rules to follow
 
-Read the relevant file before working in that area:
+Read the relevant file before working in that area (ALWAYS follow these standards):
 
 - **`ENGINEERING_PRACTICES.md`**: how code is designed, written, tested and reviewed (DRY, KISS, YAGNI, testing, design before coding, reviews).
 - **`SECURITY.md`**: security defaults for every project; apply the platform sections that match this project.

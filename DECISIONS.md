@@ -4,6 +4,7 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-28
 
+- **The player reads the playlist position from expo-audio directly, not from status events. Next and Previous no longer wait for the player to report the last skip.** Reason: status events lag, and four model-checked races came from trusting them. Made by: agent, after the user asked to address the open race question.
 - **Android backups are off (`android.allowBackup: false`).** Reason: the backup held the library database with play history, and a rescan rebuilds the library. A new phone starts with no library or queue. Made by: agent, from the audit, as the user asked.
 - **The plays table keeps only each item's latest play.** Reason: nothing reads older plays, and the table grew by a row on every song change. A future play count or history feature would need to change this. Made by: agent, from the audit, as the user asked.
 - **For the audit fixes in this session, the agent could commit once tests, type-check and lint passed.** This applied to this session only. Made by: user.

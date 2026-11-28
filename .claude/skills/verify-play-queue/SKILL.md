@@ -114,4 +114,4 @@ Left out: `startPaused`, `stop`, `skipMissing` and the reload after a missing fi
 - `src/models/queue.ts`: `saveQueue`, `insertQueueSong`, `moveQueueItem`, `removeQueueItem`, `saveQueuePlace`.
 - `src/models/db.ts`: `inTransaction` (one at a time).
 
-Sync commit: `d082fa7`. Run `git diff d082fa7 -- src/controllers/player.tsx src/models/queue.ts src/models/db.ts` to see what changed since.
+Sync commit: `cdfd5f6`. Run `git diff cdfd5f6 -- src/controllers/player.tsx src/models/queue.ts src/models/db.ts` to see what changed since.

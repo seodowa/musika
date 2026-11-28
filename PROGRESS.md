@@ -1,5 +1,22 @@
 # Progress
 
+## 2026-11-28 · Play queue races: fixed
+
+- Done (`cdfd5f6`):
+  - `src/controllers/player.tsx`: handlers read `playlist.currentIndex` and `trackCount` directly. The status listener reads them again through `readNative`, so an event emitted before a tap can't undo that tap. `index` follows this copy when no fill runs and the counts match. `skipFrom` and `statusIndex` are removed. Shuffle's removals pick their target when they run (`removeOne`), and a last `rebuild` step fills the new order around whichever song survived.
+  - `src/__tests__/controllers/player.test.tsx`: a "when the player reports late" group with one test per finding (5 tests, all fail on the old code). The old "both are blocked until the player reports" test now checks that two quick Nexts show the right song. The shuffle test also checks that the current song holds before the reorder frames.
+  - `formal/play-queue/PlayQueue.tla`, `formal/check.sh`, `PlayQueueRaces.cfg`, `.claude/skills/verify-play-queue/SKILL.md`: the model matches the new code. `PlayQueueRaces` passes and runs by default.
+- Verified:
+  - `npm test` 456 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+  - `formal/check.sh`: PASS on all three configs (2.6 M, 2.0 M and 1.5 M distinct states).
+  - Model mutants: `RemoveFromQueue` from `idx + 1`, `Kept` ignoring the survivor, and `RemoveOneAt` ignoring the playing track all FAIL `PlayQueueRaces`. Dropping the `~loading` sync guard passes TLC (the bad index is transient), but the jest shuffle assertion fails.
+- Not done / known issues:
+  - Nothing tried on the phone. The fix assumes Media3 updates `currentIndex` as soon as `next`, `insert` and the other calls return.
+  - Each status event now costs two synchronous main-thread reads. A fill sends about 20 events per frame.
+  - The user's `package.json` upgrade (`expo` 58.1.0 and patch bumps) is committed on its own. It changes several `~` ranges to `^`.
+- Next: play a long list on the phone and tap Previous, Remove and Shuffle right after a track change.
+- Blocked on: nothing.
+
 ## 2026-11-28 · Audit findings: fixes
 
 - Done (one commit each):

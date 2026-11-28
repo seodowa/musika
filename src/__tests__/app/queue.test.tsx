@@ -3,7 +3,7 @@ import { fireEvent, userEvent } from '@testing-library/react-native';
 import { Slot } from 'expo-router';
 import { useEffect } from 'react';
 import { AccessibilityInfo, Alert, StyleSheet, type AlertButton } from 'react-native';
-import { act, renderRouter, screen } from 'expo-router/testing-library';
+import { act, renderRouter, screen, within } from 'expo-router/testing-library';
 
 import { fakeAudio } from '../../../jest/fake-audio';
 import { openMemoryDb } from '../../../jest/node-sqlite';
@@ -20,23 +20,35 @@ jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
 jest.mock('@/components/reorder-row', () => {
   const { Pressable, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    useReorder: () => ({}),
+    LiftedRow: ({ children }: { children: React.ReactNode }) => <View testID="lifted-row">{children}</View>,
     ReorderRow: ({
       testID,
+      place,
       above,
       below,
-      onMove,
+      onLift,
+      onHover,
+      onDrop,
       children,
     }: {
       testID: string;
+      place: number;
       above: number;
       below: number;
-      onMove: (step: number) => unknown;
+      onLift: () => void;
+      onHover: (to: number) => void;
+      onDrop: (to: number) => void;
       children: React.ReactNode;
     }) => (
       <View>
         {children}
-        {above > 0 && <Pressable testID={`${testID}-up`} onPress={() => onMove(-1)} />}
-        {below > 0 && <Pressable testID={`${testID}-down`} onPress={() => onMove(1)} />}
+        <View testID={`${testID}-at-${place}`} />
+        <Pressable testID={`${testID}-lift`} onPress={onLift} />
+        <Pressable testID={`${testID}-hover-up`} onPress={() => onHover(place - 1)} />
+        <Pressable testID={`${testID}-drop-here`} onPress={() => onDrop(place)} />
+        {above > 0 && <Pressable testID={`${testID}-up`} onPress={() => onDrop(place - 1)} />}
+        {below > 0 && <Pressable testID={`${testID}-down`} onPress={() => onDrop(place + 1)} />}
       </View>
     ),
   };
@@ -205,6 +217,24 @@ test('dragging an upcoming song moves it; earlier and current songs have no hand
   await fireEvent.press(screen.getByTestId('queue-drag-1-down'));
 
   expect(queuedLetters()).toBe('ACB');
+});
+
+test('holding a row floats a copy above the list and opens a gap; the queue changes only on release', async () => {
+  await openQueue();
+  await playFrom(0);
+
+  expect(screen.queryByTestId('lifted-row')).toBeNull();
+  await fireEvent.press(screen.getByTestId('queue-drag-2-lift'));
+  expect(within(screen.getByTestId('lifted-row')).getByText('Coast')).toBeTruthy();
+
+  await fireEvent.press(screen.getByTestId('queue-drag-2-hover-up'));
+  expect(screen.getByTestId('queue-drag-2-at-1')).toBeTruthy();
+  expect(screen.getByTestId('queue-drag-1-at-2')).toBeTruthy();
+  expect(queuedLetters()).toBe('ABC');
+
+  await fireEvent.press(screen.getByTestId('queue-drag-2-drop-here'));
+  expect(queuedLetters()).toBe('ACB');
+  expect(screen.queryByTestId('lifted-row')).toBeNull();
 });
 
 test('Move up and Move down move upcoming songs for screen readers, within the upcoming songs', async () => {

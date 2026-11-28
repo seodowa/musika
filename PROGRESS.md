@@ -1,5 +1,20 @@
 # Progress
 
+## 2026-11-28 · Queue drag: floating row, move once on drop
+
+- Done:
+  - `src/components/reorder-row.tsx`: `ReorderRow` only runs the gesture. It reports `onLift`, `onHover(to)` for each slot the finger crosses, and `onDrop(to)` once the floating copy has settled. It never moves itself. `LiftedRow` is the raised copy, drawn in an overlay above the list and moved by the finger on the UI thread. `useReorder(area)` holds the finger offset and the row's measured frame.
+  - `src/app/queue.tsx`: `lift: { from, to }` is React state. The list shows the queue in lifted order (`order`, an index array), with the held row hidden as the gap. Neighbours move by React layout, animated with `LayoutAnimation` and FlashList's `prepareForLayoutAnimationRender`. On drop, `moveInQueue(from, to)` and clearing `lift` land in one render. The order shown doesn't change at that moment, so the old order can't flash. The `Cell` z-index raise is deleted.
+  - Why not Reanimated shifts for the neighbours: their reset can't land in the same commit as React's new order, and that caused a one-frame flash of the old order. FlashList keeps an item's React key when its index changes (`RenderStackManager.stableIdMap`), so the held row moves without remounting and its gesture survives.
+  - Tests: `src/__tests__/components/reorder-row.test.tsx` (lift, hover, single drop after every hover, clamping, settle, hidden gap) and `src/__tests__/app/queue.test.tsx` (floating copy, gap moves, queue changes only on drop).
+- Verified: `npm test` 457 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues:
+  - Not tried on the phone. `LayoutAnimation` under Fabric on Android, and gesture continuity while the held row's cell moves, are unverified on a device.
+  - The overlay and the gap appear one JS round trip after the drag starts.
+  - No auto-scroll at the list edges yet.
+- Next: try a drag on the phone, then add edge auto-scroll.
+- Blocked on: nothing.
+
 ## 2026-11-28 · Lists keep their place when you switch screens
 
 - Done (`89f44dc`):

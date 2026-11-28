@@ -1,30 +1,37 @@
 import { expect, jest, test } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import * as Reanimated from 'react-native-reanimated';
+import { useAnimatedRef } from 'react-native-reanimated';
 
-import { ReorderRow } from '@/components/reorder-row';
+import { ReorderRow, useReorder } from '@/components/reorder-row';
 
 const ROW_HEIGHT = 68;
 const GAP = 4;
 const STRIDE = ROW_HEIGHT + GAP;
+const PLACE = 4;
 
-const onDrag = jest.fn<(dragging: boolean) => void>();
+type Handlers = { onLift: jest.Mock<() => void>; onHover: jest.Mock<(to: number) => void>; onDrop: jest.Mock<(to: number) => void> };
+const handlers = (): Handlers => ({ onLift: jest.fn(), onHover: jest.fn(), onDrop: jest.fn() });
 
-async function renderRow(onMove = jest.fn<(step: 1 | -1) => boolean | void>(), room = { above: 3, below: 3 }) {
-  onDrag.mockClear();
-  await render(
-    <ReorderRow testID="row-drag" place={1} {...room} gap={GAP} onMove={onMove} onDrag={onDrag}>
+function Row({ on, above = 3, below = 3, hidden }: { on: Handlers; above?: number; below?: number; hidden?: boolean }) {
+  const reorder = useReorder(useAnimatedRef());
+  return (
+    <ReorderRow testID="row-drag" reorder={reorder} place={PLACE} above={above} below={below} gap={GAP} hidden={hidden} {...on}>
       <Text>Glass Hours</Text>
-    </ReorderRow>,
-    { wrapper: GestureHandlerRootView },
+    </ReorderRow>
   );
+}
+
+async function renderRow(room: { above?: number; below?: number } = {}) {
+  const on = handlers();
+  await render(<Row on={on} {...room} />, { wrapper: GestureHandlerRootView });
   await fireEvent(screen.getByTestId('row-drag-row'), 'layout', {
     nativeEvent: { layout: { x: 0, y: 0, width: 390, height: ROW_HEIGHT } },
   });
-  return onMove;
+  return on;
 }
 
 const drag = (...path: number[]) =>
@@ -36,71 +43,59 @@ const drag = (...path: number[]) =>
     ]),
   );
 
-test('moves one place once the row passes half of the next row, while dragging', async () => {
-  const onMove = await renderRow();
+test('lifts on drag start, reports each slot it hovers, and drops once on release', async () => {
+  const on = await renderRow();
 
-  await drag(10, 30, STRIDE / 2 + 1);
+  await drag(10, STRIDE / 2 + 1, STRIDE, STRIDE * 2 - 10);
 
-  expect(onMove.mock.calls).toEqual([[1]]);
+  expect(on.onLift).toHaveBeenCalledTimes(1);
+  expect(on.onHover.mock.calls).toEqual([[PLACE + 1], [PLACE + 2]]);
+  expect(on.onDrop.mock.calls).toEqual([[PLACE + 2]]);
 });
 
-test('asks for one place at a time, until the list has moved the row', async () => {
-  const onMove = await renderRow();
+test('the drop comes after every hover', async () => {
+  const on = await renderRow();
 
-  await drag(10, STRIDE / 2 + 1, STRIDE, STRIDE * 1.5 + 1, STRIDE * 2);
+  await drag(10, STRIDE, STRIDE * 2);
 
-  expect(onMove.mock.calls).toEqual([[1]]);
+  const lastHover = Math.max(...on.onHover.mock.invocationCallOrder);
+  expect(on.onDrop.mock.invocationCallOrder[0]).toBeGreaterThan(lastHover);
 });
 
-test('after a refused move it stops trying for the rest of the drag', async () => {
-  const onMove = await renderRow(jest.fn(() => false));
-
-  await drag(10, STRIDE / 2 + 1, STRIDE, STRIDE * 2);
-
-  expect(onMove.mock.calls).toEqual([[1]]);
-});
-
-test('dragging up moves it up', async () => {
-  const onMove = await renderRow();
+test('dragging up hovers and drops above', async () => {
+  const on = await renderRow();
 
   await drag(-10, -(STRIDE / 2 + 1));
 
-  expect(onMove.mock.calls).toEqual([[-1]]);
+  expect(on.onDrop.mock.calls).toEqual([[PLACE - 1]]);
 });
 
-test('a drag shorter than half a row leaves it in place', async () => {
-  const onMove = await renderRow();
+test('a short drag, or one back to the start, drops where it began', async () => {
+  const on = await renderRow();
 
   await drag(10, 20, 30);
+  await drag(10, STRIDE * 2, 5);
 
-  expect(onMove).not.toHaveBeenCalled();
+  expect(on.onDrop.mock.calls).toEqual([[PLACE], [PLACE]]);
 });
 
 test('stops at the end of the upcoming songs, either way', async () => {
-  const onMove = await renderRow(undefined, { above: 0, below: 1 });
+  const on = await renderRow({ above: 0, below: 1 });
 
-  await drag(STRIDE / 2 + 1, STRIDE, STRIDE * 2, STRIDE * 3);
-  await drag(-STRIDE, -STRIDE * 2);
+  await drag(10, STRIDE, STRIDE * 3);
+  await drag(-10, -STRIDE, -STRIDE * 2);
 
-  expect(onMove.mock.calls).toEqual([[1]]);
+  expect(on.onDrop.mock.calls).toEqual([[PLACE + 1], [PLACE]]);
 });
 
-test('says when a drag starts and ends', async () => {
-  await renderRow();
-
-  await drag(STRIDE);
-
-  expect(onDrag.mock.calls).toEqual([[true], [false]]);
-});
-
-test('on release the row settles into its place', async () => {
+test('on release the floating copy settles into the slot it lands in', async () => {
   const timing = jest.spyOn(Reanimated, 'withTiming');
   await renderRow();
   timing.mockClear();
 
-  await drag(STRIDE / 2 + 1, STRIDE * 0.7);
+  await drag(10, STRIDE * 0.7);
 
-  expect(timing.mock.calls.map((call) => call[0])).toEqual([0]);
+  expect(timing.mock.calls.map((call) => call[0])).toEqual([STRIDE]);
   timing.mockRestore();
 });
 
@@ -112,17 +107,19 @@ test('the handle is hidden from screen readers, which use the row actions instea
   );
 });
 
-test('a drag calls the latest onMove, not one from an earlier render', async () => {
+test('a drag calls the latest onDrop, not one from an earlier render', async () => {
   const first = await renderRow();
-  const second = jest.fn<(step: 1 | -1) => boolean | void>();
-  await screen.rerender(
-    <ReorderRow testID="row-drag" place={1} above={3} below={3} gap={GAP} onMove={second}>
-      <Text>Glass Hours</Text>
-    </ReorderRow>,
-  );
+  const second = jest.fn<(to: number) => void>();
+  await screen.rerender(<Row on={{ ...first, onDrop: second }} />);
 
   await drag(10, STRIDE);
 
-  expect(second).toHaveBeenCalledWith(1);
-  expect(first).not.toHaveBeenCalled();
+  expect(second).toHaveBeenCalledWith(PLACE + 1);
+  expect(first.onDrop).not.toHaveBeenCalled();
+});
+
+test('a hidden row is the gap the floating copy will drop into', async () => {
+  await render(<Row on={handlers()} hidden />, { wrapper: GestureHandlerRootView });
+
+  expect(StyleSheet.flatten(screen.getByTestId('row-drag-row').props.style).opacity).toBe(0);
 });

@@ -1,9 +1,10 @@
 import { FlashList, type FlashListRef, type ListRenderItemInfo } from '@shopify/flash-list';
-import { createContext, useCallback, useContext, useRef, useState, type ComponentProps } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { Alert, LayoutAnimation, StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedRef } from 'react-native-reanimated';
 
 import { LibraryRow, type RowAction } from '@/components/library-row';
-import { ReorderRow } from '@/components/reorder-row';
+import { LiftedRow, ReorderRow, useReorder } from '@/components/reorder-row';
 import { SCREEN_GUTTER, Screen, useBottomBarSpace, useStopScrollOnBlur } from '@/components/screen';
 import { SwipeAway } from '@/components/swipe-away';
 import { Touchable } from '@/components/touchable';
@@ -20,20 +21,27 @@ const keyOf = (song: SongRow) => {
   return key;
 };
 
-const Dragging = createContext<number | null>(null);
-
-function Cell({ index, style, ...props }: ComponentProps<typeof View> & { index: number }) {
-  const raised = useContext(Dragging) === index;
-  return <View {...props} style={[style, raised && styles.raised]} />;
-}
-
 export default function QueueScreen() {
   const { queue, index, jumpTo, removeFromQueue, moveInQueue, stop } = usePlayer();
   const bottomBars = useBottomBarSpace();
-  const list = useRef<FlashListRef<SongRow>>(null);
-  const [dragging, setDragging] = useState<string | null>(null);
+  const list = useRef<FlashListRef<number>>(null);
+  const [lift, setLift] = useState<{ from: number; to: number } | null>(null);
+  const area = useAnimatedRef<Animated.View>();
+  const reorder = useReorder(area);
 
   useStopScrollOnBlur(list);
+
+  const order = useMemo(() => {
+    const at = queue.map((_, i) => i);
+    if (lift) at.splice(lift.to, 0, ...at.splice(lift.from, 1));
+    return at;
+  }, [queue, lift]);
+
+  const hover = useCallback((to: number) => {
+    list.current?.prepareForLayoutAnimationRender();
+    LayoutAnimation.configureNext(LayoutAnimation.create(150, 'easeInEaseOut', 'opacity'));
+    setLift((held) => held && { ...held, to });
+  }, []);
 
   const remove = useCallback(
     (at: number) => {
@@ -62,7 +70,8 @@ export default function QueueScreen() {
   );
 
   const renderItem = useCallback(
-    ({ item, index: at }: ListRenderItemInfo<SongRow>) => {
+    ({ item: at, index: place }: ListRenderItemInfo<number>) => {
+      const item = queue[at];
       const upcoming = at > index;
       const actions: RowAction[] = [];
       if (upcoming && at - 1 > index) actions.push({ name: 'moveUp', label: 'Move up', run: () => moveAnnounced(at, at - 1, item.title) });
@@ -83,19 +92,27 @@ export default function QueueScreen() {
         <SwipeAway id={keyOf(item)} testID={`queue-swipe-${at}`} onAway={() => remove(at)}>
           <ReorderRow
             testID={`queue-drag-${at}`}
-            place={at}
+            reorder={reorder}
+            place={place}
             above={at - index - 1}
             below={queue.length - 1 - at}
             gap={Space.xs}
-            onDrag={(on) => setDragging(on ? keyOf(item) : null)}
-            onMove={(step) => move(at, at + step)}>
+            hidden={lift?.from === at}
+            onLift={() => setLift({ from: at, to: at })}
+            onHover={hover}
+            onDrop={(to) => {
+              move(at, to);
+              setLift(null);
+            }}>
             {row}
           </ReorderRow>
         </SwipeAway>
       );
     },
-    [queue.length, index, jumpTo, remove, move, moveAnnounced],
+    [queue, index, lift, reorder, hover, jumpTo, remove, move, moveAnnounced],
   );
+
+  const held = lift && queue[lift.from];
 
   const confirmClear = () =>
     Alert.alert('Clear the queue?', 'Playback stops and every song leaves the queue. Your library doesn’t change.', [
@@ -113,14 +130,13 @@ export default function QueueScreen() {
           </Touchable>
         )
       }>
-      <Dragging.Provider value={dragging === null ? null : queue.findIndex((song) => keyOf(song) === dragging)}>
+      <Animated.View ref={area} style={styles.area}>
         <FlashList
           ref={list}
-          CellRendererComponent={Cell}
           testID="queue-list"
-          data={queue}
+          data={order}
           extraData={index}
-          keyExtractor={keyOf}
+          keyExtractor={(at) => keyOf(queue[at])}
           getItemType={(_, at) => (at > index ? 'upcoming' : 'other')}
           renderItem={renderItem}
           initialScrollIndex={queue.length > 0 ? index : undefined}
@@ -135,7 +151,12 @@ export default function QueueScreen() {
           style={styles.list}
           contentContainerStyle={[styles.listContent, { paddingBottom: Space.xl + bottomBars }]}
         />
-      </Dragging.Provider>
+        {held && (
+          <LiftedRow reorder={reorder}>
+            <LibraryRow title={held.title} subtitle={held.artistName ?? 'Unknown artist'} artworkPath={held.artworkPath} />
+          </LiftedRow>
+        )}
+      </Animated.View>
     </Screen>
   );
 }
@@ -146,7 +167,7 @@ const styles = StyleSheet.create({
   list: { marginHorizontal: -SCREEN_GUTTER },
   listContent: { paddingHorizontal: SCREEN_GUTTER, paddingTop: Space.md },
   separator: { height: Space.xs },
-  raised: { zIndex: 1, elevation: 4 },
+  area: { flex: 1 },
   message: { gap: Space.sm, paddingVertical: Space.xl },
   messageTitle: { ...Type.bodyStrong, color: Palette.text },
   messageHint: { ...Type.body, color: Palette.textMuted },

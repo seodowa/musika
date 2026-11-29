@@ -1,10 +1,10 @@
 import { FlashList, type FlashListRef, type ListRenderItemInfo } from '@shopify/flash-list';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, LayoutAnimation, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedRef } from 'react-native-reanimated';
 
 import { LibraryRow, type RowAction } from '@/components/library-row';
-import { LiftedRow, ReorderRow, useEdgeScroll, useReorder } from '@/components/reorder-row';
+import { LiftedRow, ReorderRow, useEdgeScroll, useReorder, type Reorder } from '@/components/reorder-row';
 import { SCREEN_GUTTER, Screen, useBottomBarSpace, useStopScrollOnBlur } from '@/components/screen';
 import { SwipeAway } from '@/components/swipe-away';
 import { Touchable } from '@/components/touchable';
@@ -76,47 +76,34 @@ export default function QueueScreen() {
     [move],
   );
 
-  const renderItem = useCallback(
-    ({ item: at, index: place }: ListRenderItemInfo<number>) => {
-      const item = queue[at];
-      const upcoming = at > index;
-      const actions: RowAction[] = [];
-      if (upcoming && at - 1 > index) actions.push({ name: 'moveUp', label: 'Move up', run: () => moveAnnounced(at, at - 1, item.title) });
-      if (upcoming && at + 1 < queue.length) actions.push({ name: 'moveDown', label: 'Move down', run: () => moveAnnounced(at, at + 1, item.title) });
-      if (upcoming) actions.push({ name: 'remove', label: 'Remove from queue', run: () => remove(at) });
-      const row = (
-        <LibraryRow
-          title={item.title}
-          subtitle={item.artistName ?? 'Unknown artist'}
-          artworkPath={item.artworkPath}
-          current={at === index}
-          onPress={() => jumpTo(at)}
-          actions={upcoming ? actions : undefined}
-        />
-      );
-      if (!upcoming) return row;
-      return (
-        <SwipeAway id={keyOf(item)} testID={`queue-swipe-${at}`} onAway={() => remove(at)}>
-          <ReorderRow
-            testID={`queue-drag-${at}`}
-            reorder={reorder}
-            place={place}
-            above={at - index - 1}
-            below={queue.length - 1 - at}
-            gap={Space.xs}
-            hidden={lift?.from === at}
-            onLift={() => setLift({ from: at, to: at })}
-            onHover={hover}
-            onDrop={(to) => {
-              move(at, to);
-              setLift(null);
-            }}>
-            {row}
-          </ReorderRow>
-        </SwipeAway>
-      );
+  const lifted = useCallback((at: number) => setLift({ from: at, to: at }), []);
+  const drop = useCallback(
+    (at: number, to: number) => {
+      move(at, to);
+      setLift(null);
     },
-    [queue, index, lift, reorder, hover, jumpTo, remove, move, moveAnnounced],
+    [move],
+  );
+
+  const renderItem = useCallback(
+    ({ item: at, index: place }: ListRenderItemInfo<number>) => (
+      <QueueRow
+        song={queue[at]}
+        at={at}
+        place={place}
+        current={index}
+        count={queue.length}
+        hidden={lift?.from === at}
+        reorder={reorder}
+        onJump={jumpTo}
+        onRemove={remove}
+        onMove={moveAnnounced}
+        onLift={lifted}
+        onHover={hover}
+        onDrop={drop}
+      />
+    ),
+    [queue, index, lift, reorder, hover, jumpTo, remove, moveAnnounced, lifted, drop],
   );
 
   const held = lift && queue[lift.from];
@@ -168,6 +155,58 @@ export default function QueueScreen() {
     </Screen>
   );
 }
+
+type QueueRowProps = {
+  song: SongRow;
+  at: number;
+  place: number;
+  current: number;
+  count: number;
+  hidden: boolean;
+  reorder: Reorder;
+  onJump: (at: number) => void;
+  onRemove: (at: number) => void;
+  onMove: (from: number, to: number, title: string) => void;
+  onLift: (at: number) => void;
+  onHover: (to: number) => void;
+  onDrop: (at: number, to: number) => void;
+};
+
+const QueueRow = memo(function QueueRow({ song, at, place, current, count, hidden, reorder, onJump, onRemove, onMove, onLift, onHover, onDrop }: QueueRowProps) {
+  const upcoming = at > current;
+  const actions: RowAction[] = [];
+  if (upcoming && at - 1 > current) actions.push({ name: 'moveUp', label: 'Move up', run: () => onMove(at, at - 1, song.title) });
+  if (upcoming && at + 1 < count) actions.push({ name: 'moveDown', label: 'Move down', run: () => onMove(at, at + 1, song.title) });
+  if (upcoming) actions.push({ name: 'remove', label: 'Remove from queue', run: () => onRemove(at) });
+  const row = (
+    <LibraryRow
+      title={song.title}
+      subtitle={song.artistName ?? 'Unknown artist'}
+      artworkPath={song.artworkPath}
+      current={at === current}
+      onPress={() => onJump(at)}
+      actions={upcoming ? actions : undefined}
+    />
+  );
+  if (!upcoming) return row;
+  return (
+    <SwipeAway id={keyOf(song)} testID={`queue-swipe-${at}`} onAway={() => onRemove(at)}>
+      <ReorderRow
+        testID={`queue-drag-${at}`}
+        reorder={reorder}
+        place={place}
+        above={at - current - 1}
+        below={count - 1 - at}
+        gap={Space.xs}
+        hidden={hidden}
+        onLift={() => onLift(at)}
+        onHover={onHover}
+        onDrop={(to) => onDrop(at, to)}>
+        {row}
+      </ReorderRow>
+    </SwipeAway>
+  );
+});
 
 const Separator = () => <View style={styles.separator} />;
 

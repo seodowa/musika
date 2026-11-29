@@ -17,10 +17,14 @@ import type { SongRow } from '@/models/songs';
 let mockDb: Db;
 
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
+
+const mockRowRenders: string[] = [];
+const mockReorder = {};
+
 jest.mock('@/components/reorder-row', () => {
   const { Pressable, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    useReorder: () => ({}),
+    useReorder: () => mockReorder,
     useEdgeScroll: () => {},
     LiftedRow: ({ children }: { children: React.ReactNode }) => <View testID="lifted-row">{children}</View>,
     ReorderRow: ({
@@ -41,17 +45,20 @@ jest.mock('@/components/reorder-row', () => {
       onHover: (to: number) => void;
       onDrop: (to: number) => void;
       children: React.ReactNode;
-    }) => (
-      <View>
-        {children}
-        <View testID={`${testID}-at-${place}`} />
-        <Pressable testID={`${testID}-lift`} onPress={onLift} />
-        <Pressable testID={`${testID}-hover-up`} onPress={() => onHover(place - 1)} />
-        <Pressable testID={`${testID}-drop-here`} onPress={() => onDrop(place)} />
-        {above > 0 && <Pressable testID={`${testID}-up`} onPress={() => onDrop(place - 1)} />}
-        {below > 0 && <Pressable testID={`${testID}-down`} onPress={() => onDrop(place + 1)} />}
-      </View>
-    ),
+    }) => {
+      mockRowRenders.push(testID);
+      return (
+        <View>
+          {children}
+          <View testID={`${testID}-at-${place}`} />
+          <Pressable testID={`${testID}-lift`} onPress={onLift} />
+          <Pressable testID={`${testID}-hover-up`} onPress={() => onHover(place - 1)} />
+          <Pressable testID={`${testID}-drop-here`} onPress={() => onDrop(place)} />
+          {above > 0 && <Pressable testID={`${testID}-up`} onPress={() => onDrop(place - 1)} />}
+          {below > 0 && <Pressable testID={`${testID}-down`} onPress={() => onDrop(place + 1)} />}
+        </View>
+      );
+    },
   };
 });
 jest.mock('@/components/swipe-away', () => {
@@ -236,6 +243,16 @@ test('holding a row floats a copy above the list and opens a gap; the queue chan
   await fireEvent.press(screen.getByTestId('queue-drag-2-drop-here'));
   expect(queuedLetters()).toBe('ACB');
   expect(screen.queryByTestId('lifted-row')).toBeNull();
+});
+
+test('holding a row redraws only that row', async () => {
+  await openQueue();
+  await playFrom(0);
+
+  mockRowRenders.length = 0;
+  await fireEvent.press(screen.getByTestId('queue-drag-2-lift'));
+
+  expect(mockRowRenders).not.toContain('queue-drag-1');
 });
 
 test('Move up and Move down move upcoming songs for screen readers, within the upcoming songs', async () => {

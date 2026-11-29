@@ -11,6 +11,7 @@ export type SyncResult = { added: number; updated: number; removed: number; fail
 type ReadTags = (uri: string) => Promise<AudioTags>;
 
 const WRITE_BATCH = 50;
+const DELETE_BATCH = 500;
 
 function titleFromFileName(name: string) {
   return name.replace(/\.[^.]+$/, '').trim() || name;
@@ -32,7 +33,10 @@ export async function syncScanPath(
   if (files.length === 0 && stored.length > 0) throw new Error('The folder listed no songs, so none were removed.');
   const gone = stored.filter((song) => !found.has(song.uri));
   await inTransaction(db, async () => {
-    for (const song of gone) await db.runAsync('DELETE FROM songs WHERE id = ?', [song.id]);
+    for (let start = 0; start < gone.length; start += DELETE_BATCH) {
+      const batch = gone.slice(start, start + DELETE_BATCH);
+      await db.runAsync(`DELETE FROM songs WHERE id IN (${batch.map(() => '?').join(', ')})`, batch.map((song) => song.id));
+    }
   });
 
   const ours = new Map(stored.map((song) => [song.uri, song]));

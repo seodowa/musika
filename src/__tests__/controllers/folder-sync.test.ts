@@ -265,3 +265,13 @@ test('a rescan whose cover cannot be saved keeps the old cover', async () => {
 
   expect(raw.prepare('SELECT artwork_path AS art FROM songs').all()).toEqual([{ art: 'file:///docs/artwork/1.jpg' }]);
 });
+
+test('removes every gone song from a large folder', async () => {
+  const files = Array.from({ length: 600 }, (_, i) => file(`Song ${i}.mp3`));
+  await syncScanPath(db, music, files, tagsBy({}), 1);
+
+  const result = await syncScanPath(db, music, files.slice(0, 1), tagsBy({}), 2);
+
+  expect(result.removed).toBe(599);
+  expect(songs()).toEqual([expect.objectContaining({ title: 'Song 0' })]);
+});

@@ -1,5 +1,16 @@
 # Progress
 
+## 2026-11-29 · Performance fixes: queue rows, batched writes
+
+- Done (one commit each):
+  - `src/app/queue.tsx`: each queue row is a `memo` component (`QueueRow`) with plain props and stable callbacks, so lifting or hovering a row redraws only the rows whose props changed. `src/__tests__/app/queue.test.tsx`: the `useReorder` mock returns one stable object like the real hook, and a new test checks that lifting a row doesn't redraw the others.
+  - `src/models/playlists.ts`: songs are added to a playlist in multi-row inserts of 300. New test adds 700 songs and keeps their order.
+  - `src/controllers/folder-sync.ts`: songs whose files are gone are deleted in chunks of 500 with `WHERE id IN (...)`. New test removes 599 of 600.
+- Verified: `npm test` 462 passed. `npx tsc --noEmit` and `npx expo lint` clean. The new queue test fails on the old screen. On the phone (user, 2026-11-29): checked and fine.
+- Not done / known issues: no frame rate or timing was measured, before or after. An index on `songs(album_id, added_at, id)` for the Albums list needs a migration and was left out; it only matters at tens of thousands of songs.
+- Next: B1 of `docs/backend-plan.md` when the user returns to the backend.
+- Blocked on: nothing.
+
 ## 2026-11-29 · Backend plan and download spike
 
 - Done: `docs/backend-plan.md`, the backend plan in 9 PRs (B0 to B8) with dependencies and checks. B0, the download spike, is done and recorded there.

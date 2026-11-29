@@ -9,6 +9,8 @@ export type PlaylistRow = {
   updatedAt: number;
 };
 
+const INSERT_BATCH = 300;
+
 const ORDER: Record<LibrarySort, string> = {
   name: 'pl.name_key, pl.id',
   artist: 'pl.name_key, pl.id',
@@ -35,13 +37,13 @@ export async function addSongsToPlaylist(db: Db, playlistId: number, songIds: nu
       'SELECT MAX(position) AS position FROM playlist_songs WHERE playlist_id = ?',
       [playlistId],
     );
-    let position = (last?.position ?? -1) + 1;
-    for (const songId of songIds) {
-      await db.runAsync('INSERT INTO playlist_songs (playlist_id, position, song_id) VALUES (?, ?, ?)', [
-        playlistId,
-        position++,
-        songId,
-      ]);
+    const first = (last?.position ?? -1) + 1;
+    for (let start = 0; start < songIds.length; start += INSERT_BATCH) {
+      const batch = songIds.slice(start, start + INSERT_BATCH);
+      await db.runAsync(
+        `INSERT INTO playlist_songs (playlist_id, position, song_id) VALUES ${batch.map(() => '(?, ?, ?)').join(', ')}`,
+        batch.flatMap((songId, i) => [playlistId, first + start + i, songId]),
+      );
     }
     await db.runAsync('UPDATE playlists SET updated_at = ? WHERE id = ?', [now, playlistId]);
   });

@@ -50,6 +50,17 @@ describe('addSongsToPlaylist', () => {
     expect(raw.prepare('SELECT updated_at FROM playlists WHERE id = ?').get(playlistId)).toEqual({ updated_at: 3 });
   });
 
+  test('keeps the order of a large add', async () => {
+    const playlistId = await createPlaylist(db, 'Everything', 1);
+    const titles = Array.from({ length: 700 }, (_, i) => `Song ${String(i).padStart(3, '0')}`);
+    const ids = [];
+    for (const title of titles) ids.push(await song(title));
+
+    await addSongsToPlaylist(db, playlistId, ids.toReversed(), 2);
+
+    expect(await songTitles(playlistId)).toEqual(titles.toReversed());
+  });
+
   test('adds nothing if any song is missing', async () => {
     const playlistId = await createPlaylist(db, 'Late Drive', 1);
     const a = await song('Afterglow');

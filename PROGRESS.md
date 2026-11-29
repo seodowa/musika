@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-29 · Backend plan and download spike
+
+- Done: `docs/backend-plan.md`, the backend plan in 9 PRs (B0 to B8) with dependencies and checks. B0, the download spike, is done and recorded there.
+- Verified: on the dev PC (home connection), ytmusicapi song search worked without sign-in, and yt-dlp 2026.11.23 downloaded formats 140 and 251 for 3 songs in 2 to 4 s each, with no bot check. `yt-dlp[default]` with `--js-runtimes node` clears the missing JS runtime warning. On the phone (user), the 140 m4a and the 251 file (renamed to `.opus`) both scanned and played.
+- Not done / known issues: nothing in `backend/` changed. The 251 file under its own `.webm` name was not tried. Nothing was tested from mobile data or a data-centre IP.
+- Next: B1 (config and folder layout), deferred by the user for other work.
+- Blocked on: nothing.
+
 ## 2026-11-28 · Queue drag: edge auto-scroll
 
 - Done:

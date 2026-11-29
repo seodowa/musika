@@ -2,6 +2,13 @@
 
 Newest first. Date, decision, reason, who made it.
 
+## 2026-11-29
+
+- **Only an allowlist of Google accounts may use the backend. The list is `ALLOWED_EMAILS` in the server's own environment file, never in the repo.** Reason: an open server that runs yt-dlp invites abuse. Made by: user.
+- **The backend runs on a home server, not a cloud VPS.** Reason: YouTube often blocks data-centre IPs, and the downloads worked from the home connection. Signing in with the user's Google account (browser cookies) is the fallback if the home IP is ever blocked, and needs its own decision first. Made by: user.
+- **Downloads keep YouTube's audio file as is, with no ffmpeg: Normal is format 140 (m4a AAC), High is format 251 (Opus).** Reason: both played on the phone. Format 251 measured about 134 kbps, not the 160 kbps estimated on 2026-11-19. Made by: agent, from the spike the user checked on the phone.
+- **High quality not playing on iOS is accepted while the app is Android-only.** Made by: user.
+
 ## 2026-11-28
 
 - **Leaving Library or Queue stops a fling where it is, and coming back shows the same place. The Queue no longer jumps to the current song each time it opens; it starts there only the first time.** Made by: user (behaviour), agent (a scroll to the current offset on blur).

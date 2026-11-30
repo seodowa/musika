@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-30 · Backend B1: minimal error body
+
+- Done: `backend/app/errors.py`: `install_error_handlers` makes every error return `{"error": "<code>"}`, the code taken from the HTTP status phrase (`not_found`, `method_not_allowed`, `unprocessable_entity`, `internal_server_error`). Validation detail is never sent. Headers on HTTP errors (such as `Allow` on 405) are kept. Unhandled errors are logged with method and path and return 500. `backend/app/main.py` installs them. `backend/tests/test_errors.py`: 4 tests.
+- Verified: `uv run pytest` 14 passed. `ruff check` and `ruff format --check` clean. The 4 new tests fail without the handlers. Live: `curl /nope` returns `{"error":"not_found"}`, `curl -X POST /health` returns `{"error":"method_not_allowed"}`.
+- Not done / known issues: the request body size cap, the last part of B1.
+- Next: B1 request body size cap, with its test.
+- Blocked on: nothing.
+
 ## 2026-11-30 · Backend B1: settings at startup
 
 - Done: `backend/app/config.py`: `load_settings` reads `GOOGLE_CLIENT_ID`, `GOOGLE_TV_CLIENT_ID`, `GOOGLE_TV_CLIENT_SECRET` and `ALLOWED_EMAILS` into a frozen `Settings` once, at import of `app.main`. A missing or blank one stops startup with a message that names it, never its value. Emails are trimmed and lowercased. The secret is left out of `repr`. `create_app(settings)` keeps them on `app.state.settings`. `backend/.env.example` lists all four. `backend/tests/conftest.py` sets invented values before collection; `backend/tests/test_config.py` covers the above. `CLAUDE.md` run command is now `uv run --env-file .env uvicorn ...`.

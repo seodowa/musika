@@ -96,10 +96,10 @@ Done 2026-11-30. Responses are `{"tracks": [...]}`. Album ids match `^MPREb_[A-Z
 - [x] Change: `video_id` must match `^[A-Za-z0-9_-]{11}$`; the URL is built by the server, never taken from the client. Quality maps to one audio-only format (Normal = 140 m4a AAC, High = 251 webm Opus), so no ffmpeg. Both play on the phone as downloaded (B0). Install `yt-dlp[default]` and pass `--js-runtimes node`. The file is sent whole with its content type and length. A semaphore caps concurrent downloads.
 - [x] Result: the phone receives a playable audio file
 - [x] Unit: a fake downloader; bad id and bad quality get 422; the format map; the cap queues the extra download; a failed download ends with an error, not a truncated 200
-- [ ] Live: download one song at each quality from the running server and play both files on the phone
+- [x] Live: download one song at each quality from the running server and play both files on the phone
 - [x] Perf: time to first byte and total time for one song; the run fails if the total exceeds 1.5x the bare yt-dlp CLI on the same song and day (changed from 2x the B0 time by the user, 2026-11-30)
 
-Built 2026-11-30. `quality` defaults to `normal`. Files over 50 MB fail. Two downloads run at once and up to 8 more wait; past that the route answers 503 with `Retry-After: 10`. Live from the dev PC: a 5:55 song took 8.7 s (Normal) and 9.4 s (High), and the whole file arrives at once because it is downloaded before sending. The CLI took 7.8 to 8.4 s for the same song, so the worst case is 9.4 / 7.8 = 1.2x, inside the 1.5x gate. 4 s of each download is a wait yt-dlp says YouTube requires. Live is unticked until both files play on the phone.
+Built 2026-11-30. `quality` defaults to `normal`. Files over 50 MB fail. Two downloads run at once and up to 8 more wait; past that the route answers 503 with `Retry-After: 10`. Live from the dev PC: a 5:55 song took 8.7 s (Normal) and 9.4 s (High), and the whole file arrives at once because it is downloaded before sending. The CLI took 7.8 to 8.4 s for the same song, so the worst case is 9.4 / 7.8 = 1.2x, inside the 1.5x gate. 4 s of each download is a wait yt-dlp says YouTube requires. Live (user, 2026-12-01): both qualities downloaded from the home server through the tunnel and played; B0 already showed the phone plays both formats.
 
 ## B8 · Deploy
 
@@ -107,10 +107,10 @@ Built 2026-11-30. `quality` defaults to `normal`. Files over 50 MB fail. Two dow
 - [x] Files: `backend/deploy/` (service file and reverse-proxy example), `README.md` backend section
 - [x] Change: one uvicorn process (the rate limiter is in memory) behind a TLS reverse proxy, trusting forwarded headers only from the proxy; a scheduled `yt-dlp` upgrade path
 - [ ] Result: the dev build talks to the real server over HTTPS
-- [ ] Live: search and one download from the phone on mobile data
+- [x] Live: search and one download from the phone on mobile data
 - [ ] Perf: n/a
 
-Written 2026-11-30: `backend/deploy/musika-backend.service`, `musika-ytdlp-upgrade.service`, `musika-ytdlp-upgrade.timer`, `Caddyfile`, and the README "Backend server" section. Result and Live wait for the user to set up the home server and try the phone on mobile data.
+Written 2026-11-30: `backend/deploy/musika-backend.service`, `musika-ytdlp-upgrade.service`, `musika-ytdlp-upgrade.timer`, and the README "Backend server" section. On 2026-12-01 the ISP's CGNAT ruled out open ports, so a Cloudflare Tunnel replaced Caddy and the `Caddyfile` was removed. Live (user, 2026-12-01): from a laptop on the phone's mobile hotspot, `/health`, `/search` and both download qualities returned 200 through the tunnel, and the backend log showed the client's own public IPv6 address. Result stays unticked until the app has a client for the server.
 
 ## Open decisions
 

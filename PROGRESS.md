@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-12-01 · Home server live behind a Cloudflare Tunnel
+
+- Done: `README.md`: the server setup uses a Cloudflare Tunnel (`cloudflared` to `127.0.0.1:8000`) instead of Caddy and port forwarding, and step 1 gives the `uv` install command for `/usr/local/bin`. `backend/deploy/Caddyfile`: removed. `DECISIONS.md`: the tunnel decision (user; the ISP uses CGNAT). `docs/backend-plan.md`: B5 Live and B8 Live ticked.
+- Verified (user, on the home server): `curl /health` gave `{"status":"ok"}` through the tunnel. From a laptop on the phone's mobile hotspot, `/search` with the key returned songs, and `/download/<id>` returned 200 for Normal and High; both files played. `sudo journalctl -u musika-backend` showed the client's public IPv6 address, so the rate limit sees each client's own address through `cloudflared`.
+- Not done / known issues: the rate limit keys on the exact IPv6 address, so a client can rotate addresses inside its `/64` for more requests; accepted for a few personal users. B8 Result waits for the app's server client. Cloudflare terminates TLS, so it can see the key and traffic.
+- Next: plan the app side: server settings screen (URL and key in secure storage), Search screen, and download queue.
+- Blocked on: nothing.
+
 ## 2026-11-30 · Backend B8: deploy files
 
 - Done: `backend/deploy/musika-backend.service`: uvicorn on `127.0.0.1:8000`, one worker, `--proxy-headers --forwarded-allow-ips 127.0.0.1`, no `Server` header, runs as user `musika` with `/etc/musika/backend.env`, Node on `PATH`, yt-dlp cache in `/var/cache/musika`, and systemd sandboxing (`ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `NoNewPrivileges`, empty capability set). `musika-ytdlp-upgrade.service` and `.timer`: weekly `uv sync --no-dev --upgrade-package yt-dlp`, then restart. Both the README's first sync and the upgrade set `UV_PYTHON_INSTALL_DIR=/opt/musika-python`: without it, on a server with no system Python 3.12, uv puts Python in `/root` and the `musika` user can't run the venv (found by the reviewer subagent; the fix was approved on re-review). `backend/deploy/Caddyfile`: TLS by Caddy, 16 KB body cap, proxy to uvicorn. `README.md`: "Backend server" setup steps. `DECISIONS.md`: the relaxed download speed gate (user) and the deploy layout. `OPEN-QUESTIONS.md`: the gate question is answered and removed. `docs/backend-plan.md`: B5 Perf ticked (worst case 1.2x the bare CLI), B8 files ticked.

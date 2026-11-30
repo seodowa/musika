@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.config import load_settings
 from app.main import create_app
-from app.routers.search import get_gateway
+from app.routers.upstream import get_gateway
 from app.schemas.search import Album, Playlist, Song
 
 AUTH = {"Authorization": f"Bearer {os.environ['API_KEY']}"}

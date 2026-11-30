@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-30 · Backend B4: album and playlist routes (B4 done)
+
+- Done: `backend/app/routers/collections.py`: `GET /albums/{browse_id}` and `GET /playlists/{playlist_id}` behind `require_key`, returning `{"tracks": [...]}`. Ids are checked by pattern before YouTube is called. `backend/app/routers/upstream.py`: `get_gateway` and `from_youtube` (any gateway error is logged and becomes 502) moved out of `search.py`, which now uses them. `backend/app/main.py` includes the router. `backend/tests/test_collections.py`: 14 tests; `backend/tests/test_search.py` imports `get_gateway` from its new place. `docs/backend-plan.md`: B4 ticked.
+- Verified: `uv run pytest` 67 passed. `ruff check` and `ruff format --check` clean. Reviewer subagent approved. Live with an invented key: the album gave 12 tracks; the 79-track playlist gave 79 in order in 0.70 s; `/albums/nope` got 422; `/albums/MPREb_doesnotexist000` got 502.
+- Not done / known issues: an unknown id of the right shape gets 502 rather than 404. An encoded `/` in an id (`%2F`) gets 404 from routing, before any check runs.
+- Next: B5 download. It adds `yt-dlp`, which needs the user's approval first.
+- Blocked on: user approval for the `yt-dlp` dependency.
+
 ## 2026-11-30 · Backend B4: album and playlist tracks in the gateway
 
 - Done: `backend/app/models/ytmusic.py`: `album_tracks(browse_id)` and `playlist_tracks(playlist_id)` return `Song` lists in YouTube's order. `parse_track` is shared with search: album tracks have no thumbnails or artist of their own, so they take the album's widest artwork, title and first artist; a track's album can be a string (album pages), a dict or null (playlists). Unavailable tracks are dropped (`DECISIONS.md`). Playlists are fetched up to `MAX_PLAYLIST_TRACKS` = 5000, YouTube's playlist maximum. `backend/tests/test_ytmusic.py`: 3 new tests.

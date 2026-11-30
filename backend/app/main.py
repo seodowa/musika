@@ -7,7 +7,7 @@ from app.config import Settings, load_settings
 from app.errors import install_error_handlers
 from app.limits import BodySizeLimit, RateLimit
 from app.models.ytmusic import YTMusicGateway
-from app.routers import search
+from app.routers import collections, search
 
 
 def create_app(settings: Settings) -> FastAPI:
@@ -23,6 +23,7 @@ def create_app(settings: Settings) -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(search.router)
+    app.include_router(collections.router)
     return app
 
 

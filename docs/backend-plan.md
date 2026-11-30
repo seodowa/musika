@@ -79,13 +79,15 @@ Done 2026-11-30. Responses are `{"results": [...]}` and `kind` defaults to `song
 
 ## B4 · Album and playlist tracks
 
-- [ ] Depends on: B3
-- [ ] Files: `backend/app/models/ytmusic.py`, `backend/app/routers/collections.py`, `backend/app/schemas/search.py`, `backend/tests/test_collections.py`
-- [ ] Change: return the ordered track list of an album or public playlist, using the same song schema as search. Ids are validated by pattern before use.
-- [ ] Result: the app can show and download a whole playlist in its order
-- [ ] Unit: order kept, unavailable tracks dropped (they often have no video id, so they can't be downloaded), bad id gets 422
-- [ ] Live: a public 50+ track playlist returns every track in order
-- [ ] Perf: n/a
+- [x] Depends on: B3
+- [x] Files: `backend/app/models/ytmusic.py`, `backend/app/routers/collections.py`, `backend/app/schemas/search.py`, `backend/tests/test_collections.py`
+- [x] Change: return the ordered track list of an album or public playlist, using the same song schema as search. Ids are validated by pattern before use.
+- [x] Result: the app can show and download a whole playlist in its order
+- [x] Unit: order kept, unavailable tracks dropped (they often have no video id, so they can't be downloaded), bad id gets 422
+- [x] Live: a public 50+ track playlist returns every track in order
+- [x] Perf: n/a
+
+Done 2026-11-30. Responses are `{"tracks": [...]}`. Album ids match `^MPREb_[A-Za-z0-9_-]{1,64}$`, playlist ids `^[A-Za-z0-9_-]{2,64}$`. Playlists are capped at 5000 tracks. An id of the right shape that YouTube doesn't know gets 502, not 404, because ytmusicapi raises the same way for both.
 
 ## B5 · Download
 

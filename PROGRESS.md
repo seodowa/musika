@@ -1,83 +1,259 @@
 # Progress
 
-## 2026-11-20 · Tab bar review fixes
+## 2026-11-30 · Backend B8: deploy files
 
-- Done: fixed all 9 findings from a code review of the tab bar work. `src/components/app-tabs.tsx`: pressing a tab now emits `tabPress` (screens can block it or react to a re-press) and only navigates when the tab isn't already open; `TAB_FOR_ROUTE` is a plain typed object. `src/components/pill-tab-bar.tsx`: tabs slide with the pill's easing; the bar uses `minWidth: 225` so it grows with large font scale; exports `TAB_BAR_GAP` and `TAB_BAR_CLEARANCE`. New `src/components/screen.tsx` (title header, top safe-area padding, bottom padding clear of the floating bar) used by `index.tsx`, `search.tsx`, `profile.tsx`. `src/app/debug-tags.tsx`: "Back to Profile" button, and release builds redirect to Library. `src/components/app-tabs.web.tsx`: tabs are Library, Search, Profile. Tests added for tabPress, the back button, the release redirect, the bar's min width and `Screen`.
-- Verified: `npm test` 29 passed. `npx tsc --noEmit` and `npx expo lint` show only the known template errors. `npx expo export --platform web` builds.
-- Not done / known issues: not checked on the phone. The easing change can't be unit-tested (the Reanimated mock drops animation config). Web tabs not opened in a browser. Android hardware back on the debug screen still goes to Library, not Profile.
-- Next: check the tab bar on the phone, then build the Library screen.
+- Done: `backend/deploy/musika-backend.service`: uvicorn on `127.0.0.1:8000`, one worker, `--proxy-headers --forwarded-allow-ips 127.0.0.1`, no `Server` header, runs as user `musika` with `/etc/musika/backend.env`, Node on `PATH`, yt-dlp cache in `/var/cache/musika`, and systemd sandboxing (`ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `NoNewPrivileges`, empty capability set). `musika-ytdlp-upgrade.service` and `.timer`: weekly `uv sync --no-dev --upgrade-package yt-dlp`, then restart. Both the README's first sync and the upgrade set `UV_PYTHON_INSTALL_DIR=/opt/musika-python`: without it, on a server with no system Python 3.12, uv puts Python in `/root` and the `musika` user can't run the venv (found by the reviewer subagent; the fix was approved on re-review). `backend/deploy/Caddyfile`: TLS by Caddy, 16 KB body cap, proxy to uvicorn. `README.md`: "Backend server" setup steps. `DECISIONS.md`: the relaxed download speed gate (user) and the deploy layout. `OPEN-QUESTIONS.md`: the gate question is answered and removed. `docs/backend-plan.md`: B5 Perf ticked (worst case 1.2x the bare CLI), B8 files ticked.
+- Verified: `systemd-analyze verify` on all three units: the only message is that `/opt/musika/backend/.venv/bin/uvicorn` doesn't exist on this PC. uvicorn started with the service's flags: 61 calls with `X-Forwarded-For: 198.51.100.1` gave 60 x 200 and 1 x 429; another forwarded address got 200; `X-Forwarded-For: 203.0.113.50, 198.51.100.1` still got 429, so a client can't dodge the limit by adding an address; no `Server` header. In a scratch folder, `UV_PYTHON_INSTALL_DIR=<dir> uv sync --no-dev --python-preference only-managed` made the venv's `python` resolve into `<dir>`, imported `uvicorn`, `yt_dlp` and `ytmusicapi`, and installed no pytest.
+- Not done / known issues: the Caddyfile was not validated (no Caddy, Docker or Podman here). Nothing ran on the home server. B5's phone playback and B8's mobile-data check wait for the user. The upgrade timer changes `uv.lock` on the server, so `git pull` there may need `git checkout backend/uv.lock` first.
+- Next: user sets up the home server from the README, then searches and downloads from the phone on mobile data.
+- Blocked on: the user's server setup and phone checks.
+
+## 2026-11-30 · Backend B5: download route
+
+- Done: `backend/app/routers/download.py`: `GET /download/{video_id}?quality=normal|high` behind `require_key`. The id must match `^[A-Za-z0-9_-]{11}$`; `quality` defaults to `normal`. The body is the whole file with its `Content-Type` and `Content-Length`. Any download error goes through `from_youtube`: logged, then 502 before any byte is sent, so a failure is never a partial 200. `backend/app/models/downloader.py`: past 2 running and 8 waiting (`MAX_QUEUED`), `download` raises `DownloadBusy` at once and the route answers 503 with `Retry-After: 10`. Each waiting download holds a server thread, so this keeps one key holder from using all 40 and stalling search. `backend/app/main.py` creates one `Downloader` on `app.state.downloader` and includes the router. `backend/tests/test_download.py`: 11 tests with a fake downloader; `backend/tests/test_downloader.py`: 2 new queue tests. `docs/backend-plan.md`: B5 ticked except Live and Perf.
+- Verified: `uv run pytest` 91 passed, 3 runs. `ruff check` and `ruff format --check` clean. Reviewer subagent approved. Live with an invented key, `BSTsnWoslP4`: Normal 200, `audio/mp4`, 5 732 065 bytes, `ftypisom`, first byte at 8.72 s, done at 8.72 s; High 200, `audio/webm`, 5 954 015 bytes, WebM magic, 9.36 s. Three Normal downloads started together finished at 7.4 s, 9.4 s and 15.1 s: the third waited for a slot.
+- Not done / known issues: the files were not played on the phone. Time to first byte equals total time, because the file is downloaded fully before sending. A download keeps running if the phone disconnects, because the thread can't be cancelled; it only wastes bandwidth. The 503 queue cap was added after the live run and is checked by unit tests only. The timing gate is an open question.
+- Next: user plays a downloaded Normal and High file on the phone; then B8 deploy, which is release config and needs the user.
+- Blocked on: the phone check and the timing-gate question.
+
+## 2026-11-30 · Backend B5: downloader
+
+- Done: `backend/pyproject.toml`, `backend/uv.lock`: `yt-dlp[default]` 2026.11.23, approved by user. `backend/app/models/downloader.py`: `Downloader.download(video_id, quality)` builds the YouTube URL itself, maps Normal to format 140 (`audio/mp4`) and High to 251 (`audio/webm`), runs yt-dlp with `js_runtimes` node into a temporary folder, reads the one file into memory and deletes the folder. `max_filesize` is 50 MB; yt-dlp skips a bigger file silently, so anything but exactly one file raises `DownloadFailed`. A `BoundedSemaphore` lets 2 downloads run at once and queues the rest. It checks the video id against `^[A-Za-z0-9_-]{11}$` itself, and checks the file size after download, because yt-dlp only enforces `max_filesize` when YouTube sends a length. `backend/tests/test_downloader.py`: 11 tests with a fake fetch.
+- Verified: `uv run pytest` 78 passed. `ruff check` and `ruff format --check` clean. Reviewer subagent approved. Live on the dev PC, `BSTsnWoslP4` (5:55): Normal 5 732 065 bytes starting `ftypisom` in 9.72 s; High 5 954 015 bytes starting with the WebM magic `1A 45 DF A3` in 8.53 s; with the cap patched to 100 000 bytes the download raised `DownloadFailed` and left no file.
+- Timing: the plan's gate (total under 2x the B0 time of 2 to 4 s) fails, and the server isn't the cause. The bare yt-dlp CLI took 8.44 s and 7.79 s for the same song today. `yt-dlp -v` shows `Sleeping 4.00 seconds as required by the site`; extraction took 3.4 to 3.7 s and the transfer 0.35 s. The wait is YouTube's, and skipping it risks refused downloads.
+- Not done / known issues: no route yet. Node must be installed on the server. The whole file is held in memory until sent; the download slot is freed before sending, so peak memory is up to 50 MB per response still in flight. The relaxed timing gate waits on the user (`OPEN-QUESTIONS.md`).
+- Next: B5 `GET /download/{video_id}?quality=` route, with its test.
+- Blocked on: nothing for the route; the timing gate is an open question.
+
+## 2026-11-30 · Backend B4: album and playlist routes (B4 done)
+
+- Done: `backend/app/routers/collections.py`: `GET /albums/{browse_id}` and `GET /playlists/{playlist_id}` behind `require_key`, returning `{"tracks": [...]}`. Ids are checked by pattern before YouTube is called. `backend/app/routers/upstream.py`: `get_gateway` and `from_youtube` (any gateway error is logged and becomes 502) moved out of `search.py`, which now uses them. `backend/app/main.py` includes the router. `backend/tests/test_collections.py`: 14 tests; `backend/tests/test_search.py` imports `get_gateway` from its new place. `docs/backend-plan.md`: B4 ticked.
+- Verified: `uv run pytest` 67 passed. `ruff check` and `ruff format --check` clean. Reviewer subagent approved. Live with an invented key: the album gave 12 tracks; the 79-track playlist gave 79 in order in 0.70 s; `/albums/nope` got 422; `/albums/MPREb_doesnotexist000` got 502.
+- Not done / known issues: an unknown id of the right shape gets 502 rather than 404. An encoded `/` in an id (`%2F`) gets 404 from routing, before any check runs.
+- Next: B5 download. It adds `yt-dlp`, which needs the user's approval first.
+- Blocked on: user approval for the `yt-dlp` dependency.
+
+## 2026-11-30 · Backend B4: album and playlist tracks in the gateway
+
+- Done: `backend/app/models/ytmusic.py`: `album_tracks(browse_id)` and `playlist_tracks(playlist_id)` return `Song` lists in YouTube's order. `parse_track` is shared with search: album tracks have no thumbnails or artist of their own, so they take the album's widest artwork, title and first artist; a track's album can be a string (album pages), a dict or null (playlists). Unavailable tracks are dropped (`DECISIONS.md`). Playlists are fetched up to `MAX_PLAYLIST_TRACKS` = 5000, YouTube's playlist maximum. `backend/tests/test_ytmusic.py`: 3 new tests.
+- Verified: `uv run pytest` 53 passed. `ruff check` and `ruff format --check` clean. Live: "A Night At The Opera" gave 12 tracks with the album's 544 px artwork; the 79-track playlist `RDCLAK5uy_nFD4lodGvr1kb0xlJOOfEi0tGWI7cQKK0` gave 79 songs in the same order as ytmusicapi's raw list, in 0.67 s.
+- Not done / known issues: no route yet, so ids are not validated yet. A playlist of thousands of tracks takes one page request per 100 tracks. Reviewer subagent approved.
+- Next: B4 `GET /albums/{browse_id}` and `GET /playlists/{playlist_id}` routes with id patterns.
 - Blocked on: nothing.
 
-## 2026-11-20 · Sliding pill in the tab bar
+## 2026-11-30 · Backend B3: search route (B3 done)
 
-- Done: `src/components/pill-tab-bar.tsx` draws the cream pill as one Reanimated view behind the tabs. Every tab listens to `onLayout`; when the active tab's frame arrives the pill is placed there on first layout and slides there with `withTiming` (240 ms, ease-out cubic) afterwards. Fixed a bug the user saw on the phone where the pill stopped following after 2–3 switches: only the active tab had `onLayout`, and React Native skips a layout event whose frame equals the last one it sent, so a tab returning to its earlier active frame sent nothing. Regression test added (every tab has a layout listener; fails on the old code). The user saw a brief white flash when switching tabs: `src/app/_layout.tsx` used the light `DefaultTheme` when the phone is in light mode, so the navigator's own near-white background could show for a frame. The navigation theme is now always `DarkTheme` with the design colours (background, card, text, border, primary). That alone did not stop it (the user still saw it on every switch). Second fix: the tabs navigator detaches the old screen and attaches the new one, and on Android there can be a frame where neither is attached, so the white Android window background showed through. `_layout.tsx` now wraps everything in a root `View` painted `Palette.background`. No unit test: a one-frame flash can't be caught in Jest. Tabs use `LinearTransition` so they glide as the active tab widens, and the label fades in. Each tab (new `Tab` sub-component) stacks a light and a dark copy of its icon and crossfades them over the same 240 ms, so colours change as the pill arrives. Added `jest/setup.js` (Worklets and Reanimated official mocks, plus a mock of Reanimated's startup module) and `setupFiles` in `jest.config.js`.
-- Verified: `npm test` 22 passed. `npx tsc --noEmit` 1 error, the known one in template `app-tabs.web.tsx`. `npx expo lint` 1 error, the known one in template `use-color-scheme.web.ts`. `npx expo export --platform android` bundles with no errors. The user saw the slide on the phone before the fix.
-- Verified on phone: the user confirmed the white flash is gone after the root `View` fix, and that the pill follows every switch.
-- Not done / known issues: `app.json` still has `"userInterfaceStyle": "automatic"` (system bars and native views can follow light mode); changing it to `"dark"` is build config and needs a new EAS build, so it was not done. The slide is not unit-tested (the Reanimated mock resets shared values every render). The icon size still switches instantly (22 to 20) and the old tab's label disappears at once rather than fading out.
-- Next: build the Library screen.
+- Done: `backend/app/routers/search.py`: `GET /search?q=&kind=songs|albums|playlists` behind `require_key`. `q` is 1 to 200 characters with at least one non-space and is trimmed; `kind` defaults to `songs`. The response is `{"results": [...]}` in the `Song`, `Album` or `Playlist` shape. Any gateway error is logged and returned as 502 `{"error": "bad_gateway"}`. `backend/app/main.py` builds one `YTMusicGateway(YTMusic())` on `app.state.ytmusic` and includes the router. `backend/tests/test_search.py`: 11 tests with a fake gateway through `dependency_overrides`. `docs/backend-plan.md`: B2 and B3 ticked, with the perf baseline.
+- Verified: `uv run pytest` 50 passed. `ruff check` and `ruff format --check` clean. Reviewer subagent approved. Live on a running server with an invented key: "bohemian rhapsody" returned 20 songs, the first `BSTsnWoslP4` (11 characters), Queen; albums and playlists returned 20 each in their shapes; a wrong key and no key got 401. Search latency, 10 calls of one query: p50 0.69 s, min 0.55 s, max 1.98 s.
+- Not done / known issues: the latency was measured from the dev PC with one repeated query, not from the home server or with varied queries. ytmusicapi's default request timeout is 30 s, so a hung YouTube call holds a worker thread that long.
+- Next: B4 album and playlist tracks, or B5 download; both depend only on what is built. B5 adds `yt-dlp`, so ask first.
 - Blocked on: nothing.
 
-## 2026-11-20 · Pill tab bar wired into the layout
+## 2026-11-30 · Backend B3: YouTube Music search gateway
 
-- Done: `src/components/app-tabs.tsx` now uses expo-router's JS `Tabs` (`expo-router/tabs`) with `PillTabBar` as its `tabBar`, centered 24 px above the bottom safe-area inset, scenes on the page background. Routes: `index` (Library, placeholder), new `search.tsx` and `profile.tsx` (placeholders), `debug-tags`. The bar hides on routes that are not tabs. Profile shows a dev-only "Tags (debug)" link. Deleted the template `src/app/explore.tsx`; the template `app-tabs.web.tsx` now links Search instead. Test `src/__tests__/components/app-tabs.test.tsx` (3 tests with `renderRouter`: opens on Library, pressing a tab navigates, bar hidden on the debug screen). Added `standard-navigation` (an ESM dependency of expo-router's tabs) to Jest's transform list in `jest.config.js`.
-- Verified: `npm test` 21 passed. `npx tsc --noEmit` 1 error, the known one in template `app-tabs.web.tsx`. `npx expo lint` 1 error, the known one in template `use-color-scheme.web.ts`. `npx expo export --platform android` bundles with no errors.
-- Not done / known issues: not checked on the phone. Screens are placeholders with only a title and no bottom padding for the bar yet. The tab icon PNGs in `assets/images/tabIcons/` and the rest of the template (`theme.ts`, themed components, `.web` files) are unused or template-only and wait for a cleanup.
-- Next: check the tab bar on the phone in the development build, then build the Library screen.
+- Done: `backend/pyproject.toml`, `backend/uv.lock`: `ytmusicapi` 1.12.4, approved by user. `backend/app/schemas/search.py`: `Song`, `Album`, `Playlist` (Pydantic) and `VideoId` (`^[A-Za-z0-9_-]{11}$`). `backend/app/models/ytmusic.py`: `YTMusicGateway.search(query, kind, limit)` passes `kind` as ytmusicapi's filter, keeps only results of the matching `resultType`, drops unavailable songs and any result that fails to parse, takes the first artist and the widest thumbnail, strips `VL` from playlist ids, and cuts to `limit` (YouTube Music ignores it and returns 20). `backend/tests/test_ytmusic.py`: 11 tests on invented data with a fake client.
+- Verified: `uv run pytest` 39 passed. `ruff check` and `ruff format --check` clean. Live from the dev PC: "bohemian rhapsody" returned 20 songs, 20 albums and 20 playlists; every song id is 11 characters; one call each took 1.24 s (first, cold), 0.59 s and 0.64 s.
+- Not done / known issues: no route yet. Song artwork from search is at most 120 px; album and playlist artwork is 544 px or more. The `q` length limit and the 502 on gateway failure belong to the route.
+- Next: B3 `GET /search` route behind `require_key`, with its test.
 - Blocked on: nothing.
 
-## 2026-11-20 · Floating pill tab bar and ESLint
+## 2026-11-30 · Backend B2: rate limit
 
-- Done: `src/components/pill-tab-bar.tsx` (`PillTabBar`, controlled by `active` and `onSelect`; Library, Search, Profile; inline SVG icons; the active tab is a cream pill with its label). Sizes from the design's Library artboard (300×64 pill, 48×48 tabs). Test `src/__tests__/components/pill-tab-bar.test.tsx` (3 tests: order and screen-reader names, selected state and label, press reports the tab). Set up ESLint with `npx expo lint`: dev dependencies `eslint` ^9 and `eslint-config-expo` ~58.0.4, new `eslint.config.js`. Ran `npm install` on this machine (node_modules was missing).
-- Verified: `npm test` 18 passed. `npx tsc --noEmit` 3 errors, all in template files (`animated-icon.web.tsx`, `app-tabs.web.tsx`, `constants/theme.ts`). `npx expo lint` 1 error, in template file `use-color-scheme.web.ts` (setState in an effect).
-- Not done / known issues: the tab bar is not wired into the layout yet; `app-tabs.tsx` still uses `NativeTabs` with the template's Home and Explore routes. Not checked on the phone. Positioning (24 px above the bottom plus safe-area inset, centered) belongs to the wiring step. `npm audit` reports 22 moderate issues. eslint 9.39.5 is marked deprecated upstream but is what `eslint-config-expo` 58 asks for.
-- Next: wire `PillTabBar` into the layout with Library, Search and Profile routes, replacing the template tabs.
+- Done: `backend/app/limits.py`: `RateLimit` ASGI middleware, a token bucket per client address (`scope["client"]`): burst `BURST` = 60, refill `PER_SECOND` = 1. Past it: 429 `{"error": "too_many_requests"}` with `Retry-After`. It runs before routing, so 401s and 404s count, which holds a key guesser to one try a second. Idle buckets are swept once 10 000 addresses are tracked. `backend/app/main.py` adds it outermost. `backend/tests/test_limits.py`: 7 new tests with a fake clock. `docs/backend-plan.md`: B2 ticked except Result and Live.
+- Verified: `uv run pytest` 28 passed. `ruff check` and `ruff format --check` clean. Mutants caught: no cap on refill, no token spent, sweep forgetting busy addresses. Live: 62 quick `curl /health` calls after a startup probe gave 59 × 200 and 3 × 429, with `Retry-After: 1`.
+- Not done / known issues: behind a proxy every client shares the proxy's address until B8 runs uvicorn with `--proxy-headers` and `--forwarded-allow-ips` set to the proxy. `test_app_limits_each_address_to_the_burst` uses the real clock and fails if 61 requests take over a second. No route uses `require_key` yet.
+- Next: B3 search. It adds `ytmusicapi`, so ask first.
 - Blocked on: nothing.
 
-## 2026-11-20 · Design tokens and fonts
+## 2026-11-30 · Backend B2: shared access key replaces Google sign-in
 
-- Done: `src/constants/design.ts` with colors, type styles, radii, spacing, minimum touch target, and `useDesignFonts()` loading Inter 400/500/600 and Montserrat 700/800 (imported per weight). `src/app/_layout.tsx` waits for fonts before rendering, keeping the splash screen up. Test `src/__tests__/constants/design.test.ts` checks WCAG AA contrast for every text/background pair in use and that every type style uses a loaded font.
-- Verified: `npm test` 15 passed. `npx tsc --noEmit` only the known `app-tabs.web.tsx` template error. `npx expo export --platform android` bundles only the 5 font files used.
-- Not done / known issues: no screen uses the tokens yet. Not checked on the phone. Android development build with the new native dependencies still running on EAS.
-- Next: the custom floating pill tab bar from the design, one component with its test.
+- Done: the user dropped Google sign-in, the email allowlist and YouTube Music account linking (`DECISIONS.md`, 2026-11-30). A Google ID token check was built first and thrown away before commit.
+  - `backend/app/config.py`: `API_KEY` is the only setting. Missing, blank or shorter than 32 characters stops startup without echoing the value. The key is left out of `repr`.
+  - `backend/app/auth.py`: `require_key` compares the `Authorization: Bearer` key with `hmac.compare_digest` on bytes. Anything else gets 401 with `WWW-Authenticate: Bearer`.
+  - `backend/.env.example`, `backend/tests/conftest.py`, `backend/tests/test_config.py`, `backend/tests/test_auth.py` updated. `google-auth` was added and removed again; `pyproject.toml` and `uv.lock` are unchanged.
+  - `docs/backend-plan.md`: B2 rewritten for the key; B6 and B7 deleted; endpoint table and open decision 1 updated.
+- Verified: `uv run pytest` 21 passed. `ruff check` and `ruff format --check` clean. A mutant that compares only a prefix of the key fails the tests. Live: `API_KEY=short` stops uvicorn with `API_KEY must be at least 32 characters`; a 43-character key starts it and `/health` returns `{"status":"ok"}`.
+- Not done / known issues: no route uses `require_key` yet; B3 adds it. The rate limiter, the other half of B2, is not built.
+- Next: B2 in-memory per-address rate limiter, with its test.
 - Blocked on: nothing.
 
-## 2026-11-19 · Native dependencies for the UI
+## 2026-11-30 · Backend B1: request body cap (B1 done)
 
-- Done: added `react-native-svg` 15.16.0, `expo-sqlite`, `expo-audio`, `expo-asset` (required by `expo-audio`), `expo-network`, `@expo-google-fonts/montserrat`, `@expo-google-fonts/inter`. Configured the `expo-audio` plugin in `app.json` (background playback on, microphone off). Started a new Android development build on EAS.
-- Verified: `npx expo-doctor` 20/20. Android permissions include background media playback and no `RECORD_AUDIO`. `npm test` 8 passed.
-- Not done / known issues: build not yet installed on the phone. Undesigned screens (Profile, Playlist detail, Now playing's Queue and "This phone" tabs) wait for the user's direction.
-- Next: theme tokens and fonts from the design, one component with its test.
+- Done: `backend/app/limits.py`: `BodySizeLimit` ASGI middleware caps request bodies at 16 KiB (`MAX_BODY_BYTES`). A declared `Content-Length` over the cap gets 413 before the route runs. A chunked body is counted as the route reads it and stops with 413 past the cap. Both return `{"error": "request_entity_too_large"}`. `backend/app/main.py` adds it. `backend/tests/test_limits.py`: 3 tests. `docs/backend-plan.md`: B1 ticked.
+- Verified: `uv run pytest` 17 passed. `ruff check` and `ruff format --check` clean. Without the middleware 2 of the 3 tests fail; without the byte counting the chunked test fails. Live: a 20000-byte POST gets 413 with the error body; `/health` still 200.
+- Not done / known issues: a route that never reads its body never sees the chunked check; no route reads a body yet.
+- Next: B2 (app-user auth and rate limit). It adds `google-auth`, so ask first.
 - Blocked on: nothing.
 
-## 2026-11-19 · Tag reader debug screen
+## 2026-11-30 · Backend B1: minimal error body
 
-- Done: `src/app/debug-tags.tsx` (pick an audio file with the system picker, show its title, artist and album via `readTags`, or the error). Shown as a "Tags (debug)" tab in development builds only (`src/components/app-tabs.tsx`). Test in `src/__tests__/app/debug-tags.test.tsx` (3 tests). Added dev dependencies `@testing-library/react-native`, `test-renderer`, `@babel/plugin-transform-unicode-sets-regex`. Jest maps `.css` imports to `jest/empty-module.js`. Fixed two Hermes compile errors from `file-type`: regex `v` flag (Babel plugin) and a variable `import()` (local plugin `babel/reject-runtime-imports.js`, 2 tests). First Android development build finished on EAS.
-- Verified: `npm test` 8 passed. `npx tsc --noEmit` shows only 1 known template-file error (`app-tabs.web.tsx`). `npx expo export --platform android` produces a Hermes bundle with no errors.
-- Verified on phone: the user picked a real file in the development build and saw its title, artist and album.
-- Not done / known issues: tested by the user with one file; which formats were covered was not reported. Some songs have incomplete or wrong tags in the files themselves. The dev-only tab has no icon.
-- Next: the local folder scanner (`scan_paths` table and scanning a picked folder), as one component with its test.
+- Done: `backend/app/errors.py`: `install_error_handlers` makes every error return `{"error": "<code>"}`, the code taken from the HTTP status phrase (`not_found`, `method_not_allowed`, `unprocessable_entity`, `internal_server_error`). Validation detail is never sent. Headers on HTTP errors (such as `Allow` on 405) are kept. Unhandled errors are logged with method and path and return 500. `backend/app/main.py` installs them. `backend/tests/test_errors.py`: 4 tests.
+- Verified: `uv run pytest` 14 passed. `ruff check` and `ruff format --check` clean. The 4 new tests fail without the handlers. Live: `curl /nope` returns `{"error":"not_found"}`, `curl -X POST /health` returns `{"error":"method_not_allowed"}`.
+- Not done / known issues: the request body size cap, the last part of B1.
+- Next: B1 request body size cap, with its test.
 - Blocked on: nothing.
 
-## 2026-11-19 · Android development build
+## 2026-11-30 · Backend B1: settings at startup
 
-- Done: added `expo-dev-client`. Set `com.seodowa.musika` in `app.json` and linked the EAS project `@seodowa/musika` (project ID and owner added to `app.json` by `eas init`). Added `eas.json` with a `development` profile (dev client, internal distribution, APK). EAS generated and stores the Android signing key. Started the first cloud build. Updated the build command in `AGENTS.md`.
-- Verified: `npx expo-doctor` 20/20 checks passed. Build upload succeeded.
-- Not done / known issues: the first cloud build had not finished at commit time. Not yet installed on a phone.
-- Next: a debug screen that runs `readTags` on real files, then test it on a phone with the development build.
+- Done: `backend/app/config.py`: `load_settings` reads `GOOGLE_CLIENT_ID`, `GOOGLE_TV_CLIENT_ID`, `GOOGLE_TV_CLIENT_SECRET` and `ALLOWED_EMAILS` into a frozen `Settings` once, at import of `app.main`. A missing or blank one stops startup with a message that names it, never its value. Emails are trimmed and lowercased. The secret is left out of `repr`. `create_app(settings)` keeps them on `app.state.settings`. `backend/.env.example` lists all four. `backend/tests/conftest.py` sets invented values before collection; `backend/tests/test_config.py` covers the above. `CLAUDE.md` run command is now `uv run --env-file .env uvicorn ...`.
+- Verified: `uv run pytest` 10 passed. `ruff check` and `ruff format --check` clean. Live: without the env, `uvicorn app.main:app` prints `Missing required settings: ...` and exits 1. With an invented env file, `curl /health` returns `{"status":"ok"}`.
+- Not done / known issues: the rest of B1, the `{"error": "<code>"}` error body and the request body size cap. The `routers/`, `models/`, `schemas/` folders are not created yet; each comes with its first file.
+- Next: B1 error body for unknown routes and validation errors, with its test.
 - Blocked on: nothing.
 
-## 2026-11-19 · Local file tag reader
+## 2026-11-29 · Performance fixes: queue rows, batched writes
 
-- Done: `src/models/audio-tags.ts` (`readTags` reads the first 256 KB of a file with `expo-file-system` and parses title, artist and album with `music-metadata`, returning no tags when parsing fails; `parseTags` parses bytes). `src/models/audio-tags.test.ts` (3 tests on a hand-built ID3v2.3 tag). Added `jest.config.js`, `babel.config.js`, `npm test` script. New dependencies: `expo-file-system`, `music-metadata`, dev `jest`, `jest-expo`, `@types/jest`, `@babel/plugin-transform-dynamic-import`. Updated test commands in `AGENTS.md`.
-- Verified: `npm test` 3 passed. `npx tsc --noEmit` shows only the 3 known template-file errors.
-- Not done / known issues: not yet run on a phone, so `music-metadata` under Metro and Hermes is still unproven. Tested only with an mp3 tag, not flac or m4a. `npx expo lint` not run (installs ESLint on first use). `npx expo install` fails with an `--allow-scripts` npm error, so packages were installed with `npm install` at SDK-matched versions. `npm audit` reports 3 moderate issues inside `expo` (via `minimatch`).
-- Next: run `readTags` on a phone in a development build against real mp3, flac and m4a files.
+- Done (one commit each):
+  - `src/app/queue.tsx`: each queue row is a `memo` component (`QueueRow`) with plain props and stable callbacks, so lifting or hovering a row redraws only the rows whose props changed. `src/__tests__/app/queue.test.tsx`: the `useReorder` mock returns one stable object like the real hook, and a new test checks that lifting a row doesn't redraw the others.
+  - `src/models/playlists.ts`: songs are added to a playlist in multi-row inserts of 300. New test adds 700 songs and keeps their order.
+  - `src/controllers/folder-sync.ts`: songs whose files are gone are deleted in chunks of 500 with `WHERE id IN (...)`. New test removes 599 of 600.
+- Verified: `npm test` 462 passed. `npx tsc --noEmit` and `npx expo lint` clean. The new queue test fails on the old screen. On the phone (user, 2026-11-29): checked and fine.
+- Not done / known issues: no frame rate or timing was measured, before or after. An index on `songs(album_id, added_at, id)` for the Albums list needs a migration and was left out; it only matters at tens of thousands of songs.
+- Next: B1 of `docs/backend-plan.md` when the user returns to the backend.
 - Blocked on: nothing.
 
-## 2026-11-19 · Project setup and backend skeleton
+## 2026-11-29 · Backend plan and download spike
 
-- Done: filled `AGENTS.md` placeholders (project, stack, commands, generated paths, branch rule). Added `DECISIONS.md`, `OPEN-QUESTIONS.md`, this file. Scaffolded `backend/` (`pyproject.toml`, `.python-version` 3.12, `app/main.py` with `GET /health` and API docs disabled, `tests/test_health.py`, `.env.example`, `.gitignore`).
-- Verified: `cd backend && uv run pytest` 2 passed. `uv run ruff check` and `uv run ruff format --check` clean.
-- Not done / known issues: `npx tsc --noEmit` fails with 3 errors, all in Expo template files (`animated-icon.web.tsx`, `app-tabs.web.tsx`, `constants/theme.ts`) that the planned UI replaces. `npx expo lint` not run because it installs ESLint on first use. App test runner (`jest-expo`) not added yet.
-- Next: add `jest-expo` and the first app component with its test: a device check that `music-metadata` parses tags under Metro and Hermes.
+- Done: `docs/backend-plan.md`, the backend plan in 9 PRs (B0 to B8) with dependencies and checks. B0, the download spike, is done and recorded there.
+- Verified: on the dev PC (home connection), ytmusicapi song search worked without sign-in, and yt-dlp 2026.11.23 downloaded formats 140 and 251 for 3 songs in 2 to 4 s each, with no bot check. `yt-dlp[default]` with `--js-runtimes node` clears the missing JS runtime warning. On the phone (user), the 140 m4a and the 251 file (renamed to `.opus`) both scanned and played.
+- Not done / known issues: nothing in `backend/` changed. The 251 file under its own `.webm` name was not tried. Nothing was tested from mobile data or a data-centre IP.
+- Next: B1 (config and folder layout), deferred by the user for other work.
 - Blocked on: nothing.
+
+## 2026-11-28 · Queue drag: edge auto-scroll
+
+- Done:
+  - `src/components/reorder-row.tsx`: the drag state lives in `Reorder` (one drag per list). `useEdgeScroll` runs one Reanimated frame loop while a row is held. When the floating row's centre is within 72 px of the top or bottom edge (above the bottom bars), and the finger is heading that way, it scrolls the list by up to 14 px a frame (`edgeSpeed`). The drop slot counts the finger and the scrolled distance (`slotFor`), so the gap follows during a scroll with the finger still. The settle animation subtracts the scrolled distance.
+  - `src/app/queue.tsx`: tracks the list offset with `onScroll`, and scrolls with `scrollToOffset`.
+  - `src/__tests__/components/reorder-row.test.tsx`: tests for `slotFor` and `edgeSpeed`.
+- Verified: `npm test` 459 passed. `npx tsc --noEmit` and `npx expo lint` clean. On the phone (user, 2026-11-28): long drags both ways, with and without auto-scroll, work. Drops don't flash the old order.
+- Not done / known issues: each scroll step crosses to JS and back (`scheduleOnRN`, then `onScroll`), so it may scroll a little unevenly. The frame loop and the scroll reaction are untested in jest, because the Reanimated mock skips them.
+- Next: nothing open for queue drag.
+- Blocked on: nothing.
+
+## 2026-11-28 · Queue drag: floating row, move once on drop
+
+- Done:
+  - `src/components/reorder-row.tsx`: `ReorderRow` only runs the gesture. It reports `onLift`, `onHover(to)` for each slot the finger crosses, and `onDrop(to)` once the floating copy has settled. It never moves itself. `LiftedRow` is the raised copy, drawn in an overlay above the list and moved by the finger on the UI thread. `useReorder(area)` holds the finger offset and the row's measured frame.
+  - `src/app/queue.tsx`: `lift: { from, to }` is React state. The list shows the queue in lifted order (`order`, an index array), with the held row hidden as the gap. Neighbours move by React layout, animated with `LayoutAnimation` and FlashList's `prepareForLayoutAnimationRender`. On drop, `moveInQueue(from, to)` and clearing `lift` land in one render. The order shown doesn't change at that moment, so the old order can't flash. The `Cell` z-index raise is deleted.
+  - Why not Reanimated shifts for the neighbours: their reset can't land in the same commit as React's new order, and that caused a one-frame flash of the old order. FlashList keeps an item's React key when its index changes (`RenderStackManager.stableIdMap`), so the held row moves without remounting and its gesture survives.
+  - Tests: `src/__tests__/components/reorder-row.test.tsx` (lift, hover, single drop after every hover, clamping, settle, hidden gap) and `src/__tests__/app/queue.test.tsx` (floating copy, gap moves, queue changes only on drop).
+- Verified: `npm test` 457 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues:
+  - Not tried on the phone. `LayoutAnimation` under Fabric on Android, and gesture continuity while the held row's cell moves, are unverified on a device.
+  - The overlay and the gap appear one JS round trip after the drag starts.
+  - No auto-scroll at the list edges yet.
+- Next: try a drag on the phone, then add edge auto-scroll.
+- Blocked on: nothing.
+
+## 2026-11-28 · Lists keep their place when you switch screens
+
+- Done (`89f44dc`):
+  - `src/components/screen.tsx`: `useStopScrollOnBlur(list)` scrolls a FlashList to its last offset, with no animation, when its screen loses focus. That cancels a fling still running.
+  - `src/app/index.tsx`, `src/app/queue.tsx`: both lists use it. Queue's scroll-to-current on every focus is deleted; `initialScrollIndex` still opens it at the current song the first time.
+  - `src/__tests__/components/screen.test.tsx`: one test (blur stops the list once, refocus doesn't scroll). It fails if the hook listens to the wrong event.
+- Verified: `npm test` 457 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues: not tried on the phone. That a non-animated `scrollTo` cancels an Android fling is a guess from common practice.
+- Checked on the phone (user, 2026-11-28): flinging and switching tabs mid-fling keeps each list's place.
+- Next: nothing open.
+- Blocked on: nothing.
+
+## 2026-11-28 · Play queue races: fixed
+
+- Done (`cdfd5f6`):
+  - `src/controllers/player.tsx`: handlers read `playlist.currentIndex` and `trackCount` directly. The status listener reads them again through `readNative`, so an event emitted before a tap can't undo that tap. `index` follows this copy when no fill runs and the counts match. `skipFrom` and `statusIndex` are removed. Shuffle's removals pick their target when they run (`removeOne`), and a last `rebuild` step fills the new order around whichever song survived.
+  - `src/__tests__/controllers/player.test.tsx`: a "when the player reports late" group with one test per finding (5 tests, all fail on the old code). The old "both are blocked until the player reports" test now checks that two quick Nexts show the right song. The shuffle test also checks that the current song holds before the reorder frames.
+  - `formal/play-queue/PlayQueue.tla`, `formal/check.sh`, `PlayQueueRaces.cfg`, `.claude/skills/verify-play-queue/SKILL.md`: the model matches the new code. `PlayQueueRaces` passes and runs by default.
+- Verified:
+  - `npm test` 456 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+  - `formal/check.sh`: PASS on all three configs (2.6 M, 2.0 M and 1.5 M distinct states).
+  - Model mutants: `RemoveFromQueue` from `idx + 1`, `Kept` ignoring the survivor, and `RemoveOneAt` ignoring the playing track all FAIL `PlayQueueRaces`. Dropping the `~loading` sync guard passes TLC (the bad index is transient), but the jest shuffle assertion fails.
+- Not done / known issues:
+  - Nothing tried on the phone. The fix assumes Media3 updates `currentIndex` as soon as `next`, `insert` and the other calls return.
+  - Each status event now costs two synchronous main-thread reads. A fill sends about 20 events per frame.
+  - The user's `package.json` upgrade (`expo` 58.1.0 and patch bumps) is committed on its own. It changes several `~` ranges to `^`.
+- Checked on the phone (user, 2026-11-28): Previous, Remove and Shuffle right after a track change behave.
+- Next: nothing open.
+- Blocked on: nothing.
+
+## 2026-11-28 · Audit findings: fixes
+
+- Done (one commit each):
+  - `0e28cc4` `src/models/audio-tags.ts`, `src/controllers/lyrics.ts`: lyrics read tags with `{ cover: false }`, so they no longer read the whole file to look for a cover. A tag cut off at 256 KB still fails to parse and falls back to the whole file (checked with music-metadata on a hand-built ID3 tag).
+  - `bb55f29` `src/models/plays.ts`: recording a play replaces the item's earlier plays, so the table holds one row per item. Every query reads only `MAX(played_at)`. Rows from before this change stay until the item is played again.
+  - `f2051a2` `app.json`: `android.allowBackup: false`. `npx expo config --type introspect` shows `android:allowBackup="false"` in the manifest.
+  - `bd85e5c` `eas.json`: a `production` profile with `autoIncrement`. `eas config --profile production -p android` resolves it to `distribution: store`.
+  - `8abc926` `.github/workflows/ci.yml`: `uv audit --locked --preview-features audit` in the backend job. It reports no issues on `uv.lock`, and exits 1 on a scratch project that pins `requests==2.19.0`.
+  - `03e6815` `src/models/audio-files.ts`: the folder walk yields to the UI every 50 entries (`FILES_PER_YIELD`), not only between folders.
+- Not changed, with reason:
+  - `httpx2` is the intended package. Starlette 1.10's `TestClient` imports `httpx2 as httpx` first, and Pydantic maintains it.
+  - The 20 moderate `npm audit` issues: the only fix npm offers is a downgrade to Expo 52 or Jest 29. CI still fails on high.
+  - `Directory.list()` itself stays one blocking call per folder. The only async listing is the deprecated SAF `readDirectoryAsync`, which needs another native call per file.
+- Tests: `models/audio-tags.test.ts` (new, 2), `models/plays.test.ts` +1, `models/audio-files.test.ts` +1. Each new test fails on the old code.
+- Verified: `npm test` 451 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues:
+  - Nothing tried on the phone.
+  - `node_modules` was missing `@shopify/flash-list`, so I ran `npm ci` before testing.
+  - `allowBackup: false` means a new phone starts with an empty library and queue until the user adds folders again.
+  - `uv audit` is a uv preview feature, and CI installs the latest uv, so the command could change.
+- Next: the play queue race question in `OPEN-QUESTIONS.md`.
+- Blocked on: that question.
+
+## 2026-11-28 · Formal check of the play queue (TLA+)
+
+- Done:
+  - `formal/play-queue/PlayQueue.tla`: a model of the queue handlers in `src/controllers/player.tsx`, the native playlist, and the writes in `src/models/queue.ts`. Invariants: `CopiesAgree` (once everything has landed, all three copies match) and `PlayingTrackKept` (no edit removes the playing track).
+  - Configs: `PlayQueue.cfg` and `PlayQueueOneFrame.cfg` (no races, must pass), and `PlayQueueRaces.cfg` (late or merged status events, and a track ending mid-fill).
+  - `formal/check.sh`: downloads TLC v1.7.4 (SHA-256 checked) into `formal/.tools/`, which is git-ignored, then runs the configs.
+  - `.claude/skills/verify-play-queue/SKILL.md`: when to run it, how to read results, the known findings, the model-to-code map, scope, and coverage with sync commit `d082fa7`.
+- Verified:
+  - `formal/check.sh`: both configs PASS (2.0 M and 1.5 M distinct states, about 1.5 min).
+  - `formal/check.sh PlayQueueRaces` FAILs on the findings.
+  - Three model mutants all fail: `moveInQueue` without `setList`, remove at `at - 1`, and the `playNext` target from `queue`.
+  - A scratch break in `player.tsx` (dropped `if (!shuffle) setList(order)`), mirrored in the model, fails `PlayQueue`. I reverted both and re-ran: PASS.
+  - No app code changed, so I didn't rerun `npm test`, `tsc` or lint.
+- Not done / known issues:
+  - Four race findings are unfixed (see the skill and `OPEN-QUESTIONS.md`).
+  - Bounds are 3 songs and 3 events. A 4-event run ran out of disk after 56 M states, with no error so far.
+  - Not modelled: stop, the missing-file reload, restore on launch, repeat modes, the lock screen.
+  - The Media3 index rules are assumed, not checked on the phone.
+  - The user skipped the app-driving verification skill: no phone is connected and there is no emulator.
+- Next: the user decides whether to fix the queue races. If yes, fix one, then update the model and run `formal/check.sh PlayQueueRaces`.
+- Blocked on: the race-fix question in `OPEN-QUESTIONS.md`.
+
+## 2026-11-28 · Performance and security audit: scan and database fixes
+
+- Audit (read-only, nothing measured on a device). Security is in good shape: every SQL value is a bound parameter, artwork file names come from a content hash, `/debug-tags` only works in `__DEV__`, and the backend hides `/docs`. The fixes below came from the performance findings.
+- Done (one commit each):
+  - `e7f1d9b` `src/controllers/folder-sync.ts`: a scan writes 50 songs per transaction. Tags and covers are read first, outside the transaction.
+  - `e35c172` `src/models/db.ts`: `inTransaction` waits for the previous transaction on the same `Db`, so a queue save during a scan no longer fails on a second `BEGIN`. Nested `inTransaction` calls would now deadlock; none exist.
+  - `46de7bc` `src/app/_layout.tsx`: `PRAGMA journal_mode = WAL` before migrating (expo-sqlite doesn't turn it on).
+  - `5c37c11` migration 4 adds `songs.file_size` and `songs.file_modified_at`. `findAudioFiles` keeps the `size` and `lastModified` the phone reports (none if either is 0 or null). A rescan skips a known file whose stamp is unchanged. A new file whose tags failed gets no stamp, so the next scan tries again.
+- Tests: `controllers/folder-sync.test.ts` +4 (4 commits for 120 files; a failed write keeps the rest of its batch; unchanged files skipped; failed new file reread). `models/db.test.ts` +2 (overlapping transactions both save; a failed one doesn't block the next; both fail on the old code). `models/audio-files.test.ts` +1 (stamp from the listing).
+- Verified: `npm test` 447 passed. `npx tsc --noEmit` and `npx expo lint` clean.
+- Not done / known issues:
+  - Nothing tried on the phone. Whether SAF reports a real `lastModified` for SD card and USB files is unknown; if it reports 0, those files are still reread on every scan.
+  - Reading `size` and `lastModified` is two native calls per file during listing.
+  - The first rescan after updating rereads everything, since old songs have no stamp yet.
+  - Audit findings not fixed:
+    - Lyrics call `readTags` on every song change, which can read the whole file (`src/controllers/lyrics.ts:17`).
+    - `Directory.list()` is synchronous on the JS thread.
+    - The `plays` table grows without limit.
+    - `eas.json` has no production profile.
+    - `android.allowBackup` is left at Expo's default (true).
+    - The backend dev dependency is `httpx2`, not `httpx`; confirm it's the intended package.
+    - CI has no Python dependency audit.
+    - `npm audit --omit=dev` shows 20 moderate issues (minimatch/glob in Jest and `@expo/fingerprint`).
+- Checked on the phone (user, 2026-11-28): a second rescan of a large folder is fast, so `lastModified` works on SAF.
+- Next: nothing open.
+- Blocked on: nothing.
+
+## 2026-11-19 to 2026-11-26 · Earlier work (summary)
+
+Full entries are in git history (`git log -p PROGRESS.md`).
+
+- 2026-11-19: project setup, FastAPI backend skeleton, local file tag reader and its debug screen, Android development build, native UI dependencies.
+- 2026-11-20: design tokens and fonts, floating pill tab bar, Library filter chips, greeting and sort menu, library database (songs, artists, albums, playlists), local folder scanner, loading skeleton, playback with mini player.
+- 2026-11-21: Now playing overlay (controls, seek bar, cover art from tags, swipe down to close), stop playback, swipe the mini player away, lyrics from tags and `.lrc` files, player views pill, queue loading across frames, lock-screen crash fix attempt.
+- 2026-11-23: rescans keep tags and covers on failure, parser chunk fix for no-dev builds, second audit fixes (security, engineering practices, WCAG), library scrolling performance, queue research.
+- 2026-11-26: queue plan and tables (migration 3), queue model with save and restore, Play next and Add to queue, shared bottom sheet and song actions, Queue page with swipe to remove, Clear queue and drag to reorder, missing-file handling, a crash after adding songs with lock-screen controls on, a Queue tab stutter fix.

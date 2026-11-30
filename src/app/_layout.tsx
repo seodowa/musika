@@ -1,10 +1,12 @@
 import { DarkTheme, ThemeProvider, type Theme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { SQLiteProvider } from 'expo-sqlite';
 import { StyleSheet, View } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/app-tabs';
 import { Palette, useDesignFonts } from '@/constants/design';
+import { migrate } from '@/models/migrations';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -26,8 +28,13 @@ export default function TabLayout() {
   return (
     <ThemeProvider value={navigationTheme}>
       <View style={styles.root}>
-        <AnimatedSplashOverlay />
-        <AppTabs />
+        <SQLiteProvider databaseName="musika.db" onInit={async (db) => {
+            await db.execAsync('PRAGMA journal_mode = WAL;');
+            await migrate(db);
+          }}>
+          <AnimatedSplashOverlay />
+          <AppTabs />
+        </SQLiteProvider>
       </View>
     </ThemeProvider>
   );

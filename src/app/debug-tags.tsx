@@ -1,17 +1,16 @@
 import { File } from 'expo-file-system';
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
-import { readTags, type AudioTags } from '@/models/audio-tags';
+import { Screen } from '@/components/screen';
+import { Touchable } from '@/components/touchable';
+import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
+import { readTagsOrThrow, type AudioTags } from '@/models/audio-tags';
 
 type Result = { name: string; tags: AudioTags } | { error: string };
 
-const FIELDS: { key: keyof AudioTags; label: string }[] = [
+const FIELDS: { key: 'title' | 'artist' | 'album'; label: string }[] = [
   { key: 'title', label: 'Title' },
   { key: 'artist', label: 'Artist' },
   { key: 'album', label: 'Album' },
@@ -26,54 +25,58 @@ export default function DebugTagsScreen() {
     try {
       const picked = await File.pickFileAsync({ mimeTypes: ['audio/*'] });
       if (picked.canceled) return;
-      setResult({ name: picked.result.name, tags: await readTags(picked.result.uri) });
+      setResult({ name: picked.result.name, tags: await readTagsOrThrow(picked.result.uri) });
     } catch (error) {
       setResult({ error: error instanceof Error ? error.message : String(error) });
     }
   }
 
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.content}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.navigate('/profile')}
-          style={styles.back}>
-          <ThemedText type="smallBold">Back to Profile</ThemedText>
-        </Pressable>
-        <ThemedText type="subtitle" accessibilityRole="header">
-          Tag reader
-        </ThemedText>
-        <Pressable accessibilityRole="button" onPress={pickAndRead} style={styles.button}>
-          <ThemedText type="smallBold">Pick an audio file</ThemedText>
-        </Pressable>
-        {result && 'error' in result && <ThemedText>Error: {result.error}</ThemedText>}
+    <Screen title="Tag reader" withTabBar={false}>
+      <View style={styles.body}>
+        <Touchable accessibilityRole="button" onPress={() => router.navigate('/profile')} style={styles.back}>
+          <Text style={styles.backText}>Back to Profile</Text>
+        </Touchable>
+        <Touchable tone="accent" accessibilityRole="button" onPress={pickAndRead} style={styles.button}>
+          <Text style={styles.buttonText}>Pick an audio file</Text>
+        </Touchable>
+        {result && 'error' in result && <Text style={styles.text}>Error: {result.error}</Text>}
         {result && 'tags' in result && (
-          <ThemedView style={styles.rows}>
-            <ThemedText type="small">File: {result.name}</ThemedText>
+          <View style={styles.rows}>
+            <Text style={styles.meta}>File: {result.name}</Text>
             {FIELDS.map(({ key, label }) => (
-              <ThemedText key={key}>
+              <Text key={key} style={styles.text}>
                 {label}: {result.tags[key] ?? '(none)'}
-              </ThemedText>
+              </Text>
             ))}
-          </ThemedView>
+          </View>
         )}
-      </SafeAreaView>
-    </ThemedView>
+      </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { flex: 1, padding: Spacing.three, gap: Spacing.three },
-  back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  button: {
-    minHeight: 44,
+  body: { gap: Space.lg, paddingTop: Space.xl },
+  back: {
+    minHeight: MinTouchTarget,
     justifyContent: 'center',
-    paddingHorizontal: Spacing.three,
-    borderRadius: 14,
-    borderWidth: 1,
     alignSelf: 'flex-start',
+    marginHorizontal: -Space.sm,
+    paddingHorizontal: Space.sm,
+    borderRadius: Radius.md,
   },
-  rows: { gap: Spacing.two },
+  backText: { ...Type.label, color: Palette.textMuted },
+  button: {
+    minHeight: MinTouchTarget,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    paddingHorizontal: Space.lg,
+    borderRadius: Radius.md,
+    backgroundColor: Palette.accent,
+  },
+  buttonText: { ...Type.label, color: Palette.onAccent },
+  rows: { gap: Space.sm },
+  meta: { ...Type.meta, color: Palette.textMuted },
+  text: { ...Type.body, color: Palette.text },
 });

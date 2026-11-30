@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, {
   Easing,
@@ -10,15 +10,31 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { pressedColor } from '@/components/touchable';
 import { Palette, Radius, Space, Type } from '@/constants/design';
+import { TABS, type TabName } from '@/constants/tabs';
 
-export type TabName = 'library' | 'search' | 'profile';
-
-const TABS: { name: TabName; label: string }[] = [
-  { name: 'library', label: 'Library' },
-  { name: 'search', label: 'Search' },
-  { name: 'profile', label: 'Profile' },
-];
+const ICON_SHAPES: Record<TabName, ReactNode> = {
+  library: <Path d="M4 4v16M9 4v16M14 4l5 16" />,
+  queue: (
+    <>
+      <Path d="M3 6h13M3 12h13M3 18h8" />
+      <Path d="M16 15l5 3-5 3z" fill="currentColor" />
+    </>
+  ),
+  search: (
+    <>
+      <Circle cx={11} cy={11} r={7} />
+      <Path d="M21 21l-4.3-4.3" />
+    </>
+  ),
+  profile: (
+    <>
+      <Circle cx={12} cy={8} r={4} />
+      <Path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
+    </>
+  ),
+};
 
 function TabIcon({ name, color, size }: { name: TabName; color: string; size: number }) {
   return (
@@ -28,24 +44,13 @@ function TabIcon({ name, color, size }: { name: TabName; color: string; size: nu
       viewBox="0 0 24 24"
       fill="none"
       stroke={color}
+      color={color}
       strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
       focusable={false}>
-      {name === 'library' && <Path d="M4 4v16M9 4v16M14 4l5 16" />}
-      {name === 'search' && (
-        <>
-          <Circle cx={11} cy={11} r={7} />
-          <Path d="M21 21l-4.3-4.3" />
-        </>
-      )}
-      {name === 'profile' && (
-        <>
-          <Circle cx={12} cy={8} r={4} />
-          <Path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
-        </>
-      )}
+      {ICON_SHAPES[name]}
     </Svg>
   );
 }
@@ -71,6 +76,12 @@ type TabProps = {
 
 function Tab({ name, label, selected, onPress, onLayout }: TabProps) {
   const on = useSharedValue(selected ? 1 : 0);
+  const [pressed, setPressed] = useState(false);
+  const [wasSelected, setWasSelected] = useState(selected);
+  if (selected !== wasSelected) {
+    setWasSelected(selected);
+    setPressed(false);
+  }
 
   useEffect(() => {
     on.set(withTiming(selected ? 1 : 0, SLIDE));
@@ -86,9 +97,11 @@ function Tab({ name, label, selected, onPress, onLayout }: TabProps) {
       accessibilityLabel={label}
       accessibilityState={{ selected }}
       onPress={onPress}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
       onLayout={onLayout}
       layout={TAB_TRANSITION}
-      style={[styles.tab, selected && styles.tabSelected]}>
+      style={[styles.tab, selected && styles.tabSelected, pressed && { backgroundColor: pressedColor(selected ? 'accent' : 'surface') }]}>
       <View>
         <Animated.View style={lightIcon}>
           <TabIcon name={name} color={Palette.text} size={iconSize} />
@@ -149,6 +162,7 @@ export function PillTabBar({ active, onSelect }: Props) {
 
 const TAB_SIZE = 48;
 const BAR_HEIGHT = 64;
+const BAR_BORDER = 1;
 export const TAB_BAR_GAP = 24;
 export const TAB_BAR_CLEARANCE = BAR_HEIGHT + TAB_BAR_GAP;
 
@@ -158,6 +172,8 @@ const styles = StyleSheet.create({
     height: BAR_HEIGHT,
     borderRadius: Radius.full,
     backgroundColor: Palette.surface,
+    borderWidth: BAR_BORDER,
+    borderColor: Palette.outline,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -177,8 +193,8 @@ const styles = StyleSheet.create({
   },
   pill: {
     position: 'absolute',
-    top: (BAR_HEIGHT - TAB_SIZE) / 2,
-    left: 0,
+    top: (BAR_HEIGHT - TAB_SIZE) / 2 - BAR_BORDER,
+    left: -BAR_BORDER,
     height: TAB_SIZE,
     borderRadius: Radius.full,
     backgroundColor: Palette.accent,

@@ -1,0 +1,11 @@
+[Unit]
+Description=Upgrade yt-dlp for the Musika backend
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Same place as the README's first sync, so the service user can read the venv's Python.
+Environment=UV_PYTHON_INSTALL_DIR=/opt/musika-python
+ExecStart=/usr/local/bin/uv sync --no-dev --upgrade-package yt-dlp --directory /opt/musika/backend
+ExecStartPost=/usr/bin/systemctl restart musika-backend.service

@@ -1,27 +1,40 @@
 import { Link } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/screen';
-import { MinTouchTarget, Palette, Space, Type } from '@/constants/design';
+import { Touchable } from '@/components/touchable';
+import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
 
 export default function ProfileScreen() {
   return (
     <Screen title="Profile">
-      {__DEV__ && (
-        <Link href="/debug-tags" style={styles.devLink}>
-          Tags (debug)
+      <View style={styles.links}>
+        <Link href="/local-folders" asChild>
+          <Touchable accessibilityRole="link" style={styles.link}>
+            <Text style={styles.linkText}>Local folders</Text>
+          </Touchable>
         </Link>
-      )}
+        {__DEV__ && (
+          <Link href="/debug-tags" asChild>
+            <Touchable accessibilityRole="link" style={styles.link}>
+              <Text style={styles.linkText}>Tags (debug)</Text>
+            </Touchable>
+          </Link>
+        )}
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  devLink: {
-    ...Type.bodyStrong,
-    color: Palette.text,
+  links: { marginTop: Space.lg },
+  link: {
     minHeight: MinTouchTarget,
+    justifyContent: 'center',
     paddingVertical: Space.md,
-    marginTop: Space.lg,
+    marginHorizontal: -Space.sm,
+    paddingHorizontal: Space.sm,
+    borderRadius: Radius.md,
   },
+  linkText: { ...Type.bodyStrong, color: Palette.text },
 });

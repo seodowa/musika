@@ -1,0 +1,32 @@
+[Unit]
+Description=Musika backend
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=musika
+Group=musika
+WorkingDirectory=/opt/musika/backend
+EnvironmentFile=/etc/musika/backend.env
+# yt-dlp finds Node on PATH for YouTube's JavaScript challenge.
+Environment=PATH=/usr/local/bin:/usr/bin
+Environment=XDG_CACHE_HOME=/var/cache/musika
+# One process only: the rate limiter lives in memory. Forwarded headers are trusted from the local proxy only.
+ExecStart=/opt/musika/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-server-header
+Restart=on-failure
+CacheDirectory=musika
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-30 · Backend B3: search route (B3 done)
+
+- Done: `backend/app/routers/search.py`: `GET /search?q=&kind=songs|albums|playlists` behind `require_key`. `q` is 1 to 200 characters with at least one non-space and is trimmed; `kind` defaults to `songs`. The response is `{"results": [...]}` in the `Song`, `Album` or `Playlist` shape. Any gateway error is logged and returned as 502 `{"error": "bad_gateway"}`. `backend/app/main.py` builds one `YTMusicGateway(YTMusic())` on `app.state.ytmusic` and includes the router. `backend/tests/test_search.py`: 11 tests with a fake gateway through `dependency_overrides`. `docs/backend-plan.md`: B2 and B3 ticked, with the perf baseline.
+- Verified: `uv run pytest` 50 passed. `ruff check` and `ruff format --check` clean. Reviewer subagent approved. Live on a running server with an invented key: "bohemian rhapsody" returned 20 songs, the first `BSTsnWoslP4` (11 characters), Queen; albums and playlists returned 20 each in their shapes; a wrong key and no key got 401. Search latency, 10 calls of one query: p50 0.69 s, min 0.55 s, max 1.98 s.
+- Not done / known issues: the latency was measured from the dev PC with one repeated query, not from the home server or with varied queries. ytmusicapi's default request timeout is 30 s, so a hung YouTube call holds a worker thread that long.
+- Next: B4 album and playlist tracks, or B5 download; both depend only on what is built. B5 adds `yt-dlp`, so ask first.
+- Blocked on: nothing.
+
 ## 2026-11-30 · Backend B3: YouTube Music search gateway
 
 - Done: `backend/pyproject.toml`, `backend/uv.lock`: `ytmusicapi` 1.12.4, approved by user. `backend/app/schemas/search.py`: `Song`, `Album`, `Playlist` (Pydantic) and `VideoId` (`^[A-Za-z0-9_-]{11}$`). `backend/app/models/ytmusic.py`: `YTMusicGateway.search(query, kind, limit)` passes `kind` as ytmusicapi's filter, keeps only results of the matching `resultType`, drops unavailable songs and any result that fails to parse, takes the first artist and the widest thumbnail, strips `VL` from playlist ids, and cuts to `limit` (YouTube Music ignores it and returns 20). `backend/tests/test_ytmusic.py`: 11 tests on invented data with a fake client.

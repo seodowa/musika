@@ -58,22 +58,24 @@ Done 2026-11-30. The `routers/`, `models/` and `schemas/` folders are created wi
 - [x] Depends on: B1
 - [x] Files: `backend/app/config.py`, `backend/app/auth.py`, `backend/app/limits.py`, `backend/tests/test_auth.py`, `backend/tests/test_limits.py`
 - [x] Change: `API_KEY` (at least 32 characters) is the only setting. A FastAPI dependency compares the bearer key in constant time and fails closed. An in-memory rate limiter per client address (the proxy's forwarded address once B8 trusts the proxy).
-- [ ] Result: every route except `/health` refuses calls without the key
+- [x] Result: every route except `/health` refuses calls without the key
 - [x] Unit: missing, wrong, prefix, longer, wrong-scheme and non-ASCII keys get 401; the limiter returns 429 past its limit
-- [ ] Live: the key reaches a protected route on a running server; a wrong key gets 401
+- [x] Live: the key reaches a protected route on a running server; a wrong key gets 401
 - [ ] Perf: n/a
 
-Built 2026-11-30. The rate limit is a token bucket per client address: a burst of 60, refilled at 1 a second, applied to every request before routing, so failed key guesses count. "Result" and "Live" are ticked when B3 puts the first route behind the key.
+Built 2026-11-30. The rate limit is a token bucket per client address: a burst of 60, refilled at 1 a second, applied to every request before routing, so failed key guesses count. Result and Live checked 2026-11-30 against `/search`: the key gets 200, a wrong or missing key gets 401.
 
 ## B3 · Search
 
-- [ ] Depends on: B2
-- [ ] Files: `backend/app/models/ytmusic.py`, `backend/app/routers/search.py`, `backend/app/schemas/search.py`, `backend/tests/test_search.py`, `backend/pyproject.toml` (+ `ytmusicapi`, ask first)
-- [ ] Change: the gateway calls ytmusicapi and parses its loose dicts into typed results at that boundary. `q` is 1 to 200 characters. Songs carry `video_id`, title, one main artist, album, duration, artwork URL. Video results are dropped.
-- [ ] Result: `GET /search?q=...` returns songs, albums or playlists
-- [ ] Unit: a fake gateway; schema shape, length limits, videos never returned, gateway failure becomes a 502 with no detail
-- [ ] Live: search "bohemian rhapsody" from a running server; the first song result has an 11-character `video_id` and no result is a video
-- [ ] Perf: search latency, p50 of 10 calls, measured once and recorded as the baseline for later changes
+- [x] Depends on: B2
+- [x] Files: `backend/app/models/ytmusic.py`, `backend/app/routers/search.py`, `backend/app/schemas/search.py`, `backend/tests/test_search.py`, `backend/pyproject.toml` (+ `ytmusicapi`, ask first)
+- [x] Change: the gateway calls ytmusicapi and parses its loose dicts into typed results at that boundary. `q` is 1 to 200 characters. Songs carry `video_id`, title, one main artist, album, duration, artwork URL. Video results are dropped.
+- [x] Result: `GET /search?q=...` returns songs, albums or playlists
+- [x] Unit: a fake gateway; schema shape, length limits, videos never returned, gateway failure becomes a 502 with no detail
+- [x] Live: search "bohemian rhapsody" from a running server; the first song result has an 11-character `video_id` and no result is a video
+- [x] Perf: search latency, p50 of 10 calls, measured once and recorded as the baseline for later changes
+
+Done 2026-11-30. Responses are `{"results": [...]}` and `kind` defaults to `songs`. Perf baseline, dev PC on the home connection, the same query 10 times through the running server: p50 0.69 s (min 0.55 s, max 1.98 s). Calling the gateway directly took 0.59 to 0.64 s, so YouTube Music's reply is most of it. Repeating one query may hit an upstream cache, so a mix of queries could be slower.
 
 ## B4 · Album and playlist tracks
 

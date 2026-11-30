@@ -44,3 +44,17 @@ Join our community of developers creating universal apps.
 
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+
+## Backend server
+
+The backend runs on one home server: one uvicorn process behind Caddy, which handles TLS. Files are in `backend/deploy/`.
+
+1. Install `uv` at `/usr/local/bin/uv`, Caddy, and Node system-wide in `/usr/bin` or `/usr/local/bin` (yt-dlp uses Node for YouTube's JavaScript challenge; the service can't see a Node installed in a home folder, such as with nvm).
+2. Clone the repo to `/opt/musika`, then run `UV_PYTHON_INSTALL_DIR=/opt/musika-python uv sync --no-dev --directory /opt/musika/backend` as root. The variable keeps any Python that uv downloads out of `/root`, where the service user can't read it.
+3. Create the service user and its group: `useradd --system --no-create-home --user-group --shell /usr/sbin/nologin musika`.
+4. Run `install -d -m 755 /etc/musika`, then create `/etc/musika/backend.env` from `backend/.env.example`, owned by root with mode `600`. Make the key with `openssl rand -base64 32`. Share it only with the people who use the app.
+5. Copy `musika-backend.service`, `musika-ytdlp-upgrade.service` and `musika-ytdlp-upgrade.timer` to `/etc/systemd/system/`, then run `systemctl daemon-reload` and `systemctl enable --now musika-backend.service musika-ytdlp-upgrade.timer`.
+6. Put your domain in `backend/deploy/Caddyfile`, copy it to `/etc/caddy/Caddyfile`, and reload Caddy. Forward ports 80 and 443 to the server.
+7. Check: `curl https://<your domain>/health` returns `{"status":"ok"}`.
+
+uvicorn listens on `127.0.0.1:8000` only and trusts `X-Forwarded-For` from the local proxy only, so the rate limit counts each phone's own address. The timer upgrades yt-dlp weekly and restarts the backend, because YouTube changes break old yt-dlp versions; the upgrade changes `uv.lock` on the server.

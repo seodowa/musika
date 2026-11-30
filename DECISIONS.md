@@ -4,6 +4,8 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-30
 
+- **The download speed check compares against the bare yt-dlp CLI on the same song and day, failing above 1.5x, instead of 2x the B0 spike time.** Reason: yt-dlp now waits 4 s per download as YouTube requires, which the spike didn't see. Made by: user, on the agent's proposal.
+- **The backend is deployed as one systemd service running uvicorn on `127.0.0.1:8000` behind Caddy for TLS, with a weekly systemd timer that upgrades yt-dlp.** uvicorn trusts forwarded headers only from `127.0.0.1`. Reason: one process keeps the in-memory rate limiter correct; Caddy renews certificates by itself. Made by: agent, approved by user ("go with B8").
 - **Unavailable songs are left out of search results and of album and playlist track lists; the rest keep their order.** Reason: YouTube often gives an unavailable track no video id, so it can't be downloaded or shown as a song. Made by: agent, under the user's session approval to proceed.
 - **The backend is protected by one shared access key, `API_KEY`, at least 32 characters, set in the server's own environment file.** Each phone sends it as `Authorization: Bearer` and keeps it in secure storage. This replaces the Google account allowlist of 2026-11-29 and the Google sign-in of 2026-11-19. Reason: adding each person's email to `ALLOWED_EMAILS` is too tedious, and the server is for personal use by a few people. Made by: user.
 - **There is no Google account anywhere: no app sign-in and no "Link YouTube Music" step, so no browsing of the user's own YouTube Music library.** The backend only searches public YouTube Music and downloads. The server holds no Google client secret. Made by: user.

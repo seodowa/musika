@@ -97,18 +97,20 @@ Done 2026-11-30. Responses are `{"tracks": [...]}`. Album ids match `^MPREb_[A-Z
 - [x] Result: the phone receives a playable audio file
 - [x] Unit: a fake downloader; bad id and bad quality get 422; the format map; the cap queues the extra download; a failed download ends with an error, not a truncated 200
 - [ ] Live: download one song at each quality from the running server and play both files on the phone
-- [ ] Perf: time to first byte and total time for one 4-minute song; the run fails if the total exceeds 2x the B0 spike time
+- [x] Perf: time to first byte and total time for one song; the run fails if the total exceeds 1.5x the bare yt-dlp CLI on the same song and day (changed from 2x the B0 time by the user, 2026-11-30)
 
-Built 2026-11-30. `quality` defaults to `normal`. Files over 50 MB fail. Two downloads run at once and up to 8 more wait; past that the route answers 503 with `Retry-After: 10`. Live from the dev PC: a 5:55 song took 8.7 s (Normal) and 9.4 s (High), and the whole file arrives at once because it is downloaded before sending. The Perf gate fails because of a 4 s wait yt-dlp says YouTube requires; see `OPEN-QUESTIONS.md`. Live is unticked until both files play on the phone.
+Built 2026-11-30. `quality` defaults to `normal`. Files over 50 MB fail. Two downloads run at once and up to 8 more wait; past that the route answers 503 with `Retry-After: 10`. Live from the dev PC: a 5:55 song took 8.7 s (Normal) and 9.4 s (High), and the whole file arrives at once because it is downloaded before sending. The CLI took 7.8 to 8.4 s for the same song, so the worst case is 9.4 / 7.8 = 1.2x, inside the 1.5x gate. 4 s of each download is a wait yt-dlp says YouTube requires. Live is unticked until both files play on the phone.
 
 ## B8 · Deploy
 
-- [ ] Depends on: B5
-- [ ] Files: `backend/deploy/` (service file and reverse-proxy example), `README.md` backend section
-- [ ] Change: one uvicorn process (the rate limiter is in memory) behind a TLS reverse proxy, trusting forwarded headers only from the proxy; a scheduled `yt-dlp` upgrade path
+- [x] Depends on: B5
+- [x] Files: `backend/deploy/` (service file and reverse-proxy example), `README.md` backend section
+- [x] Change: one uvicorn process (the rate limiter is in memory) behind a TLS reverse proxy, trusting forwarded headers only from the proxy; a scheduled `yt-dlp` upgrade path
 - [ ] Result: the dev build talks to the real server over HTTPS
 - [ ] Live: search and one download from the phone on mobile data
 - [ ] Perf: n/a
+
+Written 2026-11-30: `backend/deploy/musika-backend.service`, `musika-ytdlp-upgrade.service`, `musika-ytdlp-upgrade.timer`, `Caddyfile`, and the README "Backend server" section. Result and Live wait for the user to set up the home server and try the phone on mobile data.
 
 ## Open decisions
 

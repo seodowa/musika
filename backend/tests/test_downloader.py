@@ -5,11 +5,18 @@ from pathlib import Path
 import pytest
 
 from app import models
-from app.models.downloader import Downloader, DownloadFailed
+from app.models.downloader import DownloadBusy, Downloader, DownloadFailed
 
 
 class FakeFetch:
-    def __init__(self, data: bytes = b"invented audio", files: int = 1, delay: float = 0.0):
+    def __init__(
+        self,
+        data: bytes = b"invented audio",
+        files: int = 1,
+        delay: float = 0.0,
+        gate: threading.Event | None = None,
+    ):
+        self.gate = gate
         self.data = data
         self.files = files
         self.delay = delay
@@ -26,6 +33,8 @@ class FakeFetch:
             self.running += 1
             self.most_running = max(self.most_running, self.running)
         time.sleep(self.delay)
+        if self.gate:
+            assert self.gate.wait(timeout=5)
         for n in range(self.files):
             (folder / f"audio.{n}").write_bytes(self.data)
         with self.lock:
@@ -88,3 +97,42 @@ def test_bad_video_id_never_reaches_yt_dlp(video_id):
     with pytest.raises(ValueError):
         Downloader(fetch).download(video_id, "normal")
     assert fetch.calls == []
+
+
+def test_full_queue_turns_extra_downloads_away_at_once():
+    gate = threading.Event()
+    fetch = FakeFetch(gate=gate)
+    downloader = Downloader(fetch, max_concurrent=1, max_queued=1)
+    outcomes: list[str] = []
+
+    def attempt(n: int) -> None:
+        try:
+            downloader.download(f"aaaaaaaaaa{n}", "normal")
+            outcomes.append("done")
+        except DownloadBusy:
+            outcomes.append("busy")
+
+    threads = [threading.Thread(target=attempt, args=(n,)) for n in range(4)]
+    for thread in threads:
+        thread.start()
+    deadline = time.monotonic() + 5
+    while outcomes.count("busy") < 2 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    gate.set()
+    for thread in threads:
+        thread.join()
+    assert sorted(outcomes) == ["busy", "busy", "done", "done"]
+    assert len(fetch.calls) == 2
+
+
+def test_finished_and_failed_downloads_free_their_place():
+    fetch = FakeFetch()
+    downloader = Downloader(fetch, max_concurrent=1, max_queued=0)
+    for _ in range(2):
+        downloader.download("aaaaaaaaaa1", "normal")
+    fetch.files = 0
+    for _ in range(2):
+        with pytest.raises(DownloadFailed):
+            downloader.download("aaaaaaaaaa1", "normal")
+    fetch.files = 1
+    assert downloader.download("aaaaaaaaaa1", "normal").data == b"invented audio"

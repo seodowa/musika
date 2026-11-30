@@ -91,13 +91,15 @@ Done 2026-11-30. Responses are `{"tracks": [...]}`. Album ids match `^MPREb_[A-Z
 
 ## B5 · Download
 
-- [ ] Depends on: B2, B0 passed
-- [ ] Files: `backend/app/models/downloader.py`, `backend/app/routers/download.py`, `backend/tests/test_download.py`, `backend/pyproject.toml` (+ `yt-dlp`, ask first)
-- [ ] Change: `video_id` must match `^[A-Za-z0-9_-]{11}$`; the URL is built by the server, never taken from the client. Quality maps to one audio-only format (Normal = 140 m4a AAC, High = 251 webm Opus), so no ffmpeg. Both play on the phone as downloaded (B0). Install `yt-dlp[default]` and pass `--js-runtimes node`. The file streams with its content type and length. A semaphore caps concurrent downloads.
-- [ ] Result: the phone receives a playable audio file
-- [ ] Unit: a fake downloader; bad id and bad quality get 422; the format map; the cap queues the extra download; a failed download ends with an error, not a truncated 200
+- [x] Depends on: B2, B0 passed
+- [x] Files: `backend/app/models/downloader.py`, `backend/app/routers/download.py`, `backend/tests/test_download.py`, `backend/pyproject.toml` (+ `yt-dlp`, ask first)
+- [x] Change: `video_id` must match `^[A-Za-z0-9_-]{11}$`; the URL is built by the server, never taken from the client. Quality maps to one audio-only format (Normal = 140 m4a AAC, High = 251 webm Opus), so no ffmpeg. Both play on the phone as downloaded (B0). Install `yt-dlp[default]` and pass `--js-runtimes node`. The file is sent whole with its content type and length. A semaphore caps concurrent downloads.
+- [x] Result: the phone receives a playable audio file
+- [x] Unit: a fake downloader; bad id and bad quality get 422; the format map; the cap queues the extra download; a failed download ends with an error, not a truncated 200
 - [ ] Live: download one song at each quality from the running server and play both files on the phone
 - [ ] Perf: time to first byte and total time for one 4-minute song; the run fails if the total exceeds 2x the B0 spike time
+
+Built 2026-11-30. `quality` defaults to `normal`. Files over 50 MB fail. Two downloads run at once and up to 8 more wait; past that the route answers 503 with `Retry-After: 10`. Live from the dev PC: a 5:55 song took 8.7 s (Normal) and 9.4 s (High), and the whole file arrives at once because it is downloaded before sending. The Perf gate fails because of a 4 s wait yt-dlp says YouTube requires; see `OPEN-QUESTIONS.md`. Live is unticked until both files play on the phone.
 
 ## B8 · Deploy
 

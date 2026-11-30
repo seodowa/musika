@@ -25,6 +25,8 @@ FORMATS: dict[Quality, AudioFormat] = {
 # Files are held in memory while sent; 50 MB is about 40 minutes of High quality.
 MAX_FILE_BYTES = 50 * 1024 * 1024
 MAX_CONCURRENT = 2
+# Each queued download holds a server thread, so the queue stays short enough to leave threads for search.
+MAX_QUEUED = 8
 
 
 @dataclass(frozen=True)
@@ -34,6 +36,10 @@ class AudioFile:
 
 
 class DownloadFailed(Exception):
+    pass
+
+
+class DownloadBusy(Exception):
     pass
 
 
@@ -56,14 +62,27 @@ def ytdlp_fetch(url: str, format_id: str, folder: Path) -> None:
 
 
 class Downloader:
-    def __init__(self, fetch: Fetch = ytdlp_fetch, max_concurrent: int = MAX_CONCURRENT) -> None:
+    def __init__(
+        self,
+        fetch: Fetch = ytdlp_fetch,
+        max_concurrent: int = MAX_CONCURRENT,
+        max_queued: int = MAX_QUEUED,
+    ) -> None:
         self.fetch = fetch
         self.slots = threading.BoundedSemaphore(max_concurrent)
+        self.admitted = threading.BoundedSemaphore(max_concurrent + max_queued)
 
     def download(self, video_id: str, quality: Quality) -> AudioFile:
         if not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id):
             raise ValueError("invalid video id")
-        audio = FORMATS[quality]
+        if not self.admitted.acquire(blocking=False):
+            raise DownloadBusy
+        try:
+            return self.fetch_one(video_id, FORMATS[quality])
+        finally:
+            self.admitted.release()
+
+    def fetch_one(self, video_id: str, audio: AudioFormat) -> AudioFile:
         url = f"https://www.youtube.com/watch?v={video_id}"
         with self.slots, tempfile.TemporaryDirectory(prefix="musika-") as folder:
             self.fetch(url, audio.format_id, Path(folder))

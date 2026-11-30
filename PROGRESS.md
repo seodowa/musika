@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-30 · Backend B3: YouTube Music search gateway
+
+- Done: `backend/pyproject.toml`, `backend/uv.lock`: `ytmusicapi` 1.12.4, approved by user. `backend/app/schemas/search.py`: `Song`, `Album`, `Playlist` (Pydantic) and `VideoId` (`^[A-Za-z0-9_-]{11}$`). `backend/app/models/ytmusic.py`: `YTMusicGateway.search(query, kind, limit)` passes `kind` as ytmusicapi's filter, keeps only results of the matching `resultType`, drops unavailable songs and any result that fails to parse, takes the first artist and the widest thumbnail, strips `VL` from playlist ids, and cuts to `limit` (YouTube Music ignores it and returns 20). `backend/tests/test_ytmusic.py`: 11 tests on invented data with a fake client.
+- Verified: `uv run pytest` 39 passed. `ruff check` and `ruff format --check` clean. Live from the dev PC: "bohemian rhapsody" returned 20 songs, 20 albums and 20 playlists; every song id is 11 characters; one call each took 1.24 s (first, cold), 0.59 s and 0.64 s.
+- Not done / known issues: no route yet. Song artwork from search is at most 120 px; album and playlist artwork is 544 px or more. The `q` length limit and the 502 on gateway failure belong to the route.
+- Next: B3 `GET /search` route behind `require_key`, with its test.
+- Blocked on: nothing.
+
 ## 2026-11-30 · Backend B2: rate limit
 
 - Done: `backend/app/limits.py`: `RateLimit` ASGI middleware, a token bucket per client address (`scope["client"]`): burst `BURST` = 60, refill `PER_SECOND` = 1. Past it: 429 `{"error": "too_many_requests"}` with `Retry-After`. It runs before routing, so 401s and 404s count, which holds a key guesser to one try a second. Idle buckets are swept once 10 000 addresses are tracked. `backend/app/main.py` adds it outermost. `backend/tests/test_limits.py`: 7 new tests with a fake clock. `docs/backend-plan.md`: B2 ticked except Result and Live.

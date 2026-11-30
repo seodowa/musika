@@ -15,7 +15,7 @@ Run these exactly. Don't guess alternatives.
 | Task          | Command |
 | ------------- | ------- |
 | Install       | `npm install` and `cd backend && uv sync` |
-| Run locally   | `npx expo start` and `cd backend && uv run uvicorn app.main:app --reload` |
+| Run locally   | `npx expo start` and `cd backend && uv run --env-file .env uvicorn app.main:app --reload` (copy `.env.example` to `.env` first) |
 | Type-check    | `npx tsc --noEmit` |
 | Lint / format | `npx expo lint` and `cd backend && uv run ruff check && uv run ruff format --check` |
 | All tests     | `npm test` and `cd backend && uv run pytest` |

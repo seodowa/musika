@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-30 · Backend B1: settings at startup
+
+- Done: `backend/app/config.py`: `load_settings` reads `GOOGLE_CLIENT_ID`, `GOOGLE_TV_CLIENT_ID`, `GOOGLE_TV_CLIENT_SECRET` and `ALLOWED_EMAILS` into a frozen `Settings` once, at import of `app.main`. A missing or blank one stops startup with a message that names it, never its value. Emails are trimmed and lowercased. The secret is left out of `repr`. `create_app(settings)` keeps them on `app.state.settings`. `backend/.env.example` lists all four. `backend/tests/conftest.py` sets invented values before collection; `backend/tests/test_config.py` covers the above. `CLAUDE.md` run command is now `uv run --env-file .env uvicorn ...`.
+- Verified: `uv run pytest` 10 passed. `ruff check` and `ruff format --check` clean. Live: without the env, `uvicorn app.main:app` prints `Missing required settings: ...` and exits 1. With an invented env file, `curl /health` returns `{"status":"ok"}`.
+- Not done / known issues: the rest of B1, the `{"error": "<code>"}` error body and the request body size cap. The `routers/`, `models/`, `schemas/` folders are not created yet; each comes with its first file.
+- Next: B1 error body for unknown routes and validation errors, with its test.
+- Blocked on: nothing.
+
 ## 2026-11-29 · Performance fixes: queue rows, batched writes
 
 - Done (one commit each):

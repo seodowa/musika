@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-30 · Backend B1: request body cap (B1 done)
+
+- Done: `backend/app/limits.py`: `BodySizeLimit` ASGI middleware caps request bodies at 16 KiB (`MAX_BODY_BYTES`). A declared `Content-Length` over the cap gets 413 before the route runs. A chunked body is counted as the route reads it and stops with 413 past the cap. Both return `{"error": "request_entity_too_large"}`. `backend/app/main.py` adds it. `backend/tests/test_limits.py`: 3 tests. `docs/backend-plan.md`: B1 ticked.
+- Verified: `uv run pytest` 17 passed. `ruff check` and `ruff format --check` clean. Without the middleware 2 of the 3 tests fail; without the byte counting the chunked test fails. Live: a 20000-byte POST gets 413 with the error body; `/health` still 200.
+- Not done / known issues: a route that never reads its body never sees the chunked check; no route reads a body yet.
+- Next: B2 (app-user auth and rate limit). It adds `google-auth`, so ask first.
+- Blocked on: nothing.
+
 ## 2026-11-30 · Backend B1: minimal error body
 
 - Done: `backend/app/errors.py`: `install_error_handlers` makes every error return `{"error": "<code>"}`, the code taken from the HTTP status phrase (`not_found`, `method_not_allowed`, `unprocessable_entity`, `internal_server_error`). Validation detail is never sent. Headers on HTTP errors (such as `Allow` on 405) are kept. Unhandled errors are logged with method and path and return 500. `backend/app/main.py` installs them. `backend/tests/test_errors.py`: 4 tests.

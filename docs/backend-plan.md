@@ -46,13 +46,15 @@ Result (2026-11-29, dev PC on the home connection, yt-dlp 2026.11.23): ytmusicap
 
 ## B1 · Config and folder layout
 
-- [ ] Depends on: nothing
-- [ ] Files: `backend/app/config.py`, `backend/app/main.py`, `backend/app/routers/`, `backend/app/models/`, `backend/app/schemas/`, `backend/.env.example`, `backend/tests/test_config.py`
-- [ ] Change: read settings from the environment once at startup; fail to start when a required one is missing. Cap request body size. Errors return `{"error": "<code>"}` with no internals.
-- [ ] Result: app starts with a full env, exits with a clear message without one
-- [ ] Unit: missing setting fails startup; unknown route returns the minimal error body
-- [ ] Live: `uv run uvicorn app.main:app` with `.env` from `.env.example` filled with invented values; `curl /health` returns `{"status":"ok"}`
+- [x] Depends on: nothing
+- [x] Files: `backend/app/config.py`, `backend/app/main.py`, `backend/app/routers/`, `backend/app/models/`, `backend/app/schemas/`, `backend/.env.example`, `backend/tests/test_config.py`
+- [x] Change: read settings from the environment once at startup; fail to start when a required one is missing. Cap request body size. Errors return `{"error": "<code>"}` with no internals.
+- [x] Result: app starts with a full env, exits with a clear message without one
+- [x] Unit: missing setting fails startup; unknown route returns the minimal error body
+- [x] Live: `uv run uvicorn app.main:app` with `.env` from `.env.example` filled with invented values; `curl /health` returns `{"status":"ok"}`
 - [ ] Perf: n/a, no hot path
+
+Done 2026-11-30. The `routers/`, `models/` and `schemas/` folders are created with their first file in B3. Request bodies are capped at 16 KiB.
 
 ## B2 · App-user auth and rate limit
 

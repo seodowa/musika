@@ -55,13 +55,15 @@ Done 2026-11-30. The `routers/`, `models/` and `schemas/` folders are created wi
 
 ## B2 · Access key and rate limit
 
-- [ ] Depends on: B1
-- [ ] Files: `backend/app/config.py`, `backend/app/auth.py`, `backend/app/limits.py`, `backend/tests/test_auth.py`, `backend/tests/test_limits.py`
-- [ ] Change: `API_KEY` (at least 32 characters) is the only setting. A FastAPI dependency compares the bearer key in constant time and fails closed. An in-memory rate limiter per client address (the proxy's forwarded address once B8 trusts the proxy).
+- [x] Depends on: B1
+- [x] Files: `backend/app/config.py`, `backend/app/auth.py`, `backend/app/limits.py`, `backend/tests/test_auth.py`, `backend/tests/test_limits.py`
+- [x] Change: `API_KEY` (at least 32 characters) is the only setting. A FastAPI dependency compares the bearer key in constant time and fails closed. An in-memory rate limiter per client address (the proxy's forwarded address once B8 trusts the proxy).
 - [ ] Result: every route except `/health` refuses calls without the key
-- [ ] Unit: missing, wrong, prefix, longer, wrong-scheme and non-ASCII keys get 401; the limiter returns 429 past its limit
+- [x] Unit: missing, wrong, prefix, longer, wrong-scheme and non-ASCII keys get 401; the limiter returns 429 past its limit
 - [ ] Live: the key reaches a protected route on a running server; a wrong key gets 401
 - [ ] Perf: n/a
+
+Built 2026-11-30. The rate limit is a token bucket per client address: a burst of 60, refilled at 1 a second, applied to every request before routing, so failed key guesses count. "Result" and "Live" are ticked when B3 puts the first route behind the key.
 
 ## B3 · Search
 

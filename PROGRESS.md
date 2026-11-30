@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-30 · Backend B2: rate limit
+
+- Done: `backend/app/limits.py`: `RateLimit` ASGI middleware, a token bucket per client address (`scope["client"]`): burst `BURST` = 60, refill `PER_SECOND` = 1. Past it: 429 `{"error": "too_many_requests"}` with `Retry-After`. It runs before routing, so 401s and 404s count, which holds a key guesser to one try a second. Idle buckets are swept once 10 000 addresses are tracked. `backend/app/main.py` adds it outermost. `backend/tests/test_limits.py`: 7 new tests with a fake clock. `docs/backend-plan.md`: B2 ticked except Result and Live.
+- Verified: `uv run pytest` 28 passed. `ruff check` and `ruff format --check` clean. Mutants caught: no cap on refill, no token spent, sweep forgetting busy addresses. Live: 62 quick `curl /health` calls after a startup probe gave 59 × 200 and 3 × 429, with `Retry-After: 1`.
+- Not done / known issues: behind a proxy every client shares the proxy's address until B8 runs uvicorn with `--proxy-headers` and `--forwarded-allow-ips` set to the proxy. `test_app_limits_each_address_to_the_burst` uses the real clock and fails if 61 requests take over a second. No route uses `require_key` yet.
+- Next: B3 search. It adds `ytmusicapi`, so ask first.
+- Blocked on: nothing.
+
 ## 2026-11-30 · Backend B2: shared access key replaces Google sign-in
 
 - Done: the user dropped Google sign-in, the email allowlist and YouTube Music account linking (`DECISIONS.md`, 2026-11-30). A Google ID token check was built first and thrown away before commit.

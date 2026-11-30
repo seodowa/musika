@@ -4,6 +4,7 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-11-30
 
+- **Unavailable songs are left out of search results and of album and playlist track lists; the rest keep their order.** Reason: YouTube often gives an unavailable track no video id, so it can't be downloaded or shown as a song. Made by: agent, under the user's session approval to proceed.
 - **The backend is protected by one shared access key, `API_KEY`, at least 32 characters, set in the server's own environment file.** Each phone sends it as `Authorization: Bearer` and keeps it in secure storage. This replaces the Google account allowlist of 2026-11-29 and the Google sign-in of 2026-11-19. Reason: adding each person's email to `ALLOWED_EMAILS` is too tedious, and the server is for personal use by a few people. Made by: user.
 - **There is no Google account anywhere: no app sign-in and no "Link YouTube Music" step, so no browsing of the user's own YouTube Music library.** The backend only searches public YouTube Music and downloads. The server holds no Google client secret. Made by: user.
 

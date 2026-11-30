@@ -83,7 +83,7 @@ Done 2026-11-30. Responses are `{"results": [...]}` and `kind` defaults to `song
 - [ ] Files: `backend/app/models/ytmusic.py`, `backend/app/routers/collections.py`, `backend/app/schemas/search.py`, `backend/tests/test_collections.py`
 - [ ] Change: return the ordered track list of an album or public playlist, using the same song schema as search. Ids are validated by pattern before use.
 - [ ] Result: the app can show and download a whole playlist in its order
-- [ ] Unit: order kept, unavailable tracks marked, bad id gets 422
+- [ ] Unit: order kept, unavailable tracks dropped (they often have no video id, so they can't be downloaded), bad id gets 422
 - [ ] Live: a public 50+ track playlist returns every track in order
 - [ ] Perf: n/a
 

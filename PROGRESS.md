@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-30 · Backend B4: album and playlist tracks in the gateway
+
+- Done: `backend/app/models/ytmusic.py`: `album_tracks(browse_id)` and `playlist_tracks(playlist_id)` return `Song` lists in YouTube's order. `parse_track` is shared with search: album tracks have no thumbnails or artist of their own, so they take the album's widest artwork, title and first artist; a track's album can be a string (album pages), a dict or null (playlists). Unavailable tracks are dropped (`DECISIONS.md`). Playlists are fetched up to `MAX_PLAYLIST_TRACKS` = 5000, YouTube's playlist maximum. `backend/tests/test_ytmusic.py`: 3 new tests.
+- Verified: `uv run pytest` 53 passed. `ruff check` and `ruff format --check` clean. Live: "A Night At The Opera" gave 12 tracks with the album's 544 px artwork; the 79-track playlist `RDCLAK5uy_nFD4lodGvr1kb0xlJOOfEi0tGWI7cQKK0` gave 79 songs in the same order as ytmusicapi's raw list, in 0.67 s.
+- Not done / known issues: no route yet, so ids are not validated yet. A playlist of thousands of tracks takes one page request per 100 tracks. Reviewer subagent approved.
+- Next: B4 `GET /albums/{browse_id}` and `GET /playlists/{playlist_id}` routes with id patterns.
+- Blocked on: nothing.
+
 ## 2026-11-30 · Backend B3: search route (B3 done)
 
 - Done: `backend/app/routers/search.py`: `GET /search?q=&kind=songs|albums|playlists` behind `require_key`. `q` is 1 to 200 characters with at least one non-space and is trimmed; `kind` defaults to `songs`. The response is `{"results": [...]}` in the `Song`, `Album` or `Playlist` shape. Any gateway error is logged and returned as 502 `{"error": "bad_gateway"}`. `backend/app/main.py` builds one `YTMusicGateway(YTMusic())` on `app.state.ytmusic` and includes the router. `backend/tests/test_search.py`: 11 tests with a fake gateway through `dependency_overrides`. `docs/backend-plan.md`: B2 and B3 ticked, with the perf baseline.

@@ -1,5 +1,14 @@
 # Progress
 
+## 2026-11-30 · Backend B5: downloader
+
+- Done: `backend/pyproject.toml`, `backend/uv.lock`: `yt-dlp[default]` 2026.11.23, approved by user. `backend/app/models/downloader.py`: `Downloader.download(video_id, quality)` builds the YouTube URL itself, maps Normal to format 140 (`audio/mp4`) and High to 251 (`audio/webm`), runs yt-dlp with `js_runtimes` node into a temporary folder, reads the one file into memory and deletes the folder. `max_filesize` is 50 MB; yt-dlp skips a bigger file silently, so anything but exactly one file raises `DownloadFailed`. A `BoundedSemaphore` lets 2 downloads run at once and queues the rest. It checks the video id against `^[A-Za-z0-9_-]{11}$` itself, and checks the file size after download, because yt-dlp only enforces `max_filesize` when YouTube sends a length. `backend/tests/test_downloader.py`: 11 tests with a fake fetch.
+- Verified: `uv run pytest` 78 passed. `ruff check` and `ruff format --check` clean. Reviewer subagent approved. Live on the dev PC, `BSTsnWoslP4` (5:55): Normal 5 732 065 bytes starting `ftypisom` in 9.72 s; High 5 954 015 bytes starting with the WebM magic `1A 45 DF A3` in 8.53 s; with the cap patched to 100 000 bytes the download raised `DownloadFailed` and left no file.
+- Timing: the plan's gate (total under 2x the B0 time of 2 to 4 s) fails, and the server isn't the cause. The bare yt-dlp CLI took 8.44 s and 7.79 s for the same song today. `yt-dlp -v` shows `Sleeping 4.00 seconds as required by the site`; extraction took 3.4 to 3.7 s and the transfer 0.35 s. The wait is YouTube's, and skipping it risks refused downloads.
+- Not done / known issues: no route yet. Node must be installed on the server. The whole file is held in memory until sent; the download slot is freed before sending, so peak memory is up to 50 MB per response still in flight. The relaxed timing gate waits on the user (`OPEN-QUESTIONS.md`).
+- Next: B5 `GET /download/{video_id}?quality=` route, with its test.
+- Blocked on: nothing for the route; the timing gate is an open question.
+
 ## 2026-11-30 · Backend B4: album and playlist routes (B4 done)
 
 - Done: `backend/app/routers/collections.py`: `GET /albums/{browse_id}` and `GET /playlists/{playlist_id}` behind `require_key`, returning `{"tracks": [...]}`. Ids are checked by pattern before YouTube is called. `backend/app/routers/upstream.py`: `get_gateway` and `from_youtube` (any gateway error is logged and becomes 502) moved out of `search.py`, which now uses them. `backend/app/main.py` includes the router. `backend/tests/test_collections.py`: 14 tests; `backend/tests/test_search.py` imports `get_gateway` from its new place. `docs/backend-plan.md`: B4 ticked.

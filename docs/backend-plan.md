@@ -1,23 +1,21 @@
 # Backend plan (draft, 2026-11-29)
 
-Goal: a backend the app can call to search YouTube Music, browse the user's YouTube Music library, and download audio-only songs, following the decisions already in `DECISIONS.md` (stateless, no server database, tokens on the phone, yt-dlp streams the file, Normal/High quality, MVC layout, single self-hosted instance).
+Goal: a backend the app can call to search YouTube Music and download audio-only songs, following the decisions already in `DECISIONS.md` (stateless, no server database, one shared access key, yt-dlp streams the file, Normal/High quality, MVC layout, single self-hosted instance).
 
 Today the backend is `create_app()` with `/health` and the API docs turned off (`backend/app/main.py`, `backend/tests/test_health.py`).
 
-This plan covers the backend only. The app's Search screen, download queue and sign-in screens are a separate plan.
+This plan covers the backend only. The app's Search screen, download queue and server settings screen are a separate plan.
 
 ## What changes
 
 | Endpoint | Auth | Purpose |
 | --- | --- | --- |
 | `GET /health` | none | unchanged |
-| `GET /search?q=&kind=songs\|albums\|playlists` | app user | YouTube Music search, never videos |
-| `GET /albums/{browse_id}`, `GET /playlists/{playlist_id}` | app user | track list, for "download the whole playlist" |
-| `GET /download/{video_id}?quality=normal\|high` | app user | streams one audio file |
-| `POST /youtube/link`, `POST /youtube/link/poll`, `POST /youtube/refresh` | app user | device-code link and token refresh (server holds the client secret) |
-| `GET /library/playlists`, `GET /library/songs` | app user + YouTube token | browse the user's own YouTube Music library |
+| `GET /search?q=&kind=songs\|albums\|playlists` | key | YouTube Music search, never videos |
+| `GET /albums/{browse_id}`, `GET /playlists/{playlist_id}` | key | track list, for "download the whole playlist" |
+| `GET /download/{video_id}?quality=normal\|high` | key | streams one audio file |
 
-"App user" means a Google ID token sent as `Authorization: Bearer`, verified on every request, with the email on an allowlist from an environment variable. YouTube tokens travel in a separate header and are never logged or stored.
+"Key" means the server's `API_KEY` sent as `Authorization: Bearer`, compared in constant time on every request. The server owner sets it in the server's environment file; each phone stores it in secure storage. (Google sign-in, the email allowlist and YouTube Music account linking were dropped on 2026-11-30.)
 
 ## PRs in landing order
 
@@ -26,11 +24,10 @@ B0 spike (no merge)
  └─ B1 config + layout
      └─ B2 auth + rate limit
          ├─ B3 search ── B4 album/playlist tracks
-         ├─ B5 download ── B8 deploy
-         └─ B6 YouTube link ── B7 library browse
+         └─ B5 download ── B8 deploy
 ```
 
-B3, B5 and B6 are independent after B2 and touch disjoint files. Review-gated (ask-first areas in `CLAUDE.md`): B2 and B6 (auth), B3 (first public response schema), B8 (release config). Each PR adding a dependency (B2, B3, B5) asks first.
+B3 and B5 are independent after B2 and touch disjoint files. Review-gated (ask-first areas in `CLAUDE.md`): B2 (auth), B3 (first public response schema), B8 (release config). Each PR adding a dependency (B3, B5) asks first.
 
 ## B0 · Spike: prove yt-dlp and ytmusicapi work from the server
 
@@ -56,14 +53,14 @@ Result (2026-11-29, dev PC on the home connection, yt-dlp 2026.11.23): ytmusicap
 
 Done 2026-11-30. The `routers/`, `models/` and `schemas/` folders are created with their first file in B3. Request bodies are capped at 16 KiB.
 
-## B2 · App-user auth and rate limit
+## B2 · Access key and rate limit
 
 - [ ] Depends on: B1
-- [ ] Files: `backend/app/auth.py`, `backend/app/limits.py`, `backend/tests/test_auth.py`, `backend/tests/test_limits.py`, `backend/pyproject.toml` (+ `google-auth`, ask first)
-- [ ] Change: a FastAPI dependency that verifies the Google ID token (signature, `aud` = app client id, expiry) and checks the email allowlist; fails closed. An in-memory per-user rate limiter.
-- [ ] Result: every route except `/health` refuses calls without a valid token
-- [ ] Unit: missing, expired, wrong-audience and non-allowlisted tokens get 401/403; the limiter returns 429 past its limit
-- [ ] Live: a real ID token from the dev build reaches a test route; the same request with the token's last character changed gets 401
+- [ ] Files: `backend/app/config.py`, `backend/app/auth.py`, `backend/app/limits.py`, `backend/tests/test_auth.py`, `backend/tests/test_limits.py`
+- [ ] Change: `API_KEY` (at least 32 characters) is the only setting. A FastAPI dependency compares the bearer key in constant time and fails closed. An in-memory rate limiter per client address (the proxy's forwarded address once B8 trusts the proxy).
+- [ ] Result: every route except `/health` refuses calls without the key
+- [ ] Unit: missing, wrong, prefix, longer, wrong-scheme and non-ASCII keys get 401; the limiter returns 429 past its limit
+- [ ] Live: the key reaches a protected route on a running server; a wrong key gets 401
 - [ ] Perf: n/a
 
 ## B3 · Search
@@ -96,26 +93,6 @@ Done 2026-11-30. The `routers/`, `models/` and `schemas/` folders are created wi
 - [ ] Live: download one song at each quality from the running server and play both files on the phone
 - [ ] Perf: time to first byte and total time for one 4-minute song; the run fails if the total exceeds 2x the B0 spike time
 
-## B6 · Link YouTube Music (device code)
-
-- [ ] Depends on: B2
-- [ ] Files: `backend/app/models/google_oauth.py`, `backend/app/routers/youtube_link.py`, `backend/app/schemas/youtube_link.py`, `backend/tests/test_youtube_link.py`
-- [ ] Change: start the device-code flow, poll it, and refresh tokens with the TV client id and secret. Uses ytmusicapi's own OAuth helpers, so no new dependency. Tokens go back to the phone and are never logged.
-- [ ] Result: the phone shows a code, the user approves it at google.com/device, and the phone stores the tokens in secure storage
-- [ ] Unit: pending, approved, denied and expired codes; refresh failure becomes 401; a log capture shows no token text
-- [ ] Live: link a real account end to end with the dev build
-- [ ] Perf: n/a
-
-## B7 · Library browse
-
-- [ ] Depends on: B6, B3
-- [ ] Files: `backend/app/models/ytmusic.py`, `backend/app/routers/library.py`, `backend/tests/test_library.py`
-- [ ] Change: build a ytmusicapi client per request from the YouTube token header; return the user's playlists and liked songs in the B3 schema. Read only. Nothing is written back to YouTube Music.
-- [ ] Result: the app can browse the user's own library
-- [ ] Unit: a missing or expired YouTube token gets 401; no state is kept between requests
-- [ ] Live: a linked account lists the same playlists as music.youtube.com
-- [ ] Perf: n/a
-
 ## B8 · Deploy
 
 - [ ] Depends on: B5
@@ -127,7 +104,7 @@ Done 2026-11-30. The `routers/`, `models/` and `schemas/` folders are created wi
 
 ## Open decisions
 
-1. Who may use the server: an allowlist of Google accounts, set as `ALLOWED_EMAILS` (comma-separated) in the server's own environment file, never in the repo. Answered by user 2026-11-29.
+1. Who may use the server: anyone the owner gives the shared `API_KEY`, set in the server's own environment file, never in the repo. Answered by user 2026-11-30, replacing the Google account allowlist of 2026-11-29.
 2. Server host: YouTube often blocks data-centre IPs (EC2, Oracle and similar), so the first choice is a home server. Run B0 there first. The user named signing in with the user's Google account as the fallback. That means browser cookies for yt-dlp, not the device-code tokens, so it needs its own decision before any work starts.
 3. iOS: High quality is webm Opus, which iOS's player doesn't play. Accepted by user 2026-11-29 while the app is Android-only.
 

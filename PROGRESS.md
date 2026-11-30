@@ -1,5 +1,17 @@
 # Progress
 
+## 2026-11-30 · Backend B2: shared access key replaces Google sign-in
+
+- Done: the user dropped Google sign-in, the email allowlist and YouTube Music account linking (`DECISIONS.md`, 2026-11-30). A Google ID token check was built first and thrown away before commit.
+  - `backend/app/config.py`: `API_KEY` is the only setting. Missing, blank or shorter than 32 characters stops startup without echoing the value. The key is left out of `repr`.
+  - `backend/app/auth.py`: `require_key` compares the `Authorization: Bearer` key with `hmac.compare_digest` on bytes. Anything else gets 401 with `WWW-Authenticate: Bearer`.
+  - `backend/.env.example`, `backend/tests/conftest.py`, `backend/tests/test_config.py`, `backend/tests/test_auth.py` updated. `google-auth` was added and removed again; `pyproject.toml` and `uv.lock` are unchanged.
+  - `docs/backend-plan.md`: B2 rewritten for the key; B6 and B7 deleted; endpoint table and open decision 1 updated.
+- Verified: `uv run pytest` 21 passed. `ruff check` and `ruff format --check` clean. A mutant that compares only a prefix of the key fails the tests. Live: `API_KEY=short` stops uvicorn with `API_KEY must be at least 32 characters`; a 43-character key starts it and `/health` returns `{"status":"ok"}`.
+- Not done / known issues: no route uses `require_key` yet; B3 adds it. The rate limiter, the other half of B2, is not built.
+- Next: B2 in-memory per-address rate limiter, with its test.
+- Blocked on: nothing.
+
 ## 2026-11-30 · Backend B1: request body cap (B1 done)
 
 - Done: `backend/app/limits.py`: `BodySizeLimit` ASGI middleware caps request bodies at 16 KiB (`MAX_BODY_BYTES`). A declared `Content-Length` over the cap gets 413 before the route runs. A chunked body is counted as the route reads it and stops with 413 past the cap. Both return `{"error": "request_entity_too_large"}`. `backend/app/main.py` adds it. `backend/tests/test_limits.py`: 3 tests. `docs/backend-plan.md`: B1 ticked.

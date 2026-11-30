@@ -1,29 +1,19 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+# 32 characters of a random key is far past guessing range; `secrets.token_urlsafe(32)` gives 43.
+MIN_KEY_LENGTH = 32
+
 
 @dataclass(frozen=True)
 class Settings:
-    google_client_id: str
-    google_tv_client_id: str
-    google_tv_client_secret: str = field(repr=False)
-    allowed_emails: frozenset[str]
-
-
-REQUIRED = ("GOOGLE_CLIENT_ID", "GOOGLE_TV_CLIENT_ID", "GOOGLE_TV_CLIENT_SECRET", "ALLOWED_EMAILS")
+    api_key: str = field(repr=False)
 
 
 def load_settings(env: Mapping[str, str]) -> Settings:
-    values = {name: env.get(name, "").strip() for name in REQUIRED}
-    emails = frozenset(e.strip().lower() for e in values["ALLOWED_EMAILS"].split(",") if e.strip())
-    missing = [name for name, value in values.items() if not value]
-    if not emails and "ALLOWED_EMAILS" not in missing:
-        missing.append("ALLOWED_EMAILS")
-    if missing:
-        raise SystemExit(f"Missing required settings: {', '.join(missing)}")
-    return Settings(
-        google_client_id=values["GOOGLE_CLIENT_ID"],
-        google_tv_client_id=values["GOOGLE_TV_CLIENT_ID"],
-        google_tv_client_secret=values["GOOGLE_TV_CLIENT_SECRET"],
-        allowed_emails=emails,
-    )
+    api_key = env.get("API_KEY", "").strip()
+    if not api_key:
+        raise SystemExit("Missing required setting: API_KEY")
+    if len(api_key) < MIN_KEY_LENGTH:
+        raise SystemExit(f"API_KEY must be at least {MIN_KEY_LENGTH} characters")
+    return Settings(api_key=api_key)

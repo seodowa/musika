@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-12-01 · App side: plan, server settings, search, download queue
+
+- Done: `docs/app-plan.md` (the app plan; decisions in `DECISIONS.md`). A1 `src/models/server-settings.ts`: URL and key in `expo-secure-store` (new dependency), validated before saving. A3 `src/models/musika-api.ts`: search client, error mapping, download request. A2 `src/app/server.tsx`, `src/controllers/server-settings.ts`: Server screen from Profile with Save and Test connection. `src/components/artwork.tsx`: online artwork skips the local thumbnail. A4a `src/app/search.tsx`, `src/controllers/search.ts`: online song search with cancel on new query, back or leaving the tab. A5 migration V5 (`downloads`, `download_prefs`, `recent_searches`) and `src/models/downloads.ts`. B9 `backend/app/routers/download.py`: `Range` resume with `ETag`/`If-Range` and `X-Partial-SHA256` (the phone can't read response headers, so it sends the hash of the bytes it has). `jest/fake-file-system.ts`: shared fake. A6a `src/models/download-files.ts`: a finished download becomes a library song (`.m4a` Normal, `.opus` High), artwork fetched afterwards.
+- Verified: `npm test`, `npx tsc --noEmit`, `npx expo lint`, `uv run pytest`, `ruff` all green at each commit; a reviewer subagent approved each step. Live on the dev PC: a download cut at 2 000 000 bytes resumed with `curl -C -` (`If-Range` and `X-Partial-SHA256`), joined file byte-identical; random bytes with their hash got the full file.
+- Not done / known issues: nothing ran on a phone; `expo-secure-store` needs a new EAS dev build, and the home server needs `git pull` and a restart for B9. `downloads.etag` column is unused. `src/models/artwork-files.ts` doesn't await the thumbnail `move` (pre-existing; a failed move is an unhandled rejection).
+- Next: A6b download worker (`src/controllers/download-worker.ts`, in review), then the queue runner with `expo-network` (Wi-Fi only), then A7 download buttons.
+- Blocked on: nothing.
+
 ## 2026-12-01 · Home server live behind a Cloudflare Tunnel
 
 - Done: `README.md`: the server setup uses a Cloudflare Tunnel (`cloudflared` to `127.0.0.1:8000`) instead of Caddy and port forwarding, and step 1 gives the `uv` install command for `/usr/local/bin`. `backend/deploy/Caddyfile`: removed. `DECISIONS.md`: the tunnel decision (user; the ISP uses CGNAT). `docs/backend-plan.md`: B5 Live and B8 Live ticked.

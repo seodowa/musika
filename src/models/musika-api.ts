@@ -30,10 +30,12 @@ const STATUS_ERRORS: Record<number, ApiError> = {
 
 const authHeaders = (settings: ServerSettings) => ({ Authorization: `Bearer ${settings.key}` });
 
+export const errorForStatus = (status: number): ApiError => STATUS_ERRORS[status] ?? 'server';
+
 function errorFor(response: Response): ApiResult<never> {
   const seconds = Number(response.headers.get('Retry-After'));
   const retryAfterMs = Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, MAX_RETRY_SECONDS) * 1000 : undefined;
-  return { ok: false, error: STATUS_ERRORS[response.status] ?? 'server', retryAfterMs };
+  return { ok: false, error: errorForStatus(response.status), retryAfterMs };
 }
 
 export async function searchSongs(

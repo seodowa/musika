@@ -18,6 +18,10 @@ class FakeFile {
   get size() {
     return fakeFiles.get(this.uri)?.length ?? 0;
   }
+  async digest(algorithm: 'SHA-256') {
+    if (algorithm !== 'SHA-256' || !this.exists) throw new Error(`Can't digest ${this.uri}`);
+    return `fake-sha256-${[...fakeFiles.get(this.uri)!].join('.')}`;
+  }
   async write(data: Uint8Array) {
     fakeFiles.set(this.uri, data);
   }

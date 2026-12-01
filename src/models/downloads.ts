@@ -3,12 +3,14 @@ import type { ApiError, Quality, RemoteSong } from '@/models/musika-api';
 
 export type DownloadState = 'queued' | 'running' | 'paused' | 'failed';
 
+export type DownloadError = ApiError | 'storage';
+
 export type Download = {
   id: number;
   song: RemoteSong;
   quality: Quality;
   state: DownloadState;
-  error: ApiError | null;
+  error: DownloadError | null;
   etag: string | null;
   addedAt: number;
 };
@@ -23,7 +25,7 @@ type DownloadRow = {
   artworkUrl: string | null;
   quality: Quality;
   state: DownloadState;
-  error: ApiError | null;
+  error: DownloadError | null;
   etag: string | null;
   addedAt: number;
 };
@@ -54,4 +56,12 @@ export async function listDownloads(db: Db): Promise<Download[]> {
 
 export async function requeueInterrupted(db: Db) {
   await db.runAsync(`UPDATE downloads SET state = 'queued' WHERE state = 'running'`, []);
+}
+
+export async function setDownloadState(db: Db, id: number, state: DownloadState, error: DownloadError | null = null) {
+  await db.runAsync('UPDATE downloads SET state = ?, error = ? WHERE id = ?', [state, error, id]);
+}
+
+export async function removeDownload(db: Db, id: number) {
+  await db.runAsync('DELETE FROM downloads WHERE id = ?', [id]);
 }

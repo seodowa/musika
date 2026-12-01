@@ -4,6 +4,7 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-12-01
 
+- **A downloaded song is saved to the library first; its online artwork is fetched afterwards without holding up the queue, and only when the server states a size up to 5 MB.** Reason: a stalled image server must not block downloads, and the app avoids timers. Made by: agent, from review.
 - **The phone checks a resumed download with `X-Partial-SHA256`, the SHA-256 of the bytes it already has, sent with `Range`. The server answers `206` only when the first N bytes of its file have that hash, and the whole file otherwise.** Replaces `If-Range` for the app, which stays on the server for other clients. Reason: `expo-file-system` downloads never expose response headers, so the phone can't read the ETag; it can hash its partial file natively with `File.digest`, so no new dependency. Made by: user, on the agent's proposal.
 - **The app keeps the server URL and access key in `expo-secure-store`.** Reason: the key is a secret (`SECURITY.md`). Made by: user.
 - **Downloads keep running when the app is closed to the background but not killed. When the app is killed, they resume on the next launch from the bytes already on the phone.** The queue is saved in SQLite. Reason: `expo-file-system` downloads on Android run inside the app process, and a native DownloadManager module is too big for the gain, since each song takes about 8 to 15 s. Made by: user, on the agent's proposal.

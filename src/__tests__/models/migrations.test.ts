@@ -39,11 +39,14 @@ test('creates the library and queue tables and records the latest version', () =
   expect(tables).toEqual([
     'albums',
     'artists',
+    'download_prefs',
+    'downloads',
     'playlist_songs',
     'playlists',
     'plays',
     'queue_items',
     'queue_state',
+    'recent_searches',
     'scan_paths',
     'songs',
   ]);
@@ -236,4 +239,32 @@ describe('queue', () => {
     expect(() => insert(1, 'twice')).toThrow(/CHECK/);
     expect(() => insert(1, 'all')).not.toThrow();
   });
+});
+
+test('downloads start with Normal quality and Wi-Fi only off', () => {
+  expect(raw.prepare('SELECT quality, wifi_only AS wifiOnly FROM download_prefs').all()).toEqual([
+    { quality: 'normal', wifiOnly: 0 },
+  ]);
+});
+
+test('a download has a known quality and state, once per video', () => {
+  const add = (videoId: string, quality: string, state: string) =>
+    run(
+      `INSERT INTO downloads (yt_video_id, title, quality, state, added_at) VALUES (?, 'Undertow', ?, ?, 1)`,
+      videoId,
+      quality,
+      state,
+    );
+  add('BSTsnWoslP4', 'high', 'queued');
+
+  expect(() => add('BSTsnWoslP4', 'normal', 'queued')).toThrow();
+  expect(() => add('aaaaaaaaaaa', 'lossless', 'queued')).toThrow();
+  expect(() => add('bbbbbbbbbbb', 'normal', 'done')).toThrow();
+  expect(count('downloads')).toBe(1);
+});
+
+test('a recent search is kept once, whatever its case', () => {
+  run(`INSERT INTO recent_searches (query, searched_at) VALUES ('Undertow', 1)`);
+
+  expect(() => run(`INSERT INTO recent_searches (query, searched_at) VALUES ('undertow', 2)`)).toThrow();
 });

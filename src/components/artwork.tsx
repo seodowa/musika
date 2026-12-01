@@ -17,7 +17,7 @@ export function Artwork({ uri, size, radius, round = false }: Props) {
   const frame = { width: size, height: size, borderRadius: round ? size / 2 : radius };
 
   if (uri) {
-    const small = size <= THUMBNAIL_MAX_SIZE && missingThumbnail !== uri;
+    const small = size <= THUMBNAIL_MAX_SIZE && uri.startsWith('file:') && missingThumbnail !== uri;
     return (
       <Image
         testID="artwork-image"

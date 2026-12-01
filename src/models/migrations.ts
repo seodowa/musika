@@ -126,7 +126,37 @@ ALTER TABLE songs ADD COLUMN file_size INTEGER;
 ALTER TABLE songs ADD COLUMN file_modified_at INTEGER;
 `;
 
-export const MIGRATIONS: readonly string[] = [V1_LIBRARY, V2_ALBUMS_BY_TITLE, V3_QUEUE, V4_FILE_STAMPS];
+const V5_DOWNLOADS = `
+CREATE TABLE downloads (
+  id INTEGER PRIMARY KEY,
+  yt_video_id TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  artist TEXT,
+  album TEXT,
+  duration_ms INTEGER,
+  artwork_url TEXT,
+  quality TEXT NOT NULL CHECK (quality IN ('normal', 'high')),
+  state TEXT NOT NULL CHECK (state IN ('queued', 'running', 'paused', 'failed')),
+  error TEXT,
+  etag TEXT,
+  added_at INTEGER NOT NULL
+);
+CREATE INDEX downloads_added ON downloads(added_at, id);
+
+CREATE TABLE download_prefs (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  quality TEXT NOT NULL CHECK (quality IN ('normal', 'high')),
+  wifi_only INTEGER NOT NULL CHECK (wifi_only IN (0, 1))
+);
+INSERT INTO download_prefs (id, quality, wifi_only) VALUES (1, 'normal', 0);
+
+CREATE TABLE recent_searches (
+  query TEXT NOT NULL PRIMARY KEY COLLATE NOCASE,
+  searched_at INTEGER NOT NULL
+);
+`;
+
+export const MIGRATIONS: readonly string[] = [V1_LIBRARY, V2_ALBUMS_BY_TITLE, V3_QUEUE, V4_FILE_STAMPS, V5_DOWNLOADS];
 
 export async function migrate(db: Db, migrations: readonly string[] = MIGRATIONS) {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;', []);

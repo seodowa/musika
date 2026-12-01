@@ -1,5 +1,32 @@
 # Progress
 
+## 2026-12-01 · Automatic backend deploys
+
+- Done: `.github/workflows/deploy-backend.yml` (self-hosted runner labelled `musika-server`; push to `main` touching `backend/`, or by hand), `backend/deploy/musika-deploy` (root-only script: reset `uv.lock`, pull `main`, sync with yt-dlp upgraded, restart), `musika-ytdlp-upgrade.service` shares its lock, README "Automatic deploys" (deploy key for root, runner, sudo rule with no arguments), `DECISIONS.md`.
+- Verified: `sh -n` on the script, YAML parses, `systemd-analyze verify` on the unit clean; two security reviews by a subagent, approved after fixes.
+- Not done / known issues: nothing ran on the server or on GitHub. The updated `musika-ytdlp-upgrade.service` must be copied to the server.
+- Next: user follows README "Automatic deploys", then runs the workflow by hand; then the phone check from the entry below.
+- Blocked on: the user's server setup.
+
+## 2026-12-01 · App side: plan, server settings, search, download queue
+
+- Done: `docs/app-plan.md` (the app plan; decisions in `DECISIONS.md`). A1 `src/models/server-settings.ts`: URL and key in `expo-secure-store` (new dependency), validated before saving. A3 `src/models/musika-api.ts`: search client, error mapping, download request. A2 `src/app/server.tsx`, `src/controllers/server-settings.ts`: Server screen from Profile with Save and Test connection. `src/components/artwork.tsx`: online artwork skips the local thumbnail. A4a `src/app/search.tsx`, `src/controllers/search.ts`: online song search with cancel on new query, back or leaving the tab. A5 migration V5 (`downloads`, `download_prefs`, `recent_searches`) and `src/models/downloads.ts`. B9 `backend/app/routers/download.py`: `Range` resume with `ETag`/`If-Range` and `X-Partial-SHA256` (the phone can't read response headers, so it sends the hash of the bytes it has). `jest/fake-file-system.ts`: shared fake. A6a `src/models/download-files.ts`: a finished download becomes a library song (`.m4a` Normal, `.opus` High), artwork fetched afterwards.
+- Verified: `npm test`, `npx tsc --noEmit`, `npx expo lint`, `uv run pytest`, `ruff` all green at each commit; a reviewer subagent approved each step. Live on the dev PC: a download cut at 2 000 000 bytes resumed with `curl -C -` (`If-Range` and `X-Partial-SHA256`), joined file byte-identical; random bytes with their hash got the full file.
+- Not done / known issues: nothing ran on a phone; `expo-secure-store` and `expo-network` need a new EAS dev build, and the home server needs `git pull` and a restart for B9. `downloads.etag` column is unused. `src/models/artwork-files.ts` doesn't await the thumbnail `move` (pre-existing; a failed move is an unhandled rejection).
+- Also done: A6b `src/controllers/download-worker.ts` (one download, pause, cancel, resume with `X-Partial-SHA256`); A6c `src/controllers/download-queue.tsx` (`DownloadQueueProvider` in `AppTabs`, one at a time, Wi-Fi only with `expo-network`, new dependency); A7 `src/components/download-button.tsx` and download buttons, Download all and saved count on Search.
+- Also done: A8 `src/app/downloads.tsx` with `src/controllers/download-prefs.ts`, `downloads-in-progress.ts`, `downloaded-songs.ts`: Wi-Fi only and quality (saving wakes the queue), In progress with Pause all / Resume all, storage summary, Downloaded with remove. Search results link to it with Manage.
+- Also done: A4b In my library / Online toggle (`searchLibrarySongs`), A4c recent searches (`src/models/recent-searches.ts`), A9 albums and playlists (`searchCollections`, `collectionTracks`, `src/app/collection.tsx`, Songs / Albums / Playlists chips; `src/components/remote-song-list.tsx` shared by Search and the collection screen). Every step in `docs/app-plan.md` is ticked.
+- Next: the phone check: new EAS dev build (`expo-secure-store`, `expo-network`), `git pull` and restart on the server (B9), then on mobile data search, download in both qualities, kill the app mid-download and reopen, and play both in airplane mode.
+- Blocked on: nothing.
+
+## 2026-12-01 · Home server live behind a Cloudflare Tunnel
+
+- Done: `README.md`: the server setup uses a Cloudflare Tunnel (`cloudflared` to `127.0.0.1:8000`) instead of Caddy and port forwarding, and step 1 gives the `uv` install command for `/usr/local/bin`. `backend/deploy/Caddyfile`: removed. `DECISIONS.md`: the tunnel decision (user; the ISP uses CGNAT). `docs/backend-plan.md`: B5 Live and B8 Live ticked.
+- Verified (user, on the home server): `curl /health` gave `{"status":"ok"}` through the tunnel. From a laptop on the phone's mobile hotspot, `/search` with the key returned songs, and `/download/<id>` returned 200 for Normal and High; both files played. `sudo journalctl -u musika-backend` showed the client's public IPv6 address, so the rate limit sees each client's own address through `cloudflared`.
+- Not done / known issues: the rate limit keys on the exact IPv6 address, so a client can rotate addresses inside its `/64` for more requests; accepted for a few personal users. B8 Result waits for the app's server client. Cloudflare terminates TLS, so it can see the key and traffic.
+- Next: plan the app side: server settings screen (URL and key in secure storage), Search screen, and download queue.
+- Blocked on: nothing.
+
 ## 2026-11-30 · Backend B8: deploy files
 
 - Done: `backend/deploy/musika-backend.service`: uvicorn on `127.0.0.1:8000`, one worker, `--proxy-headers --forwarded-allow-ips 127.0.0.1`, no `Server` header, runs as user `musika` with `/etc/musika/backend.env`, Node on `PATH`, yt-dlp cache in `/var/cache/musika`, and systemd sandboxing (`ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `NoNewPrivileges`, empty capability set). `musika-ytdlp-upgrade.service` and `.timer`: weekly `uv sync --no-dev --upgrade-package yt-dlp`, then restart. Both the README's first sync and the upgrade set `UV_PYTHON_INSTALL_DIR=/opt/musika-python`: without it, on a server with no system Python 3.12, uv puts Python in `/root` and the `musika` user can't run the venv (found by the reviewer subagent; the fix was approved on re-review). `backend/deploy/Caddyfile`: TLS by Caddy, 16 KB body cap, proxy to uvicorn. `README.md`: "Backend server" setup steps. `DECISIONS.md`: the relaxed download speed gate (user) and the deploy layout. `OPEN-QUESTIONS.md`: the gate question is answered and removed. `docs/backend-plan.md`: B5 Perf ticked (worst case 1.2x the bare CLI), B8 files ticked.

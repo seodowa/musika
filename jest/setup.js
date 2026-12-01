@@ -4,3 +4,8 @@ jest.mock('react-native-reanimated/src/initializers', () => ({ initializeReanima
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 jest.mock('expo-audio', () => require('./fake-audio').expoAudioMock);
 require('@shopify/flash-list/jestSetup');
+jest.mock('expo-network', () => ({
+  NetworkStateType: { WIFI: 'WIFI', CELLULAR: 'CELLULAR' },
+  getNetworkStateAsync: async () => ({ type: 'WIFI', isConnected: true }),
+  addNetworkStateListener: () => ({ remove: () => {} }),
+}));

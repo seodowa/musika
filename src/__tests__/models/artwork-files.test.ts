@@ -1,5 +1,6 @@
 import { beforeEach, expect, jest, test } from '@jest/globals';
 
+import { createFolder as mockCreate, fakeFiles as mockFiles } from '../../../jest/fake-file-system';
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import { removeUnusedArtwork, saveArtwork, thumbnailFor } from '@/models/artwork-files';
 import { findOrCreateAlbum } from '@/models/albums';
@@ -7,8 +8,6 @@ import { migrate } from '@/models/migrations';
 import { addScanPath } from '@/models/scan-paths';
 import { addSong } from '@/models/songs';
 
-const mockFiles = new Map<string, Uint8Array>();
-const mockCreate = jest.fn();
 const mockResize = jest.fn();
 const mockRender = jest.fn(async () => ({
   saveAsync: async () => {
@@ -35,44 +34,8 @@ jest.mock('expo-image-manipulator', () => ({
   },
 }));
 
-jest.mock('expo-file-system', () => {
-  class MockFile {
-    uri: string;
-    constructor(folder: { uri: string } | string, name?: string) {
-      this.uri = typeof folder === 'string' ? folder : `${folder.uri}${name}`;
-    }
-    get exists() {
-      return mockFiles.has(this.uri);
-    }
-    async write(data: Uint8Array) {
-      mockFiles.set(this.uri, data);
-    }
-    delete() {
-      mockFiles.delete(this.uri);
-    }
-    move(to: { uri: string }) {
-      mockFiles.set(to.uri, mockFiles.get(this.uri)!);
-      mockFiles.delete(this.uri);
-    }
-  }
-  return {
-    Paths: { document: { uri: 'file:///docs/' } },
-    File: MockFile,
-    Directory: class {
-      uri: string;
-      create = mockCreate;
-      constructor(parent: { uri: string }, name: string) {
-        this.uri = `${parent.uri}${name}/`;
-      }
-      get exists() {
-        return [...mockFiles.keys()].some((uri) => uri.startsWith(this.uri));
-      }
-      list() {
-        return [...mockFiles.keys()].filter((uri) => uri.startsWith(this.uri)).map((uri) => new MockFile({ uri: this.uri }, uri.slice(this.uri.length)));
-      }
-    },
-  };
-});
+jest.mock('expo-file-system', () =>
+  jest.requireActual<typeof import('../../../jest/fake-file-system')>('../../../jest/fake-file-system').expoFileSystemMock);
 
 const jpeg = (...bytes: number[]) => ({ format: 'image/jpeg', data: Uint8Array.from(bytes) });
 

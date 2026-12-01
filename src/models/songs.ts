@@ -98,3 +98,28 @@ export async function listSongs(db: Db, sort: LibrarySort): Promise<SongRow[]> {
     [],
   );
 }
+
+export async function downloadedVideoIds(db: Db, videoIds: readonly string[]): Promise<Set<string>> {
+  if (videoIds.length === 0) return new Set();
+  const rows = await db.getAllAsync<{ id: string }>(
+    `SELECT yt_video_id AS id FROM songs WHERE yt_video_id IN (${videoIds.map(() => '?').join(', ')})`,
+    [...videoIds],
+  );
+  return new Set(rows.map((row) => row.id));
+}
+
+const LIBRARY_SEARCH_LIMIT = 100;
+const likePattern = (text: string) => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+export async function searchLibrarySongs(db: Db, query: string): Promise<SongRow[]> {
+  const text = query.trim();
+  if (!text) return [];
+  const pattern = likePattern(text);
+  return db.getAllAsync<SongRow>(
+    `${SONG_ROWS}
+     WHERE s.title LIKE ? ESCAPE '\\' OR a.name LIKE ? ESCAPE '\\' OR al.title LIKE ? ESCAPE '\\'
+     ORDER BY s.title_key, s.id
+     LIMIT ${LIBRARY_SEARCH_LIMIT}`,
+    [pattern, pattern, pattern],
+  );
+}

@@ -82,9 +82,12 @@ Each step is one component plus its test. Review-gated: A1 (secrets storage, new
 
 ## A4 · Search screen and song results
 
-- [ ] Files: `src/app/search.tsx`, a results view, test
-- [ ] Design: `D-Search` (field, "In my library" / "Online" toggle, Recent with "Clear all" and remove) and `D-Results` (back, query pill, chips, song rows). No Browse tiles, no artist card; only the Songs chip until A9.
-- [ ] Change: each new query and leaving the screen abort the search in flight (no timer, so a server that never answers is cut off this way). "In my library" searches the local `songs` table. "Online" calls the server. Recent searches are stored locally (A5 table; until then, in memory). States: no server set (link to settings), offline, loading, empty, error. Songs already in the library show as downloaded.
+Design: `D-Search` (field, "In my library" / "Online" toggle, Recent with "Clear all" and remove) and `D-Results` (back, query, chips, song rows). No Browse tiles, no artist card; only the Songs chip until A9.
+
+- [x] A4a, online songs: `src/app/search.tsx`, `src/controllers/search.ts`, test. Search on submit; each new query, Back to search and leaving the screen abort the search in flight (no timer). States: hint, loading, results with count announced, nothing found, no server (button to settings), error with Try again. Results reuse `LibraryRow`; the back button sits beside the field instead of the design's query pill.
+- [ ] A4b, "In my library" / "Online" toggle: "In my library" searches the local `songs` table.
+- [ ] A4c, Recent searches with "Clear all" and remove, stored in the A5 table.
+- [ ] Songs already in the library show as downloaded (with A7's row button).
 
 ## A5 · Downloads tables
 

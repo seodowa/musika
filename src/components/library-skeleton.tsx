@@ -2,11 +2,11 @@ import { StyleSheet, View } from 'react-native';
 
 import { Palette, Radius, Space } from '@/constants/design';
 
-type Props = { rows?: number };
+type Props = { rows?: number; label?: string };
 
-export function LibrarySkeleton({ rows = 6 }: Props) {
+export function LibrarySkeleton({ rows = 6, label = 'Loading your library' }: Props) {
   return (
-    <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading your library" style={styles.list}>
+    <View accessible accessibilityRole="progressbar" accessibilityLabel={label} style={styles.list}>
       {Array.from({ length: rows }, (_, i) => (
         <View key={i} testID="skeleton-row" style={styles.row}>
           <View style={styles.art} />

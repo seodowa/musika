@@ -3,8 +3,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { Touchable } from '@/components/touchable';
 import { MinTouchTarget, Palette, Radius } from '@/constants/design';
-
-export type DownloadButtonState = 'idle' | 'waiting' | 'paused' | 'failed' | 'done';
+import type { DownloadButtonState } from '@/controllers/search';
 
 type Props = {
   title: string;

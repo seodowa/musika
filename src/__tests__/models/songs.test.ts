@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test } from '@jest/globals';
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import type { Db } from '@/models/db';
 import { migrate } from '@/models/migrations';
-import { addSong, listSongs } from '@/models/songs';
+import { addSong, downloadedVideoIds, listSongs } from '@/models/songs';
 import { sortKey, type LibrarySort } from '@/models/sort-key';
 
 let db: Db;
@@ -136,4 +136,11 @@ describe('listSongs', () => {
 
     expect(await titles('recentlyAdded')).toEqual(['Newest', 'Middle', 'Old']);
   });
+});
+
+test('tells which YouTube videos are already in the library', async () => {
+  await addSong(db, { source: 'youtube', ytVideoId: 'aaaaaaaaaaa', quality: 'normal', title: 'A', fileUri: 'file:///a.m4a' });
+
+  expect(await downloadedVideoIds(db, ['aaaaaaaaaaa', 'bbbbbbbbbbb'])).toEqual(new Set(['aaaaaaaaaaa']));
+  expect(await downloadedVideoIds(db, [])).toEqual(new Set());
 });

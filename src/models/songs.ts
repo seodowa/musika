@@ -98,3 +98,12 @@ export async function listSongs(db: Db, sort: LibrarySort): Promise<SongRow[]> {
     [],
   );
 }
+
+export async function downloadedVideoIds(db: Db, videoIds: readonly string[]): Promise<Set<string>> {
+  if (videoIds.length === 0) return new Set();
+  const rows = await db.getAllAsync<{ id: string }>(
+    `SELECT yt_video_id AS id FROM songs WHERE yt_video_id IN (${videoIds.map(() => '?').join(', ')})`,
+    [...videoIds],
+  );
+  return new Set(rows.map((row) => row.id));
+}

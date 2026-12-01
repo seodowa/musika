@@ -9,6 +9,7 @@ import SearchScreen from '@/app/search';
 import AppTabs from '@/components/app-tabs';
 import type { Db } from '@/models/db';
 import { migrate } from '@/models/migrations';
+import { addSong } from '@/models/songs';
 
 let mockDb: Db;
 const mockStored = new Map<string, string>();
@@ -19,6 +20,14 @@ jest.mock('expo-secure-store', () => ({
   getItemAsync: async (key: string) => mockStored.get(key) ?? null,
   setItemAsync: async (key: string, value: string) => {
     mockStored.set(key, value);
+  },
+}));
+
+const mockStarted: string[] = [];
+jest.mock('@/controllers/download-worker', () => ({
+  startDownload: (_db: unknown, download: { song: { videoId: string } }) => {
+    mockStarted.push(download.song.videoId);
+    return { done: new Promise(() => {}), pause: () => {}, cancel: () => {} };
   },
 }));
 
@@ -39,6 +48,7 @@ beforeEach(async () => {
   await migrate(mockDb);
   mockStored.clear();
   mockStored.set('musika.server', JSON.stringify(SERVER));
+  mockStarted.length = 0;
 });
 
 afterEach(() => {
@@ -179,4 +189,42 @@ test('Back to search clears the results and the query', async () => {
   expect(screen.queryByLabelText('Bohemian Rhapsody, Queen · 5:55')).toBeNull();
   expect(screen.getByLabelText('Search songs').props.value).toBe('');
   expect(screen.getByText('Search YouTube Music for songs to download.')).toBeTruthy();
+});
+
+const OTHER = { ...SONG, video_id: 'aaaaaaaaaa1', title: 'Somebody to Love' };
+
+test('a result can be downloaded, then shows its progress', async () => {
+  jest.spyOn(globalThis, 'fetch').mockResolvedValue(json({ results: [SONG] }));
+  const { user } = await openSearch();
+  await submit(user, 'queen');
+
+  await user.press(await screen.findByRole('button', { name: 'Download Bohemian Rhapsody' }));
+
+  expect(await screen.findByRole('button', { name: 'Cancel download of Bohemian Rhapsody, 0%' })).toBeTruthy();
+  expect(mockStarted).toEqual(['BSTsnWoslP4']);
+});
+
+test('a song already in the library shows as downloaded', async () => {
+  await addSong(mockDb, { source: 'youtube', ytVideoId: 'BSTsnWoslP4', quality: 'normal', title: 'Bohemian Rhapsody', fileUri: 'file:///a.m4a' });
+  jest.spyOn(globalThis, 'fetch').mockResolvedValue(json({ results: [SONG, OTHER] }));
+  const { user } = await openSearch();
+  await submit(user, 'queen');
+
+  expect(await screen.findByLabelText('Bohemian Rhapsody is downloaded')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Download Somebody to Love' })).toBeTruthy();
+  expect(screen.getByText('1 of 2 saved for offline play')).toBeTruthy();
+});
+
+test('Download all queues every song not yet downloaded', async () => {
+  await addSong(mockDb, { source: 'youtube', ytVideoId: 'BSTsnWoslP4', quality: 'normal', title: 'Bohemian Rhapsody', fileUri: 'file:///a.m4a' });
+  jest.spyOn(globalThis, 'fetch').mockResolvedValue(json({ results: [SONG, OTHER] }));
+  const { user } = await openSearch();
+  await submit(user, 'queen');
+  await screen.findByLabelText('Bohemian Rhapsody is downloaded');
+
+  await user.press(screen.getByRole('button', { name: 'Download all' }));
+
+  expect(await screen.findByText('Downloading 1 song for offline play')).toBeTruthy();
+  expect(mockStarted).toEqual(['aaaaaaaaaa1']);
+  expect(screen.queryByRole('button', { name: 'Download all' })).toBeNull();
 });

@@ -117,7 +117,9 @@ Follow-up (2026-12-01): `expo-file-system` never shows the phone the response he
 
 ## A7 · Download buttons on results
 
-- [ ] Design: `D-Results` row button: download icon, progress ring with stop (cancel), check (downloaded). "Download all" and the "Downloading N songs… Manage" line.
+- [x] Design: `D-Results` row button: download icon, progress ring with stop (cancel), check (downloaded). "Download all" and the "Downloading N songs… Manage" line.
+
+Done 2026-12-01: `src/components/download-button.tsx` and `useResultDownloads` in `src/controllers/search.ts`. The check is not a button yet: removing a download is A8. "Manage" waits for the A8 Downloads screen.
 
 ## A8 · Downloads screen
 

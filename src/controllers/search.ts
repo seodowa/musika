@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useDownloadQueue } from '@/controllers/download-queue';
 import { apiErrorMessage } from '@/controllers/server-settings';
 import { searchSongs, type RemoteSong } from '@/models/musika-api';
 import { loadServerSettings } from '@/models/server-settings';
+import { downloadedVideoIds } from '@/models/songs';
 
 export type OnlineSearch =
   | { status: 'idle' }
@@ -59,4 +62,64 @@ export function useOnlineSearch() {
   }, [cancel]);
 
   return { state, search, clear, stop };
+}
+
+export type DownloadButtonState = 'idle' | 'waiting' | 'paused' | 'failed' | 'done';
+
+export function useResultDownloads(songs: readonly RemoteSong[]) {
+  const db = useSQLiteContext();
+  const { downloads, progress, enqueue, cancel, resume } = useDownloadQueue();
+  const [inLibrary, setInLibrary] = useState<ReadonlySet<string>>(new Set());
+  const videoIds = songs.map((song) => song.videoId).join(' ');
+
+  useEffect(() => {
+    let current = true;
+    downloadedVideoIds(db, videoIds ? videoIds.split(' ') : []).then(
+      (ids) => current && setInLibrary(ids),
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [db, videoIds, downloads]);
+
+  const queued = useMemo(() => new Map(downloads.map((download) => [download.song.videoId, download])), [downloads]);
+
+  const stateOf = useCallback(
+    (song: RemoteSong): { state: DownloadButtonState; progress: number } => {
+      if (inLibrary.has(song.videoId)) return { state: 'done', progress: 1 };
+      const download = queued.get(song.videoId);
+      if (!download) return { state: 'idle', progress: 0 };
+      if (download.state === 'paused' || download.state === 'failed') return { state: download.state, progress: 0 };
+      return { state: 'waiting', progress: progress[download.id] ?? 0 };
+    },
+    [inLibrary, queued, progress],
+  );
+
+  const press = useCallback(
+    (song: RemoteSong) => {
+      const download = queued.get(song.videoId);
+      const action = !download
+        ? enqueue(song)
+        : download.state === 'paused' || download.state === 'failed'
+          ? resume(download.id)
+          : cancel(download.id);
+      action.catch(() => {});
+    },
+    [queued, enqueue, resume, cancel],
+  );
+
+  const states = songs.map((song) => stateOf(song).state);
+  const idle = songs.filter((_, index) => states[index] === 'idle');
+  const downloadAll = async () => {
+    for (const song of idle) await enqueue(song);
+  };
+
+  return {
+    stateOf,
+    press,
+    downloadAll: idle.length > 0 ? downloadAll : null,
+    downloading: states.filter((state) => state === 'waiting').length,
+    saved: states.filter((state) => state === 'done').length,
+  };
 }

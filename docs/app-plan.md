@@ -91,8 +91,8 @@ Design: `D-Search` (field, "In my library" / "Online" toggle, Recent with "Clear
 
 ## A5 · Downloads tables
 
-- [ ] Files: `src/models/migrations.ts` (V5), `src/models/downloads.ts`, test
-- [ ] Change: `downloads` table (`yt_video_id UNIQUE`), one-row `download_prefs` (quality, wifi only), `recent_searches`. `enqueue` skips songs already downloaded or queued. On launch, `running` rows go back to `queued`.
+- [x] Files: `src/models/migrations.ts` (V5), `src/models/downloads.ts`, test
+- [x] Change: `downloads` table (`yt_video_id UNIQUE`), one-row `download_prefs` (quality, wifi only; Normal and off to start), `recent_searches` (case-insensitive). `enqueueDownload` skips songs already downloaded or queued. On launch, `requeueInterrupted` puts `running` rows back to `queued`. `downloads.error` has no CHECK yet: A6 may add errors beyond `ApiError`, such as a full disk.
 
 ## B9 · Backend: resumable downloads
 

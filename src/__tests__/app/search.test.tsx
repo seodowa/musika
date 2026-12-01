@@ -66,6 +66,7 @@ async function openSearch() {
     profile: () => null,
     server: () => null,
     downloads: () => null,
+    collection: () => null,
   });
   await user.press(screen.getByRole('tab', { name: 'Search' }));
   return { user, router };
@@ -340,4 +341,57 @@ test('recent searches show in the library scope too, inside the scrolling list',
 
   expect(await screen.findByRole('button', { name: 'Search for harbor lights again' })).toBeTruthy();
   expect(within(screen.getByTestId('library-results')).getByText('Recent')).toBeTruthy();
+});
+
+test('Albums shows album results, and one opens its tracks', async () => {
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+    String(url).includes('kind=albums')
+      ? json({ results: [{ browse_id: 'MPREb_abc123', title: 'A Night At The Opera', artist: 'Queen', year: '1975', artwork_url: null }] })
+      : json({ results: [SONG] }),
+  );
+  const { user, router } = await openSearch();
+  await submit(user, 'queen');
+  await screen.findByLabelText('Bohemian Rhapsody, Queen · 5:55');
+
+  await user.press(screen.getByRole('radio', { name: 'Albums' }));
+  await user.press(await screen.findByRole('button', { name: 'A Night At The Opera, Queen · 1975' }));
+
+  expect(fetchMock.mock.calls[1][0]).toBe('https://music.example.com/search?q=queen&kind=albums');
+  expect(router.getPathname()).toBe('/collection');
+  expect(router.getSearchParams()).toEqual({ kind: 'album', id: 'MPREb_abc123', title: 'A Night At The Opera' });
+});
+
+test('Playlists says when none are found', async () => {
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+    String(url).includes('kind=playlists') ? json({ results: [] }) : json({ results: [SONG] }),
+  );
+  const { user } = await openSearch();
+  await submit(user, 'zzz');
+  await screen.findByLabelText('Bohemian Rhapsody, Queen · 5:55');
+
+  await user.press(screen.getByRole('radio', { name: 'Playlists' }));
+
+  expect(await screen.findByText('No playlists found for “zzz”.')).toBeTruthy();
+});
+
+test('the chosen kind stays for retries and new searches, and Back still shows recent searches', async () => {
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+    String(url).includes('kind=albums')
+      ? json({ results: [{ browse_id: 'MPREb_abc123', title: 'A Night At The Opera', artist: 'Queen', year: null, artwork_url: null }] })
+      : json({ results: [SONG] }),
+  );
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  const { user } = await openSearch();
+  await submit(user, 'queen');
+  await screen.findByLabelText('Bohemian Rhapsody, Queen · 5:55');
+  await user.press(screen.getByRole('radio', { name: 'Albums' }));
+  await screen.findByRole('button', { name: 'A Night At The Opera, Queen' });
+  expect(announce).toHaveBeenLastCalledWith('1 album found.');
+
+  await user.press(screen.getByRole('button', { name: 'Back to search' }));
+  expect(await screen.findByRole('button', { name: 'Search for queen again' })).toBeTruthy();
+  await submit(user, 'opera');
+
+  await screen.findByRole('button', { name: 'A Night At The Opera, Queen' });
+  expect(fetchMock.mock.calls.at(-1)?.[0]).toBe('https://music.example.com/search?q=opera&kind=albums');
 });

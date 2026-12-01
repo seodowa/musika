@@ -3,7 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useDownloadQueue } from '@/controllers/download-queue';
 import { apiErrorMessage } from '@/controllers/server-settings';
-import { collectionTracks, searchSongs, type CollectionKind, type RemoteSong } from '@/models/musika-api';
+import {
+  collectionTracks,
+  searchCollections,
+  searchSongs,
+  type CollectionKind,
+  type RemoteCollection,
+  type RemoteSong,
+} from '@/models/musika-api';
 import { addRecentSearch, clearRecentSearches, listRecentSearches, removeRecentSearch } from '@/models/recent-searches';
 import { loadServerSettings } from '@/models/server-settings';
 import { downloadedVideoIds, searchLibrarySongs, type SongRow } from '@/models/songs';
@@ -12,8 +19,10 @@ export type OnlineSearch =
   | { status: 'idle' }
   | { status: 'noServer' }
   | { status: 'loading'; query: string }
-  | { status: 'done'; query: string; songs: RemoteSong[] }
+  | { status: 'done'; query: string; songs: RemoteSong[]; collections: RemoteCollection[] }
   | { status: 'failed'; query: string; message: string };
+
+export type OnlineKind = 'songs' | CollectionKind;
 
 export function useOnlineSearch() {
   const [state, setState] = useState<OnlineSearch>({ status: 'idle' });
@@ -27,7 +36,7 @@ export function useOnlineSearch() {
   useEffect(() => cancel, [cancel]);
 
   const search = useCallback(
-    async (text: string) => {
+    async (text: string, kind: OnlineKind = 'songs') => {
       cancel();
       const query = text.trim();
       if (!query) return setState({ status: 'idle' });
@@ -38,11 +47,16 @@ export function useOnlineSearch() {
         const settings = await loadServerSettings();
         if (controller.signal.aborted) return;
         if (!settings) return setState({ status: 'noServer' });
-        const result = await searchSongs(settings, query, controller.signal);
+        const result =
+          kind === 'songs'
+            ? await searchSongs(settings, query, controller.signal).then((r) => (r.ok ? { ...r, value: { songs: r.value, collections: [] } } : r))
+            : await searchCollections(settings, query, kind, controller.signal).then((r) =>
+                r.ok ? { ...r, value: { songs: [], collections: r.value } } : r,
+              );
         if (controller.signal.aborted) return;
         setState(
           result.ok
-            ? { status: 'done', query, songs: result.value }
+            ? { status: 'done', query, ...result.value }
             : { status: 'failed', query, message: apiErrorMessage(result.error) },
         );
       } catch {

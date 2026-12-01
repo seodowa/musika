@@ -12,14 +12,59 @@ import { SCREEN_GUTTER, Screen, useBottomBarSpace } from '@/components/screen';
 import { formatTime } from '@/components/seek-bar';
 import { Touchable } from '@/components/touchable';
 import { usePlayer } from '@/controllers/player';
-import { useLibrarySearch, useOnlineSearch, useRecentSearches, type OnlineSearch } from '@/controllers/search';
+import { useLibrarySearch, useOnlineSearch, useRecentSearches, type OnlineKind, type OnlineSearch } from '@/controllers/search';
 import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
-import type { RemoteSong } from '@/models/musika-api';
+import type { RemoteCollection, RemoteSong } from '@/models/musika-api';
 import type { SongRow } from '@/models/songs';
 
 const NO_SONGS: RemoteSong[] = [];
 const SCOPES = ['In my library', 'Online'] as const;
 type Scope = (typeof SCOPES)[number];
+const KINDS = { Songs: 'songs', Albums: 'album', Playlists: 'playlist' } as const satisfies Record<string, OnlineKind>;
+type KindLabel = keyof typeof KINDS;
+const KIND_LABELS = Object.keys(KINDS) as KindLabel[];
+const NO_COLLECTIONS: RemoteCollection[] = [];
+
+function CollectionResults({
+  collections,
+  heading,
+  empty,
+  bottom,
+}: {
+  collections: RemoteCollection[];
+  heading: string;
+  empty: ReactElement;
+  bottom: number;
+}) {
+  return (
+    <FlashList
+      testID="collection-results"
+      data={collections}
+      keyExtractor={(collection) => collection.id}
+      renderItem={({ item }) => (
+        <LibraryRow
+          title={item.title}
+          subtitle={item.subtitle ?? (item.kind === 'album' ? 'Album' : 'Playlist')}
+          artworkPath={item.artworkUrl}
+          onPress={() =>
+            router.push({ pathname: '/collection', params: { kind: item.kind, id: item.id, title: item.title } })
+          }
+        />
+      )}
+      ListHeaderComponent={
+        collections.length > 0 ? (
+          <Text accessibilityRole="header" style={[styles.heading, styles.header]}>
+            {heading}
+          </Text>
+        ) : null
+      }
+      ListEmptyComponent={empty}
+      showsVerticalScrollIndicator={false}
+      style={styles.list}
+      contentContainerStyle={[styles.listContent, { paddingBottom: Space.xl + bottom }]}
+    />
+  );
+}
 
 const librarySubtitle = (song: SongRow) =>
   [song.artistName, song.durationMs === null ? null : formatTime(song.durationMs / 1000)].filter(Boolean).join(' · ');
@@ -115,9 +160,14 @@ function LibraryResults({
   );
 }
 
-function announcement(state: OnlineSearch) {
+const ONE: Record<KindLabel, string> = { Songs: 'song', Albums: 'album', Playlists: 'playlist' };
+
+function announcement(state: OnlineSearch, kind: KindLabel) {
   if (state.status === 'loading') return 'Searching…';
-  if (state.status === 'done') return state.songs.length === 1 ? '1 song found.' : `${state.songs.length} songs found.`;
+  if (state.status === 'done') {
+    const count = state.songs.length + state.collections.length;
+    return `${count} ${count === 1 ? ONE[kind] : kind.toLowerCase()} found.`;
+  }
   if (state.status === 'failed') return `Search didn’t work. ${state.message}`;
   if (state.status === 'noServer') return 'No server set up.';
   return '';
@@ -126,13 +176,19 @@ function announcement(state: OnlineSearch) {
 export default function SearchScreen() {
   const [text, setText] = useState('');
   const [scope, setScope] = useState<Scope>('Online');
+  const [kindLabel, setKindLabel] = useState<KindLabel>('Songs');
   const { state, search, clear, stop } = useOnlineSearch();
   const { result: libraryResult, search: searchLibrary, clear: clearLibrary, refresh: refreshLibrary } = useLibrarySearch();
   const bottomBars = useBottomBarSpace();
   const showingResults = scope === 'Online' ? state.status !== 'idle' : libraryResult !== null;
   const recentSearches = useRecentSearches();
-  const submit = (query: string, inScope: Scope = scope) =>
-    inScope === 'Online' ? search(query) : searchLibrary(query).catch(() => {});
+  const submit = (query: string, inScope: Scope = scope, inKind: KindLabel = kindLabel) =>
+    inScope === 'Online' ? search(query, KINDS[inKind]) : searchLibrary(query).catch(() => {});
+  const chooseKind = (next: KindLabel) => {
+    setKindLabel(next);
+    submit(text, 'Online', next);
+  };
+  const collections = state.status === 'done' ? state.collections : NO_COLLECTIONS;
   const submitNew = (query: string) => {
     recentSearches.add(query);
     submit(query);
@@ -165,7 +221,7 @@ export default function SearchScreen() {
 
   const spoken =
     scope === 'Online'
-      ? announcement(state)
+      ? announcement(state, kindLabel)
       : libraryResult
         ? `${libraryResult.songs.length === 1 ? '1 song' : `${libraryResult.songs.length} songs`} found in your library for “${libraryResult.query}”.`
         : '';
@@ -217,23 +273,37 @@ export default function SearchScreen() {
       <View style={styles.scopes}>
         <FilterChips label="Search in" options={SCOPES} selected={scope} onSelect={chooseScope} />
       </View>
+      {scope === 'Online' && showingResults && (
+        <View style={styles.kinds}>
+          <FilterChips label="Show" options={KIND_LABELS} selected={kindLabel} onSelect={chooseKind} />
+        </View>
+      )}
       {scope === 'In my library' ? (
         <LibraryResults result={libraryResult} bottom={bottomBars} recent={recent} />
+      ) : (
+      showingResults && kindLabel !== 'Songs' ? (
+        <CollectionResults
+          collections={collections}
+          heading={kindLabel}
+          empty={<SearchMessage state={state} onRetry={(query) => search(query, KINDS[kindLabel])} noun={kindLabel.toLowerCase()} />}
+          bottom={bottomBars}
+        />
       ) : (
       <RemoteSongList
         testID="search-results"
         songs={songs}
         heading="Songs"
         leading={showingResults ? null : recent}
-        empty={<SearchMessage state={state} onRetry={search} />}
+        empty={<SearchMessage state={state} onRetry={(query) => search(query, 'songs')} noun="songs" />}
         bottom={bottomBars}
       />
+      )
       )}
     </Screen>
   );
 }
 
-function SearchMessage({ state, onRetry }: { state: OnlineSearch; onRetry: (query: string) => void }) {
+function SearchMessage({ state, onRetry, noun }: { state: OnlineSearch; onRetry: (query: string) => void; noun: string }) {
   switch (state.status) {
     case 'idle':
       return <Text style={styles.hint}>Search YouTube Music for songs to download.</Text>;
@@ -260,7 +330,11 @@ function SearchMessage({ state, onRetry }: { state: OnlineSearch; onRetry: (quer
         </View>
       );
     case 'done':
-      return <Text style={styles.hint}>No songs found for “{state.query}”.</Text>;
+      return (
+        <Text style={styles.hint}>
+          No {noun} found for “{state.query}”.
+        </Text>
+      );
   }
 }
 
@@ -286,6 +360,7 @@ const styles = StyleSheet.create({
   },
   input: { ...Type.body, flex: 1, minWidth: 0, minHeight: MinTouchTarget, color: Palette.text },
   scopes: { marginTop: Space.md },
+  kinds: { marginTop: Space.sm },
   recent: { marginBottom: Space.lg },
   recentClear: { ...Type.meta, color: Palette.textMuted },
   recentRow: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, minHeight: 52 },

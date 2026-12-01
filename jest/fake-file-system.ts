@@ -52,7 +52,7 @@ class FakeDirectory {
 }
 
 export const expoFileSystemMock = {
-  Paths: { document: { uri: 'file:///docs/' } },
+  Paths: { document: { uri: 'file:///docs/' }, availableDiskSpace: 8_200_000_000 },
   File: FakeFile,
   Directory: FakeDirectory,
 };

@@ -4,9 +4,17 @@ import { File } from 'expo-file-system';
 import { fakeFiles as mockFiles } from '../../../jest/fake-file-system';
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import type { Db } from '@/models/db';
-import { addOnlineArtwork, partialFile, saveDownloadedSong } from '@/models/download-files';
+import {
+  addOnlineArtwork,
+  listDownloadedSongs,
+  partialFile,
+  removeDownloadedSong,
+  saveDownloadedSong,
+} from '@/models/download-files';
 import { enqueueDownload, listDownloads, type Download } from '@/models/downloads';
 import { migrate } from '@/models/migrations';
+import { addScanPath } from '@/models/scan-paths';
+import { addSong } from '@/models/songs';
 import type { RemoteSong } from '@/models/musika-api';
 
 jest.mock('expo-file-system', () =>
@@ -153,4 +161,40 @@ describe('online artwork', () => {
 test('the partial file lives in the downloads folder', () => {
   expect(partialFile('BSTsnWoslP4')).toBeInstanceOf(File);
   expect(partialFile('BSTsnWoslP4').uri).toBe('file:///docs/downloads/BSTsnWoslP4.part');
+});
+
+describe('downloaded songs', () => {
+  test('are listed newest first with their size; local songs are not', async () => {
+    const first = await saveDownloadedSong(db, await queued(SONG, 'normal'), downloaded(SONG.videoId), 1);
+    const other = { ...SONG, videoId: 'aaaaaaaaaa1', title: 'Somebody to Love', artist: null };
+    const second = await saveDownloadedSong(db, await queued(other, 'high'), downloaded(other.videoId), 2);
+    const folder = await addScanPath(db, 'content://music', 1);
+    await addSong(db, { source: 'local', title: 'Mine', fileUri: 'content://music/mine.mp3', scanPathId: folder });
+
+    expect(await listDownloadedSongs(db)).toEqual([
+      { id: second, title: 'Somebody to Love', artist: null, artworkPath: null, bytes: 3 },
+      { id: first, title: 'Bohemian Rhapsody', artist: 'Queen', artworkPath: null, bytes: 3 },
+    ]);
+  });
+
+  test('removing one deletes its file, its row and its now-empty artist and album', async () => {
+    const id = await saveDownloadedSong(db, await queued(SONG, 'normal'), downloaded(SONG.videoId));
+
+    await removeDownloadedSong(db, id);
+
+    expect(await listDownloadedSongs(db)).toEqual([]);
+    expect(mockFiles.has('file:///docs/downloads/BSTsnWoslP4.m4a')).toBe(false);
+    expect(await db.getAllAsync('SELECT * FROM artists', [])).toEqual([]);
+    expect(await db.getAllAsync('SELECT * FROM albums', [])).toEqual([]);
+  });
+
+  test('removing a missing or local song changes nothing', async () => {
+    const folder = await addScanPath(db, 'content://music', 1);
+    const local = await addSong(db, { source: 'local', title: 'Mine', fileUri: 'content://music/mine.mp3', scanPathId: folder });
+
+    await removeDownloadedSong(db, 999);
+    await removeDownloadedSong(db, local);
+
+    expect(await db.getAllAsync('SELECT title FROM songs', [])).toEqual([{ title: 'Mine' }]);
+  });
 });

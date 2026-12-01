@@ -8,10 +8,16 @@ import AppTabs from '@/components/app-tabs';
 import type { Db } from '@/models/db';
 import { enqueueDownload, loadDownloadPrefs, saveDownloadPrefs } from '@/models/downloads';
 import { migrate } from '@/models/migrations';
+import { addSong } from '@/models/songs';
+import { findOrCreateArtist } from '@/models/artists';
+import { Alert } from 'react-native';
 
 let mockDb: Db;
 
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
+jest.mock('expo-file-system', () =>
+  jest.requireActual<typeof import('../../../jest/fake-file-system')>('../../../jest/fake-file-system').expoFileSystemMock,
+);
 const mockStarted: string[] = [];
 const mockPaused: string[] = [];
 let mockProgress: (fraction: number) => void = () => {};
@@ -126,4 +132,41 @@ test('shows no In progress section when nothing is downloading', async () => {
   await openDownloads();
 
   expect(screen.queryByText('In progress')).toBeNull();
+});
+
+async function addDownloaded(title: string, videoId: string, size: number) {
+  const artistId = await findOrCreateArtist(mockDb, 'Harbor Lights');
+  return addSong(mockDb, {
+    source: 'youtube',
+    ytVideoId: videoId,
+    quality: 'normal',
+    title,
+    artistId,
+    fileUri: `file:///docs/downloads/${videoId}.m4a`,
+    stamp: { size, modifiedAt: 1 },
+  });
+}
+
+test('shows how many songs are downloaded, their size and the free space', async () => {
+  await addDownloaded('Undertow', 'aaaaaaaaaaa', 7_600_000);
+  await addDownloaded('Breakwater', 'bbbbbbbbbbb', 8_400_000);
+  await openDownloads();
+
+  expect(await screen.findByText('2 songs · 16.0 MB')).toBeTruthy();
+  expect(screen.getByText('8.2 GB free')).toBeTruthy();
+  expect(screen.getByLabelText('Undertow, Harbor Lights · 7.6 MB')).toBeTruthy();
+});
+
+test('removing a download asks first, then deletes it', async () => {
+  await addDownloaded('Undertow', 'aaaaaaaaaaa', 7_600_000);
+  const alert = jest.spyOn(Alert, 'alert');
+  const { user } = await openDownloads();
+
+  await user.press(await screen.findByRole('button', { name: 'Remove download of Undertow' }));
+  const buttons = alert.mock.calls[0][2] as { text: string; onPress?: () => void }[];
+  await act(async () => buttons.find((button) => button.text === 'Remove')?.onPress?.());
+
+  await waitFor(() => expect(screen.queryByLabelText(/^Undertow,/)).toBeNull());
+  expect(await mockDb.getAllAsync('SELECT * FROM songs', [])).toEqual([]);
+  expect(screen.getByText('0 songs · 0.0 MB')).toBeTruthy();
 });

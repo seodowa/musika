@@ -1,6 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
-import { findOrCreateAlbum } from '@/models/albums';
+import { findOrCreateAlbum, removeEmptyAlbumsAndArtists } from '@/models/albums';
 import { findOrCreateArtist } from '@/models/artists';
 import { saveArtwork } from '@/models/artwork-files';
 import type { Cover } from '@/models/audio-tags';
@@ -51,6 +51,7 @@ export async function saveDownloadedSong(db: Db, download: Download, partial: Fi
         albumId,
         durationMs: song.durationMs,
         addedAt: now,
+        stamp: { size: target.size, modifiedAt: now },
       });
       await removeDownload(db, download.id);
       return id;
@@ -69,4 +70,38 @@ export async function addOnlineArtwork(db: Db, songId: number, url: string) {
     'UPDATE albums SET artwork_path = ? WHERE artwork_path IS NULL AND id = (SELECT album_id FROM songs WHERE id = ?)',
     [artworkPath, songId],
   );
+}
+
+export type DownloadedSong = { id: number; title: string; artist: string | null; artworkPath: string | null; bytes: number };
+
+export async function listDownloadedSongs(db: Db): Promise<DownloadedSong[]> {
+  const rows = await db.getAllAsync<Omit<DownloadedSong, 'bytes'> & { fileUri: string; fileSize: number | null }>(
+    `SELECT s.id, s.title, a.name AS artist, s.artwork_path AS artworkPath, s.file_uri AS fileUri, s.file_size AS fileSize
+     FROM songs s LEFT JOIN artists a ON a.id = s.artist_id
+     WHERE s.source = 'youtube'
+     ORDER BY s.added_at DESC, s.id DESC`,
+    [],
+  );
+  return rows.map(({ fileUri, fileSize, ...song }) => {
+    const file = new File(fileUri);
+    return { ...song, bytes: fileSize ?? (file.exists ? file.size : 0) };
+  });
+}
+
+export async function removeDownloadedSong(db: Db, id: number) {
+  const row = await db.getFirstAsync<{ fileUri: string }>(
+    `SELECT file_uri AS fileUri FROM songs WHERE id = ? AND source = 'youtube'`,
+    [id],
+  );
+  if (!row) return;
+  await inTransaction(db, async () => {
+    await db.runAsync('DELETE FROM songs WHERE id = ?', [id]);
+    await removeEmptyAlbumsAndArtists(db);
+  });
+  try {
+    const file = new File(row.fileUri);
+    if (file.exists) file.delete();
+  } catch {
+    // shortcut: a file that can't be deleted stays on disk, unused; it has no row, so nothing plays it.
+  }
 }

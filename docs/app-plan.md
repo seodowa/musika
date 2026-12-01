@@ -125,10 +125,10 @@ Done 2026-12-01: `src/components/download-button.tsx` and `useResultDownloads` i
 
 - [x] A8a `src/app/downloads.tsx`, `src/controllers/download-prefs.ts`: Wi-Fi only switch and Normal/High quality (saving wakes the queue), reached from "Manage" on Search results.
 - [x] A8b In progress list with progress, status (Waiting, %, Paused or the failure reason), Pause all / Resume all.
-- [ ] A8c Downloaded list with remove, song count, size and free space.
+- [x] A8c Downloaded list with remove (asks first; deletes file, row, empty artist/album, unused artwork), song count, size and free space. Sizes are saved with each download.
 
-- [ ] Design: `D-Downloads`: songs count and size, free space, "Download on Wi-Fi only" switch, Normal/High quality, "In progress" with "Pause all" / "Resume all", "Downloaded" with remove. Reached from "Manage" on results.
-- [ ] Remove deletes the file, artwork and `songs` row.
+- [x] Design: `D-Downloads`: songs count and size, free space, "Download on Wi-Fi only" switch, Normal/High quality, "In progress" with "Pause all" / "Resume all", "Downloaded" with remove. Reached from "Manage" on results.
+- [x] Remove deletes the file, artwork and `songs` row.
 
 ## A9 · Albums and playlists
 

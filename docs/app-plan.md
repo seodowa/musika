@@ -132,6 +132,8 @@ Done 2026-12-01: `src/components/download-button.tsx` and `useResultDownloads` i
 
 ## A9 · Albums and playlists
 
+- [x] A9a `src/models/musika-api.ts`: `searchCollections` (albums, playlists) and `collectionTracks`, ids checked against the backend's patterns before any request; one shared `getList` for all list endpoints.
+
 - [ ] Change: Albums and Playlists chips on results, album/playlist track list, "Download all".
 
 ## Done when

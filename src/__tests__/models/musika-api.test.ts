@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
-import { downloadRequest, searchSongs } from '@/models/musika-api';
+import { collectionTracks, downloadRequest, searchCollections, searchSongs } from '@/models/musika-api';
 
 const SETTINGS = { url: 'https://music.example.com', key: 'k'.repeat(32) };
 
@@ -136,5 +136,59 @@ describe('downloadRequest', () => {
 
   it('refuses an id that could change the path', () => {
     expect(() => downloadRequest(SETTINGS, '../search?q', 'normal')).toThrow();
+  });
+});
+
+describe('searchCollections', () => {
+  it('parses albums with artist and year', async () => {
+    const fetchMock = serve(
+      json({
+        results: [
+          { browse_id: 'MPREb_abc123', title: 'A Night At The Opera', artist: 'Queen', year: '1975', artwork_url: 'https://art/a' },
+          { browse_id: '../etc', title: 'Bad id', artist: null, year: null, artwork_url: null },
+        ],
+      }),
+    );
+
+    expect(await searchCollections(SETTINGS, 'opera', 'album')).toEqual({
+      ok: true,
+      value: [{ kind: 'album', id: 'MPREb_abc123', title: 'A Night At The Opera', subtitle: 'Queen · 1975', artworkUrl: 'https://art/a' }],
+    });
+    expect(fetchMock.mock.calls[0][0]).toBe('https://music.example.com/search?q=opera&kind=albums');
+  });
+
+  it('parses playlists with their author', async () => {
+    serve(json({ results: [{ playlist_id: 'PL123', title: 'Chill', author: null, artwork_url: 'http://insecure/a' }] }));
+
+    expect(await searchCollections(SETTINGS, 'chill', 'playlist')).toEqual({
+      ok: true,
+      value: [{ kind: 'playlist', id: 'PL123', title: 'Chill', subtitle: null, artworkUrl: null }],
+    });
+  });
+});
+
+describe('collectionTracks', () => {
+  it('gets an album’s tracks as songs', async () => {
+    const fetchMock = serve(json({ tracks: [song] }));
+
+    const result = await collectionTracks(SETTINGS, { kind: 'album', id: 'MPREb_abc123' });
+
+    expect(fetchMock.mock.calls[0][0]).toBe('https://music.example.com/albums/MPREb_abc123');
+    expect(result).toMatchObject({ ok: true, value: [{ videoId: 'BSTsnWoslP4' }] });
+  });
+
+  it('gets a playlist’s tracks', async () => {
+    const fetchMock = serve(json({ tracks: [] }));
+
+    await collectionTracks(SETTINGS, { kind: 'playlist', id: 'PL123' });
+
+    expect(fetchMock.mock.calls[0][0]).toBe('https://music.example.com/playlists/PL123');
+  });
+
+  it('refuses an id that could change the path, without a request', async () => {
+    const fetchMock = serve(json({ tracks: [] }));
+
+    expect(await collectionTracks(SETTINGS, { kind: 'playlist', id: '../download/x' })).toEqual({ ok: false, error: 'bad_response' });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

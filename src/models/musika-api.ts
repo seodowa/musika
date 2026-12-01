@@ -38,17 +38,31 @@ function errorFor(response: Response): ApiResult<never> {
   return { ok: false, error: errorForStatus(response.status), retryAfterMs };
 }
 
-export async function searchSongs(
+export type CollectionKind = 'album' | 'playlist';
+
+export type RemoteCollection = {
+  kind: CollectionKind;
+  id: string;
+  title: string;
+  subtitle: string | null;
+  artworkUrl: string | null;
+};
+
+const COLLECTION_ID: Record<CollectionKind, RegExp> = {
+  album: /^MPREb_[A-Za-z0-9_-]{1,64}$/,
+  playlist: /^[A-Za-z0-9_-]{2,64}$/,
+};
+
+async function getList<T>(
   settings: ServerSettings,
-  query: string,
+  path: string,
+  key: string,
+  parse: (item: unknown) => T | null,
   signal?: AbortSignal,
-): Promise<ApiResult<RemoteSong[]>> {
-  const q = Array.from(query.trim()).slice(0, MAX_QUERY).join('');
-  if (!q) return { ok: true, value: [] };
-  const url = `${settings.url}/search?q=${encodeURIComponent(q)}&kind=songs`;
+): Promise<ApiResult<T[]>> {
   let response: Response;
   try {
-    response = await fetch(url, { headers: authHeaders(settings), signal });
+    response = await fetch(`${settings.url}${path}`, { headers: authHeaders(settings), signal });
   } catch (error) {
     if (signal?.aborted) throw error;
     return { ok: false, error: 'offline' };
@@ -61,9 +75,42 @@ export async function searchSongs(
     if (signal?.aborted) throw error;
     return { ok: false, error: 'bad_response' };
   }
-  const results = (body as { results?: unknown } | null)?.results;
-  if (!Array.isArray(results)) return { ok: false, error: 'bad_response' };
-  return { ok: true, value: results.map(parseSong).filter((song) => song !== null) };
+  const items = (body as Record<string, unknown> | null)?.[key];
+  if (!Array.isArray(items)) return { ok: false, error: 'bad_response' };
+  return { ok: true, value: items.map(parse).filter((item) => item !== null) };
+}
+
+const searchPath = (query: string, kind: string) => {
+  const q = Array.from(query.trim()).slice(0, MAX_QUERY).join('');
+  return q ? `/search?q=${encodeURIComponent(q)}&kind=${kind}` : null;
+};
+
+export async function searchSongs(
+  settings: ServerSettings,
+  query: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<RemoteSong[]>> {
+  const path = searchPath(query, 'songs');
+  return path ? getList(settings, path, 'results', parseSong, signal) : { ok: true, value: [] };
+}
+
+export async function searchCollections(
+  settings: ServerSettings,
+  query: string,
+  kind: CollectionKind,
+  signal?: AbortSignal,
+): Promise<ApiResult<RemoteCollection[]>> {
+  const path = searchPath(query, `${kind}s`);
+  return path ? getList(settings, path, 'results', (item) => parseCollection(kind, item), signal) : { ok: true, value: [] };
+}
+
+export async function collectionTracks(
+  settings: ServerSettings,
+  collection: Pick<RemoteCollection, 'kind' | 'id'>,
+  signal?: AbortSignal,
+): Promise<ApiResult<RemoteSong[]>> {
+  if (!COLLECTION_ID[collection.kind].test(collection.id)) return { ok: false, error: 'bad_response' };
+  return getList(settings, `/${collection.kind}s/${collection.id}`, 'tracks', parseSong, signal);
 }
 
 export function downloadRequest(settings: ServerSettings, videoId: string, quality: Quality): DownloadRequest {
@@ -86,8 +133,26 @@ function parseSong(item: unknown): RemoteSong | null {
     artist: textOrNull(artist),
     album: textOrNull(album),
     durationMs: seconds === null ? null : seconds * 1000,
-    artworkUrl: typeof artwork_url === 'string' && artwork_url.startsWith('https://') ? artwork_url : null,
+    artworkUrl: httpsOrNull(artwork_url),
   };
 }
 
 const textOrNull = (value: unknown) => (typeof value === 'string' && value.trim() ? value : null);
+const httpsOrNull = (value: unknown) => (typeof value === 'string' && value.startsWith('https://') ? value : null);
+
+function parseCollection(kind: CollectionKind, item: unknown): RemoteCollection | null {
+  if (typeof item !== 'object' || item === null) return null;
+  const fields = item as Record<string, unknown>;
+  const id = kind === 'album' ? fields.browse_id : fields.playlist_id;
+  if (typeof id !== 'string' || !COLLECTION_ID[kind].test(id)) return null;
+  if (typeof fields.title !== 'string' || !fields.title.trim()) return null;
+  const by = textOrNull(kind === 'album' ? fields.artist : fields.author);
+  const year = kind === 'album' ? textOrNull(fields.year) : null;
+  return {
+    kind,
+    id,
+    title: fields.title,
+    subtitle: [by, year].filter(Boolean).join(' · ') || null,
+    artworkUrl: httpsOrNull(fields.artwork_url),
+  };
+}

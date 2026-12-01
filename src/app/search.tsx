@@ -4,15 +4,15 @@ import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { AccessibilityInfo, BackHandler, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { DownloadButton } from '@/components/download-button';
 import { FilterChips } from '@/components/filter-chips';
 import { LibraryRow } from '@/components/library-row';
 import { LibrarySkeleton } from '@/components/library-skeleton';
+import { RemoteSongList } from '@/components/remote-song-list';
 import { SCREEN_GUTTER, Screen, useBottomBarSpace } from '@/components/screen';
 import { formatTime } from '@/components/seek-bar';
 import { Touchable } from '@/components/touchable';
 import { usePlayer } from '@/controllers/player';
-import { useLibrarySearch, useOnlineSearch, useRecentSearches, useResultDownloads, type OnlineSearch } from '@/controllers/search';
+import { useLibrarySearch, useOnlineSearch, useRecentSearches, type OnlineSearch } from '@/controllers/search';
 import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
 import type { RemoteSong } from '@/models/musika-api';
 import type { SongRow } from '@/models/songs';
@@ -115,9 +115,6 @@ function LibraryResults({
   );
 }
 
-const songSubtitle = (song: RemoteSong) =>
-  [song.artist, song.durationMs === null ? null : formatTime(song.durationMs / 1000)].filter(Boolean).join(' · ');
-
 function announcement(state: OnlineSearch) {
   if (state.status === 'loading') return 'Searching…';
   if (state.status === 'done') return state.songs.length === 1 ? '1 song found.' : `${state.songs.length} songs found.`;
@@ -159,7 +156,6 @@ export default function SearchScreen() {
     }, [scope, refreshLibrary]),
   );
   const songs = state.status === 'done' ? state.songs : NO_SONGS;
-  const downloads = useResultDownloads(songs);
 
   const back = useCallback(() => {
     setText('');
@@ -224,68 +220,13 @@ export default function SearchScreen() {
       {scope === 'In my library' ? (
         <LibraryResults result={libraryResult} bottom={bottomBars} recent={recent} />
       ) : (
-      <FlashList
+      <RemoteSongList
         testID="search-results"
-        data={songs}
-        keyExtractor={(song) => song.videoId}
-        extraData={downloads.stateOf}
-        renderItem={({ item }) => {
-          const { state: download, progress } = downloads.stateOf(item);
-          return (
-            <View style={styles.result}>
-              <View style={styles.resultText}>
-                <LibraryRow title={item.title} subtitle={songSubtitle(item)} artworkPath={item.artworkUrl} />
-              </View>
-              <DownloadButton title={item.title} state={download} progress={progress} onPress={() => downloads.press(item)} />
-            </View>
-          );
-        }}
-        ListHeaderComponent={
-          !showingResults ? (
-            recent
-          ) : songs.length > 0 ? (
-            <View style={styles.header}>
-              <View style={styles.headingRow}>
-                <Text accessibilityRole="header" style={styles.heading}>
-                  Songs
-                </Text>
-                {downloads.downloadAll && (
-                  <Touchable
-                    tone="surface"
-                    accessibilityRole="button"
-                    onPress={() => downloads.downloadAll?.().catch(() => {})}
-                    style={styles.downloadAll}>
-                    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={Palette.text} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden focusable={false}>
-                      <Path d="M12 4v11" />
-                      <Path d="M7 10l5 5 5-5" />
-                      <Path d="M5 20h14" />
-                    </Svg>
-                    <Text style={styles.downloadAllText}>Download all</Text>
-                  </Touchable>
-                )}
-              </View>
-            </View>
-          ) : null
-        }
-        ListFooterComponent={
-          songs.length > 0 ? (
-            <View style={styles.footer}>
-              <Text accessibilityLiveRegion="polite" style={[styles.hint, styles.footerText]}>
-                {downloads.downloading > 0
-                  ? `Downloading ${downloads.downloading === 1 ? '1 song' : `${downloads.downloading} songs`} for offline play`
-                  : `${downloads.saved} of ${songs.length} saved for offline play`}
-              </Text>
-              <Touchable accessibilityRole="link" accessibilityLabel="Manage downloads" onPress={() => router.navigate('/downloads')} style={styles.manage}>
-                <Text style={styles.manageText}>Manage</Text>
-              </Touchable>
-            </View>
-          ) : null
-        }
-        ListEmptyComponent={<SearchMessage state={state} onRetry={search} />}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        style={styles.list}
-        contentContainerStyle={[styles.listContent, { paddingBottom: Space.xl + bottomBars }]}
+        songs={songs}
+        heading="Songs"
+        leading={showingResults ? null : recent}
+        empty={<SearchMessage state={state} onRetry={search} />}
+        bottom={bottomBars}
       />
       )}
     </Screen>
@@ -354,25 +295,9 @@ const styles = StyleSheet.create({
   list: { marginHorizontal: -SCREEN_GUTTER },
   listContent: { paddingHorizontal: SCREEN_GUTTER, paddingTop: Space.xl },
   header: { marginBottom: Space.sm },
-  footer: { flexDirection: 'row', alignItems: 'center', gap: Space.md, marginTop: Space.md },
-  footerText: { flex: 1 },
   manage: { minHeight: MinTouchTarget, justifyContent: 'center', paddingHorizontal: Space.sm, borderRadius: Radius.md },
-  manageText: { ...Type.label, color: Palette.text },
   headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Space.md },
   heading: { ...Type.heading, color: Palette.text },
-  downloadAll: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xs,
-    minHeight: MinTouchTarget,
-    justifyContent: 'center',
-    paddingHorizontal: Space.md,
-    borderRadius: Radius.md,
-    backgroundColor: Palette.surface,
-  },
-  downloadAllText: { ...Type.label, color: Palette.text },
-  result: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
-  resultText: { flex: 1, minWidth: 0 },
   message: { gap: Space.sm },
   messageTitle: { ...Type.bodyStrong, color: Palette.text },
   hint: { ...Type.body, color: Palette.textMuted },

@@ -8,6 +8,7 @@ import { NowPlayingHost, useOpenNowPlaying } from '@/components/now-playing';
 import { PillTabBar, TAB_BAR_CLEARANCE, TAB_BAR_GAP } from '@/components/pill-tab-bar';
 import { Palette, Space } from '@/constants/design';
 import { TABS, tabForRoute, type TabName } from '@/constants/tabs';
+import { DownloadQueueProvider } from '@/controllers/download-queue';
 import { PlayerProvider, usePlayer, usePlayerProgress } from '@/controllers/player';
 
 function NowPlayingBar({ bottom }: { bottom: number }) {
@@ -68,18 +69,20 @@ export default function AppTabs() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <PlayerProvider>
-        <NowPlayingHost>
-          <Tabs
-            tabBar={(props) => <AppTabBar {...props} />}
-            screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: Palette.background } }}>
-            {TABS.map((tab) => (
-              <Tabs.Screen key={tab.route} name={tab.route} />
-            ))}
-            <Tabs.Screen name="local-folders" />
-            <Tabs.Screen name="server" />
-            <Tabs.Screen name="debug-tags" />
-          </Tabs>
-        </NowPlayingHost>
+        <DownloadQueueProvider>
+          <NowPlayingHost>
+            <Tabs
+              tabBar={(props) => <AppTabBar {...props} />}
+              screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: Palette.background } }}>
+              {TABS.map((tab) => (
+                <Tabs.Screen key={tab.route} name={tab.route} />
+              ))}
+              <Tabs.Screen name="local-folders" />
+              <Tabs.Screen name="server" />
+              <Tabs.Screen name="debug-tags" />
+            </Tabs>
+          </NowPlayingHost>
+        </DownloadQueueProvider>
       </PlayerProvider>
     </GestureHandlerRootView>
   );

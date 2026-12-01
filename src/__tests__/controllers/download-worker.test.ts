@@ -249,3 +249,12 @@ test('fetches the artwork after saving, without waiting for it', async () => {
   expect(globalThis.fetch).toHaveBeenCalledWith('https://art.example/a.jpg');
   release(new Response(null, { status: 404 }));
 });
+
+test('skips a download paused or cancelled before it could start', async () => {
+  const download = await queued();
+  await db.runAsync(`UPDATE downloads SET state = 'paused'`, []);
+
+  expect(await startDownload(db, download, SETTINGS, () => {}).done).toBe('skipped');
+  expect(mockCalls).toEqual([]);
+  expect((await listDownloads(db))[0].state).toBe('paused');
+});

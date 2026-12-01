@@ -25,7 +25,7 @@ const API_ERRORS: Record<ApiError, string> = {
 
 export const apiErrorMessage = (error: ApiError) => API_ERRORS[error];
 
-export function useServerSettings() {
+export function useServerSettings(onSaved: () => void) {
   const [url, setUrl] = useState('');
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
@@ -56,13 +56,14 @@ export function useServerSettings() {
       if (saved.ok) {
         setUrl(saved.settings.url);
         setKey(saved.settings.key);
+        onSaved();
       }
     } catch {
       setStatus('Couldn’t save on this phone. Try again.');
     } finally {
       setBusy(false);
     }
-  }, [url, key]);
+  }, [url, key, onSaved]);
 
   const test = useCallback(async () => {
     const parsed = parseServerSettings(url, key);

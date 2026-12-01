@@ -4,6 +4,7 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-12-01
 
+- **Downloads that fail for reasons that may pass (offline, busy, rate limited, bad gateway) go back in the queue when the network reconnects, the app comes to the front, or a server is saved; the app never waits on `Retry-After` with a timer.** Reason: the user avoids timers, and Android hides response headers from downloads anyway. Made by: agent, from review.
 - **A downloaded song is saved to the library first; its online artwork is fetched afterwards without holding up the queue, and only when the server states a size up to 5 MB.** Reason: a stalled image server must not block downloads, and the app avoids timers. Made by: agent, from review.
 - **The phone checks a resumed download with `X-Partial-SHA256`, the SHA-256 of the bytes it already has, sent with `Range`. The server answers `206` only when the first N bytes of its file have that hash, and the whole file otherwise.** Replaces `If-Range` for the app, which stays on the server for other clients. Reason: `expo-file-system` downloads never expose response headers, so the phone can't read the ETag; it can hash its partial file natively with `File.digest`, so no new dependency. Made by: user, on the agent's proposal.
 - **The app keeps the server URL and access key in `expo-secure-store`.** Reason: the key is a secret (`SECURITY.md`). Made by: user.

@@ -65,3 +65,47 @@ export async function setDownloadState(db: Db, id: number, state: DownloadState,
 export async function removeDownload(db: Db, id: number) {
   await db.runAsync('DELETE FROM downloads WHERE id = ?', [id]);
 }
+
+export type DownloadPrefs = { quality: Quality; wifiOnly: boolean };
+
+export async function loadDownloadPrefs(db: Db): Promise<DownloadPrefs> {
+  const row = await db.getFirstAsync<{ quality: Quality; wifiOnly: number }>(
+    'SELECT quality, wifi_only AS wifiOnly FROM download_prefs WHERE id = 1',
+    [],
+  );
+  return { quality: row?.quality ?? 'normal', wifiOnly: row?.wifiOnly === 1 };
+}
+
+export async function saveDownloadPrefs(db: Db, prefs: DownloadPrefs) {
+  await db.runAsync('UPDATE download_prefs SET quality = ?, wifi_only = ? WHERE id = 1', [
+    prefs.quality,
+    prefs.wifiOnly ? 1 : 0,
+  ]);
+}
+
+const TRANSIENT: readonly DownloadError[] = ['offline', 'busy', 'rate_limited', 'bad_gateway'];
+
+export async function requeueTransientFailures(db: Db) {
+  await db.runAsync(
+    `UPDATE downloads SET state = 'queued', error = NULL
+     WHERE state = 'failed' AND error IN (${TRANSIENT.map(() => '?').join(', ')})`,
+    [...TRANSIENT],
+  );
+}
+
+export async function claimDownload(db: Db, id: number): Promise<boolean> {
+  const { changes } = await db.runAsync(`UPDATE downloads SET state = 'running', error = NULL WHERE id = ? AND state = 'queued'`, [id]);
+  return changes > 0;
+}
+
+export async function pauseQueued(db: Db, id: number) {
+  await db.runAsync(`UPDATE downloads SET state = 'paused' WHERE id = ? AND state = 'queued'`, [id]);
+}
+
+export async function removeIdleDownload(db: Db, id: number): Promise<string | null> {
+  const row = await db.getFirstAsync<{ videoId: string }>(
+    `DELETE FROM downloads WHERE id = ? AND state <> 'running' RETURNING yt_video_id AS videoId`,
+    [id],
+  );
+  return row?.videoId ?? null;
+}

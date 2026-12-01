@@ -2,11 +2,11 @@ import { DownloadTask } from 'expo-file-system';
 
 import type { Db } from '@/models/db';
 import { addOnlineArtwork, partialFile, saveDownloadedSong } from '@/models/download-files';
-import { removeDownload, setDownloadState, type Download, type DownloadError } from '@/models/downloads';
+import { claimDownload, removeDownload, setDownloadState, type Download, type DownloadError } from '@/models/downloads';
 import { downloadRequest, errorForStatus } from '@/models/musika-api';
 import type { ServerSettings } from '@/models/server-settings';
 
-export type DownloadOutcome = 'saved' | 'paused' | 'cancelled' | 'restart' | 'failed';
+export type DownloadOutcome = 'saved' | 'paused' | 'cancelled' | 'restart' | 'failed' | 'skipped';
 
 export type RunningDownload = {
   done: Promise<DownloadOutcome>;
@@ -36,7 +36,7 @@ export function startDownload(
   };
 
   const run = async (): Promise<DownloadOutcome> => {
-    await setDownloadState(db, download.id, 'running');
+    if (!(await claimDownload(db, download.id))) return 'skipped';
     const { url, headers } = downloadRequest(settings, download.song.videoId, download.quality);
     const progress = ({ bytesWritten, totalBytes }: { bytesWritten: number; totalBytes: number }) => {
       if (totalBytes > 0) onProgress(bytesWritten / totalBytes);

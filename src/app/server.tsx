@@ -4,11 +4,14 @@ import { BackHandler, ScrollView, StyleSheet, Text, TextInput, View } from 'reac
 
 import { Screen } from '@/components/screen';
 import { Touchable } from '@/components/touchable';
+import { useDownloadQueue } from '@/controllers/download-queue';
 import { useServerSettings } from '@/controllers/server-settings';
 import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
 
 export default function ServerScreen() {
-  const { url, key, setUrl, setKey, busy, status, clearStatus, save, test } = useServerSettings();
+  const { wake } = useDownloadQueue();
+  const wakeQueue = useCallback(() => void wake().catch(() => {}), [wake]);
+  const { url, key, setUrl, setKey, busy, status, clearStatus, save, test } = useServerSettings(wakeQueue);
 
   useFocusEffect(
     useCallback(() => {

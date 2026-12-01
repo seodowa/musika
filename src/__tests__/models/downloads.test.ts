@@ -2,7 +2,18 @@ import { beforeEach, expect, test } from '@jest/globals';
 
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import type { Db } from '@/models/db';
-import { enqueueDownload, listDownloads, requeueInterrupted } from '@/models/downloads';
+import {
+  claimDownload,
+  enqueueDownload,
+  listDownloads,
+  loadDownloadPrefs,
+  pauseQueued,
+  removeIdleDownload,
+  requeueInterrupted,
+  requeueTransientFailures,
+  saveDownloadPrefs,
+  setDownloadState,
+} from '@/models/downloads';
 import { migrate } from '@/models/migrations';
 import type { RemoteSong } from '@/models/musika-api';
 import { addSong } from '@/models/songs';
@@ -63,4 +74,62 @@ test('puts downloads cut off by a closed app back in the queue', async () => {
   await requeueInterrupted(db);
 
   expect((await listDownloads(db)).map((d) => d.state)).toEqual(['queued', 'paused']);
+});
+
+test('download preferences start at Normal with Wi-Fi only off, and save', async () => {
+  expect(await loadDownloadPrefs(db)).toEqual({ quality: 'normal', wifiOnly: false });
+
+  await saveDownloadPrefs(db, { quality: 'high', wifiOnly: true });
+
+  expect(await loadDownloadPrefs(db)).toEqual({ quality: 'high', wifiOnly: true });
+});
+
+test('failures that may pass on their own go back in the queue; the rest stay failed', async () => {
+  await enqueueDownload(db, song('aaaaaaaaaaa'), 'normal', 1);
+  await enqueueDownload(db, song('bbbbbbbbbbb'), 'normal', 2);
+  await enqueueDownload(db, song('ccccccccccc'), 'normal', 3);
+  const [offline, unauthorized, paused] = await listDownloads(db);
+  await setDownloadState(db, offline.id, 'failed', 'offline');
+  await setDownloadState(db, unauthorized.id, 'failed', 'unauthorized');
+  await setDownloadState(db, paused.id, 'paused');
+
+  await requeueTransientFailures(db);
+
+  expect((await listDownloads(db)).map((d) => [d.state, d.error])).toEqual([
+    ['queued', null],
+    ['failed', 'unauthorized'],
+    ['paused', null],
+  ]);
+});
+
+test('a download is claimed only while queued', async () => {
+  await enqueueDownload(db, song('aaaaaaaaaaa'), 'normal', 1);
+  const [{ id }] = await listDownloads(db);
+
+  expect(await claimDownload(db, id)).toBe(true);
+  expect(await claimDownload(db, id)).toBe(false);
+  expect((await listDownloads(db))[0].state).toBe('running');
+});
+
+test('only a queued download can be paused this way', async () => {
+  await enqueueDownload(db, song('aaaaaaaaaaa'), 'normal', 1);
+  await enqueueDownload(db, song('bbbbbbbbbbb'), 'normal', 2);
+  const [queuedRow, runningRow] = await listDownloads(db);
+  await claimDownload(db, runningRow.id);
+
+  await pauseQueued(db, queuedRow.id);
+  await pauseQueued(db, runningRow.id);
+
+  expect((await listDownloads(db)).map((d) => d.state)).toEqual(['paused', 'running']);
+});
+
+test('a download is removed only when it is not running', async () => {
+  await enqueueDownload(db, song('aaaaaaaaaaa'), 'normal', 1);
+  await enqueueDownload(db, song('bbbbbbbbbbb'), 'normal', 2);
+  const [idle, running] = await listDownloads(db);
+  await claimDownload(db, running.id);
+
+  expect(await removeIdleDownload(db, idle.id)).toBe('aaaaaaaaaaa');
+  expect(await removeIdleDownload(db, running.id)).toBeNull();
+  expect((await listDownloads(db)).map((d) => d.song.videoId)).toEqual(['bbbbbbbbbbb']);
 });

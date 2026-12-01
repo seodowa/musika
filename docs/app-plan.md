@@ -43,7 +43,7 @@ type Download = {
   song: RemoteSong;
   quality: 'normal' | 'high';
   state: 'queued' | 'running' | 'paused' | 'failed';
-  etag: string | null; // from the first response, sent back as If-Range
+  etag: string | null; // unused: the phone can't read response headers, see X-Partial-SHA256
   error: ApiError | null;
   addedAt: number;
 };
@@ -103,10 +103,12 @@ Design: `D-Search` (field, "In my library" / "Online" toggle, Recent with "Clear
 
 Done 2026-12-01. Live on the dev PC: a full Normal download of `BSTsnWoslP4` (5 732 065 bytes) cut to 2 000 000 bytes, then `curl -C -` with `If-Range` got `206` `bytes 2000000-5732064/5732065`, and the joined file was byte-identical to the full one (yt-dlp gave the same bytes on the second run). A `Range` start longer than 18 digits is ignored (full 200) rather than parsed.
 
+Follow-up (2026-12-01): `expo-file-system` never shows the phone the response headers, so it can't send `If-Range`. `X-Partial-SHA256: <hex SHA-256 of the first N bytes>` with `Range: bytes=N-` gets `206` only when the server's first N bytes match; a mismatch or a malformed hash gets the whole file.
+
 ## A6 · Download worker
 
 - [ ] Files: `package.json` (`expo-network`), `src/controllers/downloads.ts`, test
-- [ ] Change: one download at a time. Downloads to a temp file in the app's documents folder, then moves it to `downloads/<videoId>.m4a` or `.opus` and adds the `songs` row and artwork in one transaction. Waits while "Wi-Fi only" is on and the phone is not on Wi-Fi. On 503 waits `Retry-After`. Pause stops the transfer and keeps the partial file. Resume, and a restart after the app is killed, send `Range` from the partial file's size with `If-Range` set to the stored ETag; a 200 starts the file over. A failure marks the row `failed` and keeps the partial file for retry. A song row is only added once the file is complete; cancel deletes the partial file.
+- [ ] Change: one download at a time. Downloads to a temp file in the app's documents folder, then moves it to `downloads/<videoId>.m4a` or `.opus` and adds the `songs` row and artwork in one transaction. Waits while "Wi-Fi only" is on and the phone is not on Wi-Fi. On 503 waits `Retry-After`. Pause stops the transfer and keeps the partial file. Resume, and a restart after the app is killed, send `Range` from the partial file's size with `X-Partial-SHA256` set to the partial file's `File.digest('SHA-256')`; a 200 starts the file over. A failure marks the row `failed` and keeps the partial file for retry. A song row is only added once the file is complete; cancel deletes the partial file.
 - [ ] Live check on the phone: a High `.opus` and a Normal `.m4a` download both play, and a download finishes with the app in the background, and a download killed halfway resumes on relaunch and plays.
 
 ## A7 · Download buttons on results

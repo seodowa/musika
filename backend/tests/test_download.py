@@ -120,6 +120,28 @@ def test_range_resumes_from_the_offset(downloader, if_range):
     assert response.headers["etag"] == ETAG
 
 
+def test_range_resumes_when_the_client_has_the_same_bytes(downloader):
+    have = hashlib.sha256(BODY[:6]).hexdigest().upper()
+    response = get_file(downloader, {"Range": "bytes=6-", "X-Partial-SHA256": have})
+    assert response.status_code == 206
+    assert response.content == BODY[6:]
+
+
+@pytest.mark.parametrize("have", [hashlib.sha256(b"other").hexdigest(), "not a hash", ""])
+def test_different_partial_bytes_get_the_whole_file(downloader, have):
+    response = get_file(downloader, {"Range": "bytes=6-", "X-Partial-SHA256": have})
+    assert response.status_code == 200
+    assert response.content == BODY
+    assert "content-range" not in response.headers
+
+
+def test_shorter_new_file_is_sent_whole_not_416(downloader):
+    have = hashlib.sha256(b"x" * (len(BODY) + 10)).hexdigest()
+    response = get_file(downloader, {"Range": f"bytes={len(BODY) + 10}-", "X-Partial-SHA256": have})
+    assert response.status_code == 200
+    assert response.content == BODY
+
+
 def test_changed_file_is_sent_whole(downloader):
     response = get_file(downloader, {"Range": "bytes=6-", "If-Range": '"older"'})
     assert response.status_code == 200

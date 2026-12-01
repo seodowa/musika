@@ -6,7 +6,8 @@
 - Verified: `npm test`, `npx tsc --noEmit`, `npx expo lint`, `uv run pytest`, `ruff` all green at each commit; a reviewer subagent approved each step. Live on the dev PC: a download cut at 2 000 000 bytes resumed with `curl -C -` (`If-Range` and `X-Partial-SHA256`), joined file byte-identical; random bytes with their hash got the full file.
 - Not done / known issues: nothing ran on a phone; `expo-secure-store` and `expo-network` need a new EAS dev build, and the home server needs `git pull` and a restart for B9. `downloads.etag` column is unused. `src/models/artwork-files.ts` doesn't await the thumbnail `move` (pre-existing; a failed move is an unhandled rejection).
 - Also done: A6b `src/controllers/download-worker.ts` (one download, pause, cancel, resume with `X-Partial-SHA256`); A6c `src/controllers/download-queue.tsx` (`DownloadQueueProvider` in `AppTabs`, one at a time, Wi-Fi only with `expo-network`, new dependency); A7 `src/components/download-button.tsx` and download buttons, Download all and saved count on Search.
-- Next: A8 Downloads screen (quality, Wi-Fi only switch calling `wake`, in progress with pause all, downloaded with remove, Manage link from Search).
+- Also done: A8 `src/app/downloads.tsx` with `src/controllers/download-prefs.ts`, `downloads-in-progress.ts`, `downloaded-songs.ts`: Wi-Fi only and quality (saving wakes the queue), In progress with Pause all / Resume all, storage summary, Downloaded with remove. Search results link to it with Manage.
+- Next: A4b "In my library" / "Online" toggle on Search, A4c recent searches, then A9 albums and playlists. Then the phone check: new EAS dev build, `git pull` and restart on the server, search and download on mobile data, play in airplane mode.
 - Blocked on: nothing.
 
 ## 2026-12-01 · Home server live behind a Cloudflare Tunnel

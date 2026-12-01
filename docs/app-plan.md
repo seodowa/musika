@@ -96,10 +96,12 @@ Design: `D-Search` (field, "In my library" / "Online" toggle, Recent with "Clear
 
 ## B9 · Backend: resumable downloads
 
-- [ ] Files: `backend/app/routers/download.py`, `backend/tests/test_download.py`, `docs/backend-plan.md`
-- [ ] Change: every 200 carries `ETag` (quoted SHA-256 of the body) and `Accept-Ranges: bytes`. `Range: bytes=N-` gets `206` with `Content-Range` and only the bytes from N. `If-Range` that doesn't match the new file's ETag gets a full `200`, so the phone never joins two different files. A start past the end gets `416`. yt-dlp still runs on every request; only the transfer is saved.
-- [ ] Unit: 206 body and headers; If-Range mismatch gives 200; 416; a missing or malformed `Range` gives 200.
-- [ ] Live: an interrupted `curl -C -` resume gives a file identical to a full download.
+- [x] Files: `backend/app/routers/download.py`, `backend/tests/test_download.py`, `docs/backend-plan.md`
+- [x] Change: every 200 carries `ETag` (quoted SHA-256 of the body) and `Accept-Ranges: bytes`. `Range: bytes=N-` gets `206` with `Content-Range` and only the bytes from N. `If-Range` that doesn't match the new file's ETag gets a full `200`, so the phone never joins two different files. A start past the end gets `416`. yt-dlp still runs on every request; only the transfer is saved.
+- [x] Unit: 206 body and headers; If-Range mismatch gives 200; 416; a missing or malformed `Range` gives 200.
+- [x] Live: an interrupted `curl -C -` resume gives a file identical to a full download.
+
+Done 2026-12-01. Live on the dev PC: a full Normal download of `BSTsnWoslP4` (5 732 065 bytes) cut to 2 000 000 bytes, then `curl -C -` with `If-Range` got `206` `bytes 2000000-5732064/5732065`, and the joined file was byte-identical to the full one (yt-dlp gave the same bytes on the second run). A `Range` start longer than 18 digits is ignored (full 200) rather than parsed.
 
 ## A6 · Download worker
 

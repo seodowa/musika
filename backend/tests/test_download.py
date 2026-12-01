@@ -1,3 +1,4 @@
+import hashlib
 import os
 
 import pytest
@@ -91,3 +92,54 @@ def test_full_queue_is_503_with_retry_after():
     assert response.status_code == 503
     assert response.json() == {"error": "service_unavailable"}
     assert response.headers["retry-after"] == "10"
+
+
+BODY = b"audio for aaaaaaaaaa1"
+ETAG = '"' + hashlib.sha256(BODY).hexdigest() + '"'
+
+
+def get_file(downloader, headers):
+    return client_with(downloader).get("/download/aaaaaaaaaa1", headers=AUTH | headers)
+
+
+def test_full_file_carries_its_etag(downloader):
+    response = get_file(downloader, {})
+    assert response.status_code == 200
+    assert response.headers["etag"] == ETAG
+    assert response.headers["accept-ranges"] == "bytes"
+
+
+@pytest.mark.parametrize("if_range", [None, ETAG])
+def test_range_resumes_from_the_offset(downloader, if_range):
+    headers = {"Range": "bytes=6-"} | ({"If-Range": if_range} if if_range else {})
+    response = get_file(downloader, headers)
+    assert response.status_code == 206
+    assert response.content == BODY[6:]
+    assert response.headers["content-range"] == f"bytes 6-{len(BODY) - 1}/{len(BODY)}"
+    assert response.headers["content-length"] == str(len(BODY) - 6)
+    assert response.headers["etag"] == ETAG
+
+
+def test_changed_file_is_sent_whole(downloader):
+    response = get_file(downloader, {"Range": "bytes=6-", "If-Range": '"older"'})
+    assert response.status_code == 200
+    assert response.content == BODY
+    assert "content-range" not in response.headers
+
+
+@pytest.mark.parametrize(
+    "range_header",
+    ["bytes=-5", "bytes=0-4", "bytes=1-,5-", "items=6-", "bytes=x-", "bytes=" + "9" * 5000 + "-"],
+)
+def test_other_ranges_get_the_whole_file(downloader, range_header):
+    response = get_file(downloader, {"Range": range_header})
+    assert response.status_code == 200
+    assert response.content == BODY
+
+
+@pytest.mark.parametrize("start", [len(BODY), len(BODY) + 10])
+def test_range_past_the_end_is_416(downloader, start):
+    response = get_file(downloader, {"Range": f"bytes={start}-"})
+    assert response.status_code == 416
+    assert response.headers["content-range"] == f"bytes */{len(BODY)}"
+    assert response.json() == {"error": "requested_range_not_satisfiable"}

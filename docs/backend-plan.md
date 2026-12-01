@@ -13,7 +13,7 @@ This plan covers the backend only. The app's Search screen, download queue and s
 | `GET /health` | none | unchanged |
 | `GET /search?q=&kind=songs\|albums\|playlists` | key | YouTube Music search, never videos |
 | `GET /albums/{browse_id}`, `GET /playlists/{playlist_id}` | key | track list, for "download the whole playlist" |
-| `GET /download/{video_id}?quality=normal\|high` | key | streams one audio file |
+| `GET /download/{video_id}?quality=normal\|high` | key | streams one audio file; `Range: bytes=N-` gets 206 from N, the `ETag` is the file's SHA-256, an `If-Range` that doesn't match gets the whole file (B9) |
 
 "Key" means the server's `API_KEY` sent as `Authorization: Bearer`, compared in constant time on every request. The server owner sets it in the server's environment file; each phone stores it in secure storage. (Google sign-in, the email allowlist and YouTube Music account linking were dropped on 2026-11-30.)
 

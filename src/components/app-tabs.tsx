@@ -76,6 +76,7 @@ export default function AppTabs() {
               <Tabs.Screen key={tab.route} name={tab.route} />
             ))}
             <Tabs.Screen name="local-folders" />
+            <Tabs.Screen name="server" />
             <Tabs.Screen name="debug-tags" />
           </Tabs>
         </NowPlayingHost>

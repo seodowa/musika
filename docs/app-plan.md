@@ -70,9 +70,9 @@ Each step is one component plus its test. Review-gated: A1 (secrets storage, new
 
 ## A2 · Server settings screen
 
-- [ ] Files: `src/app/server.tsx`, Profile link, test in `src/__tests__/app`
-- [ ] Change: URL field, key field (secure text entry), Save. A "Test" button makes one keyed request and shows OK, wrong key or unreachable. No design: built in the style of the existing screens.
-- [ ] Accessibility: labelled fields, errors announced.
+- [x] Files: `src/app/server.tsx`, `src/controllers/server-settings.ts`, Profile link, test in `src/__tests__/app`
+- [x] Change: URL field, key field (secure text entry), Save. A "Test" button makes one keyed request (a search for "test", since the backend has no keyed health route) and shows OK, wrong key or unreachable. No design: built in the style of the existing screens.
+- [x] Accessibility: labelled fields, errors announced.
 
 ## A3 · API client
 

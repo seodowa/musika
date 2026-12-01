@@ -9,6 +9,11 @@ export default function ProfileScreen() {
   return (
     <Screen title="Profile">
       <View style={styles.links}>
+        <Link href="/server" asChild>
+          <Touchable accessibilityRole="link" style={styles.link}>
+            <Text style={styles.linkText}>Server</Text>
+          </Touchable>
+        </Link>
         <Link href="/local-folders" asChild>
           <Touchable accessibilityRole="link" style={styles.link}>
             <Text style={styles.linkText}>Local folders</Text>

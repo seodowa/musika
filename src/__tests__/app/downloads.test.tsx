@@ -1,5 +1,5 @@
 import { beforeEach, expect, jest, test } from '@jest/globals';
-import { fireEvent, userEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, userEvent, waitFor } from '@testing-library/react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
 
 import { openMemoryDb } from '../../../jest/node-sqlite';
@@ -13,6 +13,8 @@ let mockDb: Db;
 
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
 const mockStarted: string[] = [];
+const mockPaused: string[] = [];
+let mockProgress: (fraction: number) => void = () => {};
 
 jest.mock('expo-secure-store', () => ({
   AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 1,
@@ -24,9 +26,15 @@ jest.mock('expo-network', () => ({
   addNetworkStateListener: () => ({ remove: () => {} }),
 }));
 jest.mock('@/controllers/download-worker', () => ({
-  startDownload: (_db: unknown, download: { song: { videoId: string } }) => {
+  startDownload: (
+    _db: unknown,
+    download: { song: { videoId: string } },
+    _settings: unknown,
+    onProgress: (fraction: number) => void,
+  ) => {
     mockStarted.push(download.song.videoId);
-    return { done: new Promise(() => {}), pause: () => {}, cancel: () => {} };
+    mockProgress = onProgress;
+    return { done: new Promise(() => {}), pause: () => mockPaused.push(download.song.videoId), cancel: () => {} };
   },
 }));
 
@@ -34,6 +42,7 @@ beforeEach(async () => {
   ({ db: mockDb } = openMemoryDb());
   await migrate(mockDb);
   mockStarted.length = 0;
+  mockPaused.length = 0;
 });
 
 async function openDownloads() {
@@ -80,4 +89,41 @@ test('turning Wi-Fi only off on mobile data starts waiting downloads', async () 
   await fireEvent(screen.getByLabelText('Download on Wi-Fi only'), 'valueChange', false);
 
   await waitFor(() => expect(mockStarted).toEqual(['BSTsnWoslP4']));
+});
+
+const song = (videoId: string, title: string) => ({ videoId, title, artist: null, album: null, durationMs: null, artworkUrl: null });
+
+test('lists downloads in progress, and Pause all pauses each one', async () => {
+  await enqueueDownload(mockDb, song('aaaaaaaaaaa', 'Undertow'), 'normal', 1);
+  await enqueueDownload(mockDb, song('bbbbbbbbbbb', 'Salt Window'), 'normal', 2);
+  const { user } = await openDownloads();
+  await waitFor(() => expect(mockStarted).toEqual(['aaaaaaaaaaa']));
+
+  expect(screen.getByLabelText('Salt Window, Waiting')).toBeTruthy();
+  await act(async () => mockProgress(0.42));
+  expect(await screen.findByLabelText('Undertow, 42%')).toBeTruthy();
+  await user.press(screen.getByRole('button', { name: 'Pause all' }));
+
+  expect(mockPaused).toEqual(['aaaaaaaaaaa']);
+  expect(await screen.findByLabelText('Salt Window, Paused')).toBeTruthy();
+});
+
+test('Resume all restarts paused and failed downloads, and failures say why', async () => {
+  await enqueueDownload(mockDb, song('aaaaaaaaaaa', 'Undertow'), 'normal', 1);
+  await enqueueDownload(mockDb, song('bbbbbbbbbbb', 'Salt Window'), 'normal', 2);
+  await mockDb.runAsync(`UPDATE downloads SET state = 'paused' WHERE yt_video_id = 'aaaaaaaaaaa'`, []);
+  await mockDb.runAsync(`UPDATE downloads SET state = 'failed', error = 'unauthorized' WHERE yt_video_id = 'bbbbbbbbbbb'`, []);
+  const { user } = await openDownloads();
+
+  expect(await screen.findByLabelText(/Salt Window, The server didn’t accept the access key/)).toBeTruthy();
+  await user.press(screen.getByRole('button', { name: 'Resume all' }));
+
+  await waitFor(() => expect(mockStarted).toEqual(['aaaaaaaaaaa']));
+  expect(await screen.findByLabelText('Salt Window, Waiting')).toBeTruthy();
+});
+
+test('shows no In progress section when nothing is downloading', async () => {
+  await openDownloads();
+
+  expect(screen.queryByText('In progress')).toBeNull();
 });

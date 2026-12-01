@@ -124,7 +124,7 @@ Done 2026-12-01: `src/components/download-button.tsx` and `useResultDownloads` i
 ## A8 · Downloads screen
 
 - [x] A8a `src/app/downloads.tsx`, `src/controllers/download-prefs.ts`: Wi-Fi only switch and Normal/High quality (saving wakes the queue), reached from "Manage" on Search results.
-- [ ] A8b In progress list with progress, Pause all / Resume all.
+- [x] A8b In progress list with progress, status (Waiting, %, Paused or the failure reason), Pause all / Resume all.
 - [ ] A8c Downloaded list with remove, song count, size and free space.
 
 - [ ] Design: `D-Downloads`: songs count and size, free space, "Download on Wi-Fi only" switch, Normal/High quality, "In progress" with "Pause all" / "Resume all", "Downloaded" with remove. Reached from "Manage" on results.

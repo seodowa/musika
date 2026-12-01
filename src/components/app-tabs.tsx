@@ -80,6 +80,7 @@ export default function AppTabs() {
               <Tabs.Screen name="local-folders" />
               <Tabs.Screen name="server" />
               <Tabs.Screen name="downloads" />
+              <Tabs.Screen name="collection" />
               <Tabs.Screen name="debug-tags" />
             </Tabs>
           </NowPlayingHost>

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useDownloadQueue } from '@/controllers/download-queue';
 import { apiErrorMessage } from '@/controllers/server-settings';
-import { searchSongs, type RemoteSong } from '@/models/musika-api';
+import { collectionTracks, searchSongs, type CollectionKind, type RemoteSong } from '@/models/musika-api';
 import { addRecentSearch, clearRecentSearches, listRecentSearches, removeRecentSearch } from '@/models/recent-searches';
 import { loadServerSettings } from '@/models/server-settings';
 import { downloadedVideoIds, searchLibrarySongs, type SongRow } from '@/models/songs';
@@ -186,4 +186,33 @@ export function useRecentSearches() {
     remove: useCallback((query: string) => run(removeRecentSearch(db, query)), [db, run]),
     clearAll: useCallback(() => run(clearRecentSearches(db)), [db, run]),
   };
+}
+
+export type TrackList =
+  | { status: 'loading' }
+  | { status: 'noServer' }
+  | { status: 'done'; songs: RemoteSong[] }
+  | { status: 'failed'; message: string };
+
+export function useCollectionTracks(kind: CollectionKind, id: string) {
+  const [state, setState] = useState<TrackList>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const load = async () => {
+      setState({ status: 'loading' });
+      const settings = await loadServerSettings().catch(() => null);
+      if (controller.signal.aborted) return;
+      if (!settings) return setState({ status: 'noServer' });
+      const result = await collectionTracks(settings, { kind, id }, controller.signal);
+      if (controller.signal.aborted) return;
+      setState(result.ok ? { status: 'done', songs: result.value } : { status: 'failed', message: apiErrorMessage(result.error) });
+    };
+    load().catch(() => {});
+    return () => controller.abort();
+  }, [kind, id, attempt]);
+
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  return { state, retry };
 }

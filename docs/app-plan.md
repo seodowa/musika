@@ -133,6 +133,8 @@ Done 2026-12-01: `src/components/download-button.tsx` and `useResultDownloads` i
 ## A9 · Albums and playlists
 
 - [x] A9a `src/models/musika-api.ts`: `searchCollections` (albums, playlists) and `collectionTracks`, ids checked against the backend's patterns before any request; one shared `getList` for all list endpoints.
+- [x] A9b1 `src/app/collection.tsx` (`/collection?kind=album|playlist&id=&title=`) with `useCollectionTracks`: the tracks, each with its download button, Download all, and the saved count. Reuses `RemoteSongList`.
+- [ ] A9b2 Songs / Albums / Playlists chips on Online results; an album or playlist opens its screen.
 
 - [ ] Change: Albums and Playlists chips on results, album/playlist track list, "Download all".
 

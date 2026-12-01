@@ -85,7 +85,7 @@ Each step is one component plus its test. Review-gated: A1 (secrets storage, new
 Design: `D-Search` (field, "In my library" / "Online" toggle, Recent with "Clear all" and remove) and `D-Results` (back, query, chips, song rows). No Browse tiles, no artist card; only the Songs chip until A9.
 
 - [x] A4a, online songs: `src/app/search.tsx`, `src/controllers/search.ts`, test. Search on submit; each new query, Back to search and leaving the screen abort the search in flight (no timer). States: hint, loading, results with count announced, nothing found, no server (button to settings), error with Try again. Results reuse `LibraryRow`; the back button sits beside the field instead of the design's query pill.
-- [ ] A4b, "In my library" / "Online" toggle: "In my library" searches the local `songs` table.
+- [x] A4b, "In my library" / "Online" toggle (`FilterChips`): "In my library" searches titles, artists and albums in the local `songs` table, works offline, and plays a tapped song. Switching scope repeats the search.
 - [ ] A4c, Recent searches with "Clear all" and remove, stored in the A5 table.
 - [ ] Songs already in the library show as downloaded (with A7's row button).
 

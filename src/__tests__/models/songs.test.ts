@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, test } from '@jest/globals';
 
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import type { Db } from '@/models/db';
+import { findOrCreateAlbum } from '@/models/albums';
+import { findOrCreateArtist } from '@/models/artists';
 import { migrate } from '@/models/migrations';
-import { addSong, downloadedVideoIds, listSongs } from '@/models/songs';
+import { addSong, downloadedVideoIds, listSongs, searchLibrarySongs } from '@/models/songs';
 import { sortKey, type LibrarySort } from '@/models/sort-key';
 
 let db: Db;
@@ -143,4 +145,38 @@ test('tells which YouTube videos are already in the library', async () => {
 
   expect(await downloadedVideoIds(db, ['aaaaaaaaaaa', 'bbbbbbbbbbb'])).toEqual(new Set(['aaaaaaaaaaa']));
   expect(await downloadedVideoIds(db, [])).toEqual(new Set());
+});
+
+describe('searching the library', () => {
+  beforeEach(async () => {
+    const add = (title: string, fileUri: string) =>
+      addSong(db, { source: 'youtube', ytVideoId: fileUri.slice(-11), quality: 'normal', title, fileUri });
+    await add('Glass Hours', 'file:///aaaaaaaaaa1');
+    await add('Harbor Lights', 'file:///aaaaaaaaaa2');
+    await add('100% Pure', 'file:///aaaaaaaaaa3');
+  });
+
+  test('matches part of a title, ignoring case, in title order', async () => {
+    expect((await searchLibrarySongs(db, ' HOUR ')).map((s) => s.title)).toEqual(['Glass Hours']);
+    expect((await searchLibrarySongs(db, 's')).map((s) => s.title)).toEqual(['Glass Hours', 'Harbor Lights']);
+  });
+
+  test('treats % and _ as plain text', async () => {
+    expect((await searchLibrarySongs(db, '%')).map((s) => s.title)).toEqual(['100% Pure']);
+    expect(await searchLibrarySongs(db, '_')).toEqual([]);
+  });
+
+  test('matches an artist or an album too', async () => {
+    const artistId = await findOrCreateArtist(db, 'Mira Okafor');
+    const albumId = await findOrCreateAlbum(db, 'Paper Lanterns');
+    await addSong(db, { source: 'youtube', ytVideoId: 'aaaaaaaaaa4', quality: 'normal', title: 'One', fileUri: 'file:///4', artistId });
+    await addSong(db, { source: 'youtube', ytVideoId: 'aaaaaaaaaa5', quality: 'normal', title: 'Two', fileUri: 'file:///5', albumId });
+
+    expect((await searchLibrarySongs(db, 'okafor')).map((s) => s.title)).toEqual(['One']);
+    expect((await searchLibrarySongs(db, 'lantern')).map((s) => s.title)).toEqual(['Two']);
+  });
+
+  test('a blank query finds nothing', async () => {
+    expect(await searchLibrarySongs(db, '  ')).toEqual([]);
+  });
 });

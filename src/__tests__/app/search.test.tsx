@@ -1,9 +1,10 @@
 import { beforeEach, afterEach, expect, jest, test } from '@jest/globals';
-import { userEvent } from '@testing-library/react-native';
+import { userEvent, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import * as SecureStore from 'expo-secure-store';
 
+import { fakeAudio } from '../../../jest/fake-audio';
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import SearchScreen from '@/app/search';
 import AppTabs from '@/components/app-tabs';
@@ -238,4 +239,67 @@ test('Manage opens the Downloads screen', async () => {
   await user.press(await screen.findByRole('link', { name: 'Manage downloads' }));
 
   expect(router.getPathname()).toBe('/downloads');
+});
+
+test('In my library searches the songs on this phone, without the server', async () => {
+  await addSong(mockDb, { source: 'youtube', ytVideoId: 'BSTsnWoslP4', quality: 'normal', title: 'Bohemian Rhapsody', fileUri: 'file:///a.m4a' });
+  const fetchMock = jest.spyOn(globalThis, 'fetch');
+  const { user } = await openSearch();
+
+  await user.press(screen.getByRole('radio', { name: 'In my library' }));
+  expect(screen.getByText('Search the songs on this phone, even offline.')).toBeTruthy();
+  await submit(user, 'rhap');
+
+  expect(await screen.findByRole('button', { name: /^Bohemian Rhapsody/ })).toBeTruthy();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test('switching scope repeats the search in the other place', async () => {
+  jest.spyOn(globalThis, 'fetch').mockResolvedValue(json({ results: [SONG] }));
+  const { user } = await openSearch();
+  await submit(user, 'zzz');
+  await screen.findByLabelText('Bohemian Rhapsody, Queen · 5:55');
+
+  await user.press(screen.getByRole('radio', { name: 'In my library' }));
+
+  expect(await screen.findByText('No songs in your library match “zzz”.')).toBeTruthy();
+});
+
+async function searchLibraryFor(user: ReturnType<typeof userEvent.setup>, query: string) {
+  await user.press(screen.getByRole('radio', { name: 'In my library' }));
+  await submit(user, query);
+}
+
+test('tapping a song found in the library plays it', async () => {
+  await addSong(mockDb, { source: 'youtube', ytVideoId: 'BSTsnWoslP4', quality: 'normal', title: 'Bohemian Rhapsody', fileUri: 'file:///a.m4a' });
+  const { user } = await openSearch();
+  await searchLibraryFor(user, 'rhap');
+
+  await user.press(await screen.findByRole('button', { name: /^Bohemian Rhapsody/ }));
+
+  await waitFor(() => expect(fakeAudio.latest?.sources.map((s) => s.uri)).toEqual(['file:///a.m4a']));
+});
+
+test('Back to search clears library results', async () => {
+  await addSong(mockDb, { source: 'youtube', ytVideoId: 'BSTsnWoslP4', quality: 'normal', title: 'Bohemian Rhapsody', fileUri: 'file:///a.m4a' });
+  const { user } = await openSearch();
+  await searchLibraryFor(user, 'rhap');
+  await screen.findByRole('button', { name: /^Bohemian Rhapsody/ });
+
+  await user.press(screen.getByRole('button', { name: 'Back to search' }));
+
+  expect(screen.getByText('Search the songs on this phone, even offline.')).toBeTruthy();
+});
+
+test('library results are fresh when the tab is opened again', async () => {
+  const id = await addSong(mockDb, { source: 'youtube', ytVideoId: 'BSTsnWoslP4', quality: 'normal', title: 'Bohemian Rhapsody', fileUri: 'file:///a.m4a' });
+  const { user } = await openSearch();
+  await searchLibraryFor(user, 'rhap');
+  await screen.findByRole('button', { name: /^Bohemian Rhapsody/ });
+
+  await user.press(screen.getByRole('tab', { name: 'Library' }));
+  await mockDb.runAsync('DELETE FROM songs WHERE id = ?', [id]);
+  await user.press(screen.getByRole('tab', { name: 'Search' }));
+
+  expect(await screen.findByText('No songs in your library match “rhap”.')).toBeTruthy();
 });

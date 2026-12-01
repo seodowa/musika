@@ -5,7 +5,7 @@ import { useDownloadQueue } from '@/controllers/download-queue';
 import { apiErrorMessage } from '@/controllers/server-settings';
 import { searchSongs, type RemoteSong } from '@/models/musika-api';
 import { loadServerSettings } from '@/models/server-settings';
-import { downloadedVideoIds } from '@/models/songs';
+import { downloadedVideoIds, searchLibrarySongs, type SongRow } from '@/models/songs';
 
 export type OnlineSearch =
   | { status: 'idle' }
@@ -122,4 +122,35 @@ export function useResultDownloads(songs: readonly RemoteSong[]) {
     downloading: states.filter((state) => state === 'waiting').length,
     saved: states.filter((state) => state === 'done').length,
   };
+}
+
+export function useLibrarySearch() {
+  const db = useSQLiteContext();
+  const [result, setResult] = useState<{ query: string; songs: SongRow[] } | null>(null);
+  const latest = useRef(0);
+  const lastQuery = useRef('');
+
+  const search = useCallback(
+    async (text: string) => {
+      const query = text.trim();
+      lastQuery.current = query;
+      const run = ++latest.current;
+      if (!query) return setResult(null);
+      const songs = await searchLibrarySongs(db, query).catch(() => []);
+      if (run === latest.current) setResult({ query, songs });
+    },
+    [db],
+  );
+
+  const clear = useCallback(() => {
+    latest.current += 1;
+    lastQuery.current = '';
+    setResult(null);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    if (lastQuery.current) await search(lastQuery.current);
+  }, [search]);
+
+  return { result, search, clear, refresh };
 }

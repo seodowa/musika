@@ -5,16 +5,60 @@ import { AccessibilityInfo, BackHandler, StyleSheet, Text, TextInput, View } fro
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { DownloadButton } from '@/components/download-button';
+import { FilterChips } from '@/components/filter-chips';
 import { LibraryRow } from '@/components/library-row';
 import { LibrarySkeleton } from '@/components/library-skeleton';
 import { SCREEN_GUTTER, Screen, useBottomBarSpace } from '@/components/screen';
 import { formatTime } from '@/components/seek-bar';
 import { Touchable } from '@/components/touchable';
-import { useOnlineSearch, useResultDownloads, type OnlineSearch } from '@/controllers/search';
+import { usePlayer } from '@/controllers/player';
+import { useLibrarySearch, useOnlineSearch, useResultDownloads, type OnlineSearch } from '@/controllers/search';
 import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
 import type { RemoteSong } from '@/models/musika-api';
+import type { SongRow } from '@/models/songs';
 
 const NO_SONGS: RemoteSong[] = [];
+const SCOPES = ['In my library', 'Online'] as const;
+type Scope = (typeof SCOPES)[number];
+
+const librarySubtitle = (song: SongRow) =>
+  [song.artistName, song.durationMs === null ? null : formatTime(song.durationMs / 1000)].filter(Boolean).join(' · ');
+
+function LibraryResults({ result, bottom }: { result: { query: string; songs: SongRow[] } | null; bottom: number }) {
+  const { play } = usePlayer();
+  const songs = result?.songs ?? [];
+  return (
+    <FlashList
+      testID="library-results"
+      data={songs}
+      keyExtractor={(song) => String(song.id)}
+      renderItem={({ item, index }) => (
+        <LibraryRow
+          title={item.title}
+          subtitle={librarySubtitle(item)}
+          artworkPath={item.artworkPath}
+          onPress={() => play(songs, index)}
+        />
+      )}
+      ListHeaderComponent={
+        songs.length > 0 ? (
+          <Text accessibilityRole="header" style={[styles.heading, styles.header]}>
+            Songs
+          </Text>
+        ) : null
+      }
+      ListEmptyComponent={
+        <Text style={styles.hint}>
+          {result ? `No songs in your library match “${result.query}”.` : 'Search the songs on this phone, even offline.'}
+        </Text>
+      }
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+      style={styles.list}
+      contentContainerStyle={[styles.listContent, { paddingBottom: Space.xl + bottom }]}
+    />
+  );
+}
 
 const songSubtitle = (song: RemoteSong) =>
   [song.artist, song.durationMs === null ? null : formatTime(song.durationMs / 1000)].filter(Boolean).join(' · ');
@@ -29,18 +73,39 @@ function announcement(state: OnlineSearch) {
 
 export default function SearchScreen() {
   const [text, setText] = useState('');
+  const [scope, setScope] = useState<Scope>('Online');
   const { state, search, clear, stop } = useOnlineSearch();
+  const { result: libraryResult, search: searchLibrary, clear: clearLibrary, refresh: refreshLibrary } = useLibrarySearch();
   const bottomBars = useBottomBarSpace();
-  const showingResults = state.status !== 'idle';
+  const showingResults = scope === 'Online' ? state.status !== 'idle' : libraryResult !== null;
+  const submit = (query: string, inScope: Scope = scope) =>
+    inScope === 'Online' ? search(query) : searchLibrary(query).catch(() => {});
+  const chooseScope = (next: Scope) => {
+    setScope(next);
+    if (next === 'In my library') clearLibrary();
+    submit(text, next);
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      if (scope === 'In my library') refreshLibrary().catch(() => {});
+    }, [scope, refreshLibrary]),
+  );
   const songs = state.status === 'done' ? state.songs : NO_SONGS;
   const downloads = useResultDownloads(songs);
 
   const back = useCallback(() => {
     setText('');
     clear();
-  }, [clear]);
+    clearLibrary();
+  }, [clear, clearLibrary]);
 
-  const spoken = announcement(state);
+  const spoken =
+    scope === 'Online'
+      ? announcement(state)
+      : libraryResult
+        ? `${libraryResult.songs.length === 1 ? '1 song' : `${libraryResult.songs.length} songs`} found in your library for “${libraryResult.query}”.`
+        : '';
   useEffect(() => {
     if (spoken) AccessibilityInfo.announceForAccessibility(spoken);
   }, [spoken]);
@@ -77,8 +142,8 @@ export default function SearchScreen() {
             accessibilityLabel="Search songs"
             value={text}
             onChangeText={setText}
-            onSubmitEditing={() => search(text)}
-            placeholder="Songs or artists"
+            onSubmitEditing={() => submit(text)}
+            placeholder="Songs, artists or albums"
             placeholderTextColor={Palette.textMuted}
             returnKeyType="search"
             autoCorrect={false}
@@ -86,6 +151,12 @@ export default function SearchScreen() {
           />
         </View>
       </View>
+      <View style={styles.scopes}>
+        <FilterChips label="Search in" options={SCOPES} selected={scope} onSelect={chooseScope} />
+      </View>
+      {scope === 'In my library' ? (
+        <LibraryResults result={libraryResult} bottom={bottomBars} />
+      ) : (
       <FlashList
         testID="search-results"
         data={songs}
@@ -147,6 +218,7 @@ export default function SearchScreen() {
         style={styles.list}
         contentContainerStyle={[styles.listContent, { paddingBottom: Space.xl + bottomBars }]}
       />
+      )}
     </Screen>
   );
 }
@@ -203,6 +275,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.lg,
   },
   input: { ...Type.body, flex: 1, minWidth: 0, minHeight: MinTouchTarget, color: Palette.text },
+  scopes: { marginTop: Space.md },
   list: { marginHorizontal: -SCREEN_GUTTER },
   listContent: { paddingHorizontal: SCREEN_GUTTER, paddingTop: Space.xl },
   header: { marginBottom: Space.sm },

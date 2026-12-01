@@ -35,7 +35,7 @@ type RemoteSong = {
   artworkUrl: string | null;
 };
 
-type ApiError = 'unauthorized' | 'rate_limited' | 'busy' | 'bad_gateway' | 'offline' | 'bad_response';
+type ApiError = 'unauthorized' | 'rate_limited' | 'busy' | 'bad_gateway' | 'server' | 'offline' | 'bad_response';
 
 // downloads table row. A finished download is deleted and becomes a songs row.
 type Download = {
@@ -53,11 +53,11 @@ type Download = {
 
 ```
 A1 server settings model
- └─ A2 server settings screen
-     └─ A3 API client
-         ├─ A4 Search screen + song results
-         └─ A5 downloads tables ─┐
-B9 backend Range support ────────┴─ A6 download worker ── A7 Results download buttons ── A8 Downloads screen ── A9 albums/playlists
+ └─ A3 API client
+     ├─ A2 server settings screen (its Test button calls A3)
+     ├─ A4 Search screen + song results
+     └─ A5 downloads tables ─┐
+B9 backend Range support ────┴─ A6 download worker ── A7 Results download buttons ── A8 Downloads screen ── A9 albums/playlists
 ```
 
 Each step is one component plus its test. Review-gated: A1 (secrets storage, new dependency), A5 (schema migration), A6 (new dependency), B9 (public API change).
@@ -76,15 +76,15 @@ Each step is one component plus its test. Review-gated: A1 (secrets storage, new
 
 ## A3 · API client
 
-- [ ] Files: `src/models/musika-api.ts`, test
-- [ ] Change: `search(settings, q, kind)` and `downloadRequest(settings, videoId, quality)` returning URL and headers. Parses JSON at the boundary into `RemoteSong` (and later album/playlist shapes). Maps 401, 429, 503, 502, network failure and bad JSON to `ApiError`. Timeout on search.
-- [ ] Unit: each status maps to its error; a malformed result is dropped, not trusted.
+- [x] Files: `src/models/musika-api.ts`, test
+- [x] Change: `searchSongs(settings, q, signal?)` and `downloadRequest(settings, videoId, quality)` returning URL and headers. Parses JSON at the boundary into `RemoteSong`; album/playlist shapes come with A9. Maps 401, 429, 503, 502, other errors, network failure and bad JSON to `ApiError`, with `Retry-After` in ms. No timer: the caller aborts a stale search with its `AbortSignal`, which rethrows.
+- [x] Unit: each status maps to its error; a malformed result is dropped, not trusted.
 
 ## A4 · Search screen and song results
 
 - [ ] Files: `src/app/search.tsx`, a results view, test
 - [ ] Design: `D-Search` (field, "In my library" / "Online" toggle, Recent with "Clear all" and remove) and `D-Results` (back, query pill, chips, song rows). No Browse tiles, no artist card; only the Songs chip until A9.
-- [ ] Change: "In my library" searches the local `songs` table. "Online" calls the server. Recent searches are stored locally (A5 table; until then, in memory). States: no server set (link to settings), offline, loading, empty, error. Songs already in the library show as downloaded.
+- [ ] Change: each new query and leaving the screen abort the search in flight (no timer, so a server that never answers is cut off this way). "In my library" searches the local `songs` table. "Online" calls the server. Recent searches are stored locally (A5 table; until then, in memory). States: no server set (link to settings), offline, loading, empty, error. Songs already in the library show as downloaded.
 
 ## A5 · Downloads tables
 

@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-12-01 · Automatic backend deploys
+
+- Done: `.github/workflows/deploy-backend.yml` (self-hosted runner labelled `musika-server`; push to `main` touching `backend/`, or by hand), `backend/deploy/musika-deploy` (root-only script: reset `uv.lock`, pull `main`, sync with yt-dlp upgraded, restart), `musika-ytdlp-upgrade.service` shares its lock, README "Automatic deploys" (deploy key for root, runner, sudo rule with no arguments), `DECISIONS.md`.
+- Verified: `sh -n` on the script, YAML parses, `systemd-analyze verify` on the unit clean; two security reviews by a subagent, approved after fixes.
+- Not done / known issues: nothing ran on the server or on GitHub. The updated `musika-ytdlp-upgrade.service` must be copied to the server.
+- Next: user follows README "Automatic deploys", then runs the workflow by hand; then the phone check from the entry below.
+- Blocked on: the user's server setup.
+
 ## 2026-12-01 · App side: plan, server settings, search, download queue
 
 - Done: `docs/app-plan.md` (the app plan; decisions in `DECISIONS.md`). A1 `src/models/server-settings.ts`: URL and key in `expo-secure-store` (new dependency), validated before saving. A3 `src/models/musika-api.ts`: search client, error mapping, download request. A2 `src/app/server.tsx`, `src/controllers/server-settings.ts`: Server screen from Profile with Save and Test connection. `src/components/artwork.tsx`: online artwork skips the local thumbnail. A4a `src/app/search.tsx`, `src/controllers/search.ts`: online song search with cancel on new query, back or leaving the tab. A5 migration V5 (`downloads`, `download_prefs`, `recent_searches`) and `src/models/downloads.ts`. B9 `backend/app/routers/download.py`: `Range` resume with `ETag`/`If-Range` and `X-Partial-SHA256` (the phone can't read response headers, so it sends the hash of the bytes it has). `jest/fake-file-system.ts`: shared fake. A6a `src/models/download-files.ts`: a finished download becomes a library song (`.m4a` Normal, `.opus` High), artwork fetched afterwards.

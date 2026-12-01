@@ -1,0 +1,16 @@
+#!/bin/sh
+# Installed root-owned at /usr/local/sbin/musika-deploy; the CI runner may run only this file with sudo.
+set -eu
+PATH=/usr/local/bin:/usr/bin:/bin
+export PATH
+
+# Shares a lock with the weekly yt-dlp upgrade, so the two never sync the venv at once.
+exec 9>/run/musika-deploy.lock
+flock 9
+
+cd /opt/musika
+# The weekly yt-dlp upgrade edits uv.lock on the server; the repository's copy wins, then yt-dlp is upgraded again.
+git checkout -- backend/uv.lock
+git pull --ff-only origin main
+UV_PYTHON_INSTALL_DIR=/opt/musika-python uv sync --no-dev --upgrade-package yt-dlp --directory /opt/musika/backend
+systemctl restart musika-backend

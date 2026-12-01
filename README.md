@@ -57,4 +57,24 @@ The backend runs on one home server: one uvicorn process reached through a Cloud
 6. Add your domain to Cloudflare. In the Zero Trust dashboard, go to Networks → Tunnels, create a Cloudflared tunnel, and run the Debian install commands it shows on the server. Add a public hostname (for example `musika.<your domain>`) with service type `HTTP` and URL `127.0.0.1:8000`.
 7. Check: `curl https://<your domain>/health` returns `{"status":"ok"}`.
 
+### Automatic deploys
+
+`.github/workflows/deploy-backend.yml` redeploys the backend when a push to `main` changes `backend/`, or when run by hand from the Actions tab. It runs on a GitHub self-hosted runner on the home server, which connects out to GitHub, so it works behind CGNAT. The runner can run one command as root: `backend/deploy/musika-deploy`, which resets `uv.lock`, pulls `main`, syncs dependencies and restarts the service.
+
+1. Give root read-only access to the repository: run `install -d -m 700 /root/.ssh` and `ssh-keygen -t ed25519 -N '' -f /root/.ssh/musika_deploy` as root, add `/root/.ssh/musika_deploy.pub` under the repository's Settings → Deploy keys (read access only), and add to `/root/.ssh/config`:
+   ```
+   Host github.com
+     IdentityFile /root/.ssh/musika_deploy
+     IdentitiesOnly yes
+   ```
+   Then run `ssh-keyscan github.com >> /root/.ssh/known_hosts`, and make sure the clone pulls over SSH: `git -C /opt/musika remote set-url origin git@github.com:seodowa/musika.git`. `/opt/musika` must be owned by root (it is, if you cloned it as root in step 2 of Backend server): the deploy runs git as root, and git refuses a repository another user owns.
+2. Pull this setup once by hand: `git -C /opt/musika pull --ff-only origin main` as root.
+3. Create the runner user: `useradd --system --create-home --shell /bin/bash github-runner`.
+4. In the repository settings, go to Actions → Runners → New self-hosted runner, pick Linux, and run its download and `config.sh` commands as `github-runner` in that user's home (open a shell with `sudo -iu github-runner`). When `config.sh` asks for labels, add `musika-server`. Then install it as a service: `sudo ./svc.sh install github-runner` and `sudo ./svc.sh start`.
+5. Install the deploy script owned by root, so the runner can't change it: `install -o root -g root -m 755 /opt/musika/backend/deploy/musika-deploy /usr/local/sbin/musika-deploy`. Copy the updated `musika-ytdlp-upgrade.service` to `/etc/systemd/system/` and run `systemctl daemon-reload`; both now share one lock. Repeat this step when either file changes in the repository.
+6. Allow only that command, with no arguments: run `visudo -f /etc/sudoers.d/musika-deploy` and add `github-runner ALL=(root) NOPASSWD: /usr/local/sbin/musika-deploy ""`.
+7. Check: in the Actions tab, run "Deploy backend" by hand. Both steps go green.
+
+Keep the repository private while the runner is installed, and give write access only to people you trust with the server. A self-hosted runner runs workflow code on the server. This workflow triggers only on pushes to `main` and by hand, but a change to any workflow that sets `runs-on: self-hosted` would also run there, so review workflow changes before merging. A deploy keeps yt-dlp at its newest version, like the weekly timer.
+
 uvicorn listens on `127.0.0.1:8000` only and trusts `X-Forwarded-For` only from `cloudflared` on the same machine, so the rate limit counts each phone's own address. Cloudflare decrypts the traffic at its edge, so it can see the API key and every request. The timer upgrades yt-dlp weekly and restarts the backend, because YouTube changes break old yt-dlp versions; the upgrade changes `uv.lock` on the server.

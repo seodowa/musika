@@ -1,0 +1,25 @@
+name: Deploy backend
+
+# Runs on the home server's self-hosted runner. Never add pull_request here:
+# the job executes on that machine.
+on:
+  push:
+    branches: [main]
+    paths: ['backend/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, musika-server]
+    steps:
+      - name: Pull, sync and restart
+        run: sudo /usr/local/sbin/musika-deploy
+      - name: Health check
+        run: curl -fsS --retry 5 --retry-connrefused --retry-delay 2 http://127.0.0.1:8000/health

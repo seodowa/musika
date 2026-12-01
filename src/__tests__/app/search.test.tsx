@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, expect, jest, test } from '@jest/globals';
-import { userEvent, waitFor } from '@testing-library/react-native';
+import { userEvent, waitFor, within } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import * as SecureStore from 'expo-secure-store';
@@ -10,6 +10,7 @@ import SearchScreen from '@/app/search';
 import AppTabs from '@/components/app-tabs';
 import type { Db } from '@/models/db';
 import { migrate } from '@/models/migrations';
+import { addRecentSearch } from '@/models/recent-searches';
 import { addSong } from '@/models/songs';
 
 let mockDb: Db;
@@ -302,4 +303,41 @@ test('library results are fresh when the tab is opened again', async () => {
   await user.press(screen.getByRole('tab', { name: 'Search' }));
 
   expect(await screen.findByText('No songs in your library match “rhap”.')).toBeTruthy();
+});
+
+test('a search is remembered and can be run again from Recent', async () => {
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async () => json({ results: [SONG] }));
+  const { user } = await openSearch();
+  await submit(user, 'queen');
+  await screen.findByLabelText('Bohemian Rhapsody, Queen · 5:55');
+  await user.press(screen.getByRole('button', { name: 'Back to search' }));
+
+  await user.press(await screen.findByRole('button', { name: 'Search for queen again' }));
+
+  expect(await screen.findByLabelText('Bohemian Rhapsody, Queen · 5:55')).toBeTruthy();
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(screen.getByLabelText('Search songs').props.value).toBe('queen');
+});
+
+test('recent searches can be removed one by one or all at once', async () => {
+  await addRecentSearch(mockDb, 'harbor lights', 1);
+  await addRecentSearch(mockDb, 'glass hours', 2);
+  const { user } = await openSearch();
+
+  await user.press(await screen.findByRole('button', { name: 'Remove glass hours from recent searches' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Search for glass hours again' })).toBeNull());
+  expect(screen.getByRole('button', { name: 'Search for harbor lights again' })).toBeTruthy();
+
+  await user.press(screen.getByRole('button', { name: 'Clear all recent searches' }));
+  await waitFor(() => expect(screen.queryByText('Recent')).toBeNull());
+});
+
+test('recent searches show in the library scope too, inside the scrolling list', async () => {
+  await addRecentSearch(mockDb, 'harbor lights', 1);
+  const { user } = await openSearch();
+
+  await user.press(screen.getByRole('radio', { name: 'In my library' }));
+
+  expect(await screen.findByRole('button', { name: 'Search for harbor lights again' })).toBeTruthy();
+  expect(within(screen.getByTestId('library-results')).getByText('Recent')).toBeTruthy();
 });

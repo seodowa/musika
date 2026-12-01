@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDownloadQueue } from '@/controllers/download-queue';
 import { apiErrorMessage } from '@/controllers/server-settings';
 import { searchSongs, type RemoteSong } from '@/models/musika-api';
+import { addRecentSearch, clearRecentSearches, listRecentSearches, removeRecentSearch } from '@/models/recent-searches';
 import { loadServerSettings } from '@/models/server-settings';
 import { downloadedVideoIds, searchLibrarySongs, type SongRow } from '@/models/songs';
 
@@ -153,4 +154,36 @@ export function useLibrarySearch() {
   }, [search]);
 
   return { result, search, clear, refresh };
+}
+
+export function useRecentSearches() {
+  const db = useSQLiteContext();
+  const [recent, setRecent] = useState<string[]>([]);
+
+  const reload = useCallback(async () => setRecent(await listRecentSearches(db).catch(() => [])), [db]);
+
+  useEffect(() => {
+    let current = true;
+    listRecentSearches(db).then(
+      (rows) => current && setRecent(rows),
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [db]);
+
+  const run = useCallback(
+    (change: Promise<void>) => {
+      change.then(reload, reload);
+    },
+    [reload],
+  );
+
+  return {
+    recent,
+    add: useCallback((query: string) => run(addRecentSearch(db, query)), [db, run]),
+    remove: useCallback((query: string) => run(removeRecentSearch(db, query)), [db, run]),
+    clearAll: useCallback(() => run(clearRecentSearches(db)), [db, run]),
+  };
 }

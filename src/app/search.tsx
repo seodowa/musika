@@ -1,6 +1,6 @@
 import { FlashList } from '@shopify/flash-list';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { AccessibilityInfo, BackHandler, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -12,7 +12,7 @@ import { SCREEN_GUTTER, Screen, useBottomBarSpace } from '@/components/screen';
 import { formatTime } from '@/components/seek-bar';
 import { Touchable } from '@/components/touchable';
 import { usePlayer } from '@/controllers/player';
-import { useLibrarySearch, useOnlineSearch, useResultDownloads, type OnlineSearch } from '@/controllers/search';
+import { useLibrarySearch, useOnlineSearch, useRecentSearches, useResultDownloads, type OnlineSearch } from '@/controllers/search';
 import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
 import type { RemoteSong } from '@/models/musika-api';
 import type { SongRow } from '@/models/songs';
@@ -24,7 +24,60 @@ type Scope = (typeof SCOPES)[number];
 const librarySubtitle = (song: SongRow) =>
   [song.artistName, song.durationMs === null ? null : formatTime(song.durationMs / 1000)].filter(Boolean).join(' · ');
 
-function LibraryResults({ result, bottom }: { result: { query: string; songs: SongRow[] } | null; bottom: number }) {
+function RecentSearches({
+  recent,
+  onPick,
+  onRemove,
+  onClear,
+}: {
+  recent: string[];
+  onPick: (query: string) => void;
+  onRemove: (query: string) => void;
+  onClear: () => void;
+}) {
+  if (recent.length === 0) return null;
+  return (
+    <View style={styles.recent}>
+      <View style={styles.headingRow}>
+        <Text accessibilityRole="header" style={styles.heading}>
+          Recent
+        </Text>
+        <Touchable accessibilityRole="button" accessibilityLabel="Clear all recent searches" onPress={onClear} style={styles.manage}>
+          <Text style={styles.recentClear}>Clear all</Text>
+        </Touchable>
+      </View>
+      {recent.map((query) => (
+        <View key={query} style={styles.recentRow}>
+          <Touchable accessibilityRole="button" accessibilityLabel={`Search for ${query} again`} onPress={() => onPick(query)} style={styles.recentQuery}>
+            <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={Palette.textMuted} strokeWidth={2} strokeLinecap="round" aria-hidden focusable={false}>
+              <Circle cx={12} cy={12} r={9} />
+              <Path d="M12 7v5l3 2" />
+            </Svg>
+            <Text numberOfLines={1} style={styles.recentText}>
+              {query}
+            </Text>
+          </Touchable>
+          <Touchable accessibilityRole="button" accessibilityLabel={`Remove ${query} from recent searches`} onPress={() => onRemove(query)} style={styles.recentRemove}>
+            <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={Palette.textMuted} strokeWidth={2} strokeLinecap="round" aria-hidden focusable={false}>
+              <Path d="M6 6l12 12" />
+              <Path d="M18 6L6 18" />
+            </Svg>
+          </Touchable>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function LibraryResults({
+  result,
+  bottom,
+  recent,
+}: {
+  result: { query: string; songs: SongRow[] } | null;
+  bottom: number;
+  recent: ReactElement;
+}) {
   const { play } = usePlayer();
   const songs = result?.songs ?? [];
   return (
@@ -41,7 +94,9 @@ function LibraryResults({ result, bottom }: { result: { query: string; songs: So
         />
       )}
       ListHeaderComponent={
-        songs.length > 0 ? (
+        !result ? (
+          recent
+        ) : songs.length > 0 ? (
           <Text accessibilityRole="header" style={[styles.heading, styles.header]}>
             Songs
           </Text>
@@ -78,8 +133,20 @@ export default function SearchScreen() {
   const { result: libraryResult, search: searchLibrary, clear: clearLibrary, refresh: refreshLibrary } = useLibrarySearch();
   const bottomBars = useBottomBarSpace();
   const showingResults = scope === 'Online' ? state.status !== 'idle' : libraryResult !== null;
+  const recentSearches = useRecentSearches();
   const submit = (query: string, inScope: Scope = scope) =>
     inScope === 'Online' ? search(query) : searchLibrary(query).catch(() => {});
+  const submitNew = (query: string) => {
+    recentSearches.add(query);
+    submit(query);
+  };
+  const pickRecent = (query: string) => {
+    setText(query);
+    submitNew(query);
+  };
+  const recent = (
+    <RecentSearches recent={recentSearches.recent} onPick={pickRecent} onRemove={recentSearches.remove} onClear={recentSearches.clearAll} />
+  );
   const chooseScope = (next: Scope) => {
     setScope(next);
     if (next === 'In my library') clearLibrary();
@@ -142,7 +209,7 @@ export default function SearchScreen() {
             accessibilityLabel="Search songs"
             value={text}
             onChangeText={setText}
-            onSubmitEditing={() => submit(text)}
+            onSubmitEditing={() => submitNew(text)}
             placeholder="Songs, artists or albums"
             placeholderTextColor={Palette.textMuted}
             returnKeyType="search"
@@ -155,7 +222,7 @@ export default function SearchScreen() {
         <FilterChips label="Search in" options={SCOPES} selected={scope} onSelect={chooseScope} />
       </View>
       {scope === 'In my library' ? (
-        <LibraryResults result={libraryResult} bottom={bottomBars} />
+        <LibraryResults result={libraryResult} bottom={bottomBars} recent={recent} />
       ) : (
       <FlashList
         testID="search-results"
@@ -174,7 +241,9 @@ export default function SearchScreen() {
           );
         }}
         ListHeaderComponent={
-          songs.length > 0 ? (
+          !showingResults ? (
+            recent
+          ) : songs.length > 0 ? (
             <View style={styles.header}>
               <View style={styles.headingRow}>
                 <Text accessibilityRole="header" style={styles.heading}>
@@ -276,6 +345,12 @@ const styles = StyleSheet.create({
   },
   input: { ...Type.body, flex: 1, minWidth: 0, minHeight: MinTouchTarget, color: Palette.text },
   scopes: { marginTop: Space.md },
+  recent: { marginBottom: Space.lg },
+  recentClear: { ...Type.meta, color: Palette.textMuted },
+  recentRow: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, minHeight: 52 },
+  recentQuery: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: Space.md, minHeight: MinTouchTarget, borderRadius: Radius.md },
+  recentText: { ...Type.body, color: Palette.text, flexShrink: 1 },
+  recentRemove: { width: MinTouchTarget, height: MinTouchTarget, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.md },
   list: { marginHorizontal: -SCREEN_GUTTER },
   listContent: { paddingHorizontal: SCREEN_GUTTER, paddingTop: Space.xl },
   header: { marginBottom: Space.sm },

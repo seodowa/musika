@@ -129,11 +129,16 @@ export default function SearchScreen() {
         }
         ListFooterComponent={
           songs.length > 0 ? (
-            <Text accessibilityLiveRegion="polite" style={[styles.hint, styles.footer]}>
-              {downloads.downloading > 0
-                ? `Downloading ${downloads.downloading === 1 ? '1 song' : `${downloads.downloading} songs`} for offline play`
-                : `${downloads.saved} of ${songs.length} saved for offline play`}
-            </Text>
+            <View style={styles.footer}>
+              <Text accessibilityLiveRegion="polite" style={[styles.hint, styles.footerText]}>
+                {downloads.downloading > 0
+                  ? `Downloading ${downloads.downloading === 1 ? '1 song' : `${downloads.downloading} songs`} for offline play`
+                  : `${downloads.saved} of ${songs.length} saved for offline play`}
+              </Text>
+              <Touchable accessibilityRole="link" accessibilityLabel="Manage downloads" onPress={() => router.navigate('/downloads')} style={styles.manage}>
+                <Text style={styles.manageText}>Manage</Text>
+              </Touchable>
+            </View>
           ) : null
         }
         ListEmptyComponent={<SearchMessage state={state} onRetry={search} />}
@@ -201,7 +206,10 @@ const styles = StyleSheet.create({
   list: { marginHorizontal: -SCREEN_GUTTER },
   listContent: { paddingHorizontal: SCREEN_GUTTER, paddingTop: Space.xl },
   header: { marginBottom: Space.sm },
-  footer: { marginTop: Space.md },
+  footer: { flexDirection: 'row', alignItems: 'center', gap: Space.md, marginTop: Space.md },
+  footerText: { flex: 1 },
+  manage: { minHeight: MinTouchTarget, justifyContent: 'center', paddingHorizontal: Space.sm, borderRadius: Radius.md },
+  manageText: { ...Type.label, color: Palette.text },
   headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Space.md },
   heading: { ...Type.heading, color: Palette.text },
   downloadAll: {

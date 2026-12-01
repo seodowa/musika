@@ -1,0 +1,122 @@
+# App plan: server, search and downloads (draft, 2026-12-01)
+
+Goal: from the phone, search YouTube Music through the home server and download songs as audio files that then play offline like any other library song. Follows `DECISIONS.md` and `docs/backend-plan.md` (shared access key, Normal/High quality, MVC layout). Playback never depends on the server.
+
+Today: `src/app/search.tsx` is an empty `Screen`. Profile has only links. The `songs` table already accepts `source = 'youtube'` rows with `yt_video_id` and `quality` (`src/models/songs.ts` `NewSong`). There is no network code in the app.
+
+Design: the "Midnight × Deck" canvas boards `D-Search`, `D-Results` and `D-Downloads` (https://claude.ai/artifact/FARRubsreYRHiSXqb7zzzz). Departures from them are listed under each step and in `DECISIONS.md` (2026-12-01).
+
+## Decisions made while planning (user, 2026-12-01)
+
+- The server URL and key live in `expo-secure-store` (new dependency, approved).
+- Downloads keep running while the app is closed to the background, as long as Android keeps the process alive. When the app is killed (by the user or by Android), they resume on the next launch from the bytes already on the phone. Android `expo-file-system` downloads run in the app process (OkHttp); a native DownloadManager module is out of scope.
+- Resume uses HTTP `Range` from the phone to the server (B9). yt-dlp's own resume does not apply: it only covers the server's fetch from YouTube, and the server keeps no file between requests.
+- A High download (`audio/webm`, Opus) is saved with the `.opus` extension. Normal (`audio/mp4`) is saved as `.m4a`.
+- Search covers songs first. Albums and playlists, with "download all", come after songs work end to end.
+- Results chips are Songs, Albums, Playlists. The design's Artists chip and "Top result · Artist" card are left out: the server has no artist search.
+- The design's Browse tiles are left out: nothing backs them.
+- Audio quality (Normal/High) sits on the Downloads screen, as in the design. Lossless is left out: YouTube doesn't serve it.
+- "Download on Wi-Fi only" is in scope, with `expo-network` (new dependency, approved). Off by default.
+
+## Data shapes
+
+```ts
+type ServerSettings = { url: string; key: string }; // secure store
+
+type DownloadPrefs = { quality: 'normal' | 'high'; wifiOnly: boolean }; // SQLite
+
+// Parsed from the server at the boundary; anything else is rejected.
+type RemoteSong = {
+  videoId: string; // ^[A-Za-z0-9_-]{11}$
+  title: string;
+  artist: string | null;
+  album: string | null;
+  durationMs: number | null;
+  artworkUrl: string | null;
+};
+
+type ApiError = 'unauthorized' | 'rate_limited' | 'busy' | 'bad_gateway' | 'offline' | 'bad_response';
+
+// downloads table row. A finished download is deleted and becomes a songs row.
+type Download = {
+  id: number;
+  song: RemoteSong;
+  quality: 'normal' | 'high';
+  state: 'queued' | 'running' | 'paused' | 'failed';
+  etag: string | null; // from the first response, sent back as If-Range
+  error: ApiError | null;
+  addedAt: number;
+};
+```
+
+## Steps in landing order
+
+```
+A1 server settings model
+ └─ A2 server settings screen
+     └─ A3 API client
+         ├─ A4 Search screen + song results
+         └─ A5 downloads tables ─┐
+B9 backend Range support ────────┴─ A6 download worker ── A7 Results download buttons ── A8 Downloads screen ── A9 albums/playlists
+```
+
+Each step is one component plus its test. Review-gated: A1 (secrets storage, new dependency), A5 (schema migration), A6 (new dependency), B9 (public API change).
+
+## A1 · Server settings model
+
+- [ ] Files: `package.json`, `src/models/server-settings.ts`, test, `jest/` mock for `expo-secure-store`
+- [ ] Change: `loadServerSettings()` and `saveServerSettings()`. The URL must be `https:` (plain `http:` allowed only in `__DEV__`), with no path, query or credentials; a trailing `/` is trimmed. The key must be at least 32 characters, matching the server. The key is never logged.
+- [ ] Unit: round trip; rejects `http:` in release, a short key, a URL with a path or credentials.
+
+## A2 · Server settings screen
+
+- [ ] Files: `src/app/server.tsx`, Profile link, test in `src/__tests__/app`
+- [ ] Change: URL field, key field (secure text entry), Save. A "Test" button makes one keyed request and shows OK, wrong key or unreachable. No design: built in the style of the existing screens.
+- [ ] Accessibility: labelled fields, errors announced.
+
+## A3 · API client
+
+- [ ] Files: `src/models/musika-api.ts`, test
+- [ ] Change: `search(settings, q, kind)` and `downloadRequest(settings, videoId, quality)` returning URL and headers. Parses JSON at the boundary into `RemoteSong` (and later album/playlist shapes). Maps 401, 429, 503, 502, network failure and bad JSON to `ApiError`. Timeout on search.
+- [ ] Unit: each status maps to its error; a malformed result is dropped, not trusted.
+
+## A4 · Search screen and song results
+
+- [ ] Files: `src/app/search.tsx`, a results view, test
+- [ ] Design: `D-Search` (field, "In my library" / "Online" toggle, Recent with "Clear all" and remove) and `D-Results` (back, query pill, chips, song rows). No Browse tiles, no artist card; only the Songs chip until A9.
+- [ ] Change: "In my library" searches the local `songs` table. "Online" calls the server. Recent searches are stored locally (A5 table; until then, in memory). States: no server set (link to settings), offline, loading, empty, error. Songs already in the library show as downloaded.
+
+## A5 · Downloads tables
+
+- [ ] Files: `src/models/migrations.ts` (V5), `src/models/downloads.ts`, test
+- [ ] Change: `downloads` table (`yt_video_id UNIQUE`), one-row `download_prefs` (quality, wifi only), `recent_searches`. `enqueue` skips songs already downloaded or queued. On launch, `running` rows go back to `queued`.
+
+## B9 · Backend: resumable downloads
+
+- [ ] Files: `backend/app/routers/download.py`, `backend/tests/test_download.py`, `docs/backend-plan.md`
+- [ ] Change: every 200 carries `ETag` (quoted SHA-256 of the body) and `Accept-Ranges: bytes`. `Range: bytes=N-` gets `206` with `Content-Range` and only the bytes from N. `If-Range` that doesn't match the new file's ETag gets a full `200`, so the phone never joins two different files. A start past the end gets `416`. yt-dlp still runs on every request; only the transfer is saved.
+- [ ] Unit: 206 body and headers; If-Range mismatch gives 200; 416; a missing or malformed `Range` gives 200.
+- [ ] Live: an interrupted `curl -C -` resume gives a file identical to a full download.
+
+## A6 · Download worker
+
+- [ ] Files: `package.json` (`expo-network`), `src/controllers/downloads.ts`, test
+- [ ] Change: one download at a time. Downloads to a temp file in the app's documents folder, then moves it to `downloads/<videoId>.m4a` or `.opus` and adds the `songs` row and artwork in one transaction. Waits while "Wi-Fi only" is on and the phone is not on Wi-Fi. On 503 waits `Retry-After`. Pause stops the transfer and keeps the partial file. Resume, and a restart after the app is killed, send `Range` from the partial file's size with `If-Range` set to the stored ETag; a 200 starts the file over. A failure marks the row `failed` and keeps the partial file for retry. A song row is only added once the file is complete; cancel deletes the partial file.
+- [ ] Live check on the phone: a High `.opus` and a Normal `.m4a` download both play, and a download finishes with the app in the background, and a download killed halfway resumes on relaunch and plays.
+
+## A7 · Download buttons on results
+
+- [ ] Design: `D-Results` row button: download icon, progress ring with stop (cancel), check (downloaded). "Download all" and the "Downloading N songs… Manage" line.
+
+## A8 · Downloads screen
+
+- [ ] Design: `D-Downloads`: songs count and size, free space, "Download on Wi-Fi only" switch, Normal/High quality, "In progress" with "Pause all" / "Resume all", "Downloaded" with remove. Reached from "Manage" on results.
+- [ ] Remove deletes the file, artwork and `songs` row.
+
+## A9 · Albums and playlists
+
+- [ ] Change: Albums and Playlists chips on results, album/playlist track list, "Download all".
+
+## Done when
+
+On mobile data, search a song, download it in both qualities, put the phone in airplane mode, and both play from the library. This is also the backend plan's B8 Result.

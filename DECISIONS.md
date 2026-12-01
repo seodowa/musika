@@ -2,6 +2,17 @@
 
 Newest first. Date, decision, reason, who made it.
 
+## 2026-12-01
+
+- **The app keeps the server URL and access key in `expo-secure-store`.** Reason: the key is a secret (`SECURITY.md`). Made by: user.
+- **Downloads keep running when the app is closed to the background but not killed. When the app is killed, they resume on the next launch from the bytes already on the phone.** The queue is saved in SQLite. Reason: `expo-file-system` downloads on Android run inside the app process, and a native DownloadManager module is too big for the gain, since each song takes about 8 to 15 s. Made by: user, on the agent's proposal.
+- **Interrupted downloads resume with HTTP `Range` from the phone to the server. `/download` answers `206` with an `ETag` (SHA-256 of the file) and honours `If-Range`, so a changed file is sent whole instead of joined.** Reason: saves the mobile data already received. yt-dlp's own resume doesn't apply, because the server keeps no file between requests and runs yt-dlp again each time. Made by: user, on the agent's proposal.
+- **A High download (WebM container, Opus audio) is saved with the `.opus` extension.** Reason: the `.webm` file only scanned in and played once renamed to `.opus` (B0 spike). Made by: user.
+- **App search covers songs first; albums and playlists with "download all" follow once songs work end to end.** Made by: user.
+- **Search results have Songs, Albums and Playlists chips. The design's Artists chip, "Top result · Artist" card and Browse tiles are left out.** Reason: the server has no artist search, and nothing backs the Browse tiles. Made by: user.
+- **Download quality is one Normal/High setting on the Downloads screen, as in the design, used for every download. The design's Lossless option is left out.** Reason: YouTube doesn't serve lossless. Made by: user.
+- **"Download on Wi-Fi only" is in scope, using `expo-network`, off by default.** Made by: user.
+
 ## 2026-11-30
 
 - **The download speed check compares against the bare yt-dlp CLI on the same song and day, failing above 1.5x, instead of 2x the B0 spike time.** Reason: yt-dlp now waits 4 s per download as YouTube requires, which the spike didn't see. Made by: user, on the agent's proposal.

@@ -64,9 +64,9 @@ Each step is one component plus its test. Review-gated: A1 (secrets storage, new
 
 ## A1 · Server settings model
 
-- [ ] Files: `package.json`, `src/models/server-settings.ts`, test, `jest/` mock for `expo-secure-store`
-- [ ] Change: `loadServerSettings()` and `saveServerSettings()`. The URL must be `https:` (plain `http:` allowed only in `__DEV__`), with no path, query or credentials; a trailing `/` is trimmed. The key must be at least 32 characters, matching the server. The key is never logged.
-- [ ] Unit: round trip; rejects `http:` in release, a short key, a URL with a path or credentials.
+- [x] Files: `package.json`, `src/models/server-settings.ts`, test (mocks `expo-secure-store` inline)
+- [x] Change: `loadServerSettings()` and `saveServerSettings()`. The URL must be `https:` (plain `http:` allowed only in `__DEV__`), with no path, query or credentials; a trailing `/` is trimmed. The key must be at least 32 characters, matching the server. The key is never logged.
+- [x] Unit: round trip; rejects `http:` in release, a short key, a URL with a path or credentials.
 
 ## A2 · Server settings screen
 

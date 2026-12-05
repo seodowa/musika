@@ -53,13 +53,12 @@ const COLLECTION_ID: Record<CollectionKind, RegExp> = {
   playlist: /^[A-Za-z0-9_-]{2,64}$/,
 };
 
-async function getList<T>(
+async function getJson(
   settings: ServerSettings,
   path: string,
-  key: string,
-  parse: (item: unknown) => T | null,
   signal?: AbortSignal,
-): Promise<ApiResult<T[]>> {
+  missingIsNull = false,
+): Promise<ApiResult<unknown>> {
   let response: Response;
   try {
     response = await fetch(`${settings.url}${path}`, { headers: authHeaders(settings), signal });
@@ -67,15 +66,26 @@ async function getList<T>(
     if (signal?.aborted) throw error;
     return { ok: false, error: 'offline' };
   }
+  if (missingIsNull && response.status === 404) return { ok: true, value: null };
   if (!response.ok) return errorFor(response);
-  let body: unknown;
   try {
-    body = await response.json();
+    return { ok: true, value: await response.json() };
   } catch (error) {
     if (signal?.aborted) throw error;
     return { ok: false, error: 'bad_response' };
   }
-  const items = (body as Record<string, unknown> | null)?.[key];
+}
+
+async function getList<T>(
+  settings: ServerSettings,
+  path: string,
+  key: string,
+  parse: (item: unknown) => T | null,
+  signal?: AbortSignal,
+): Promise<ApiResult<T[]>> {
+  const result = await getJson(settings, path, signal);
+  if (!result.ok) return result;
+  const items = (result.value as Record<string, unknown> | null)?.[key];
   if (!Array.isArray(items)) return { ok: false, error: 'bad_response' };
   return { ok: true, value: items.map(parse).filter((item) => item !== null) };
 }
@@ -116,6 +126,22 @@ export async function collectionTracks(
 export function downloadRequest(settings: ServerSettings, videoId: string, quality: Quality): DownloadRequest {
   if (!VIDEO_ID.test(videoId)) throw new Error(`Invalid video id: ${videoId}`);
   return { url: `${settings.url}/download/${videoId}?quality=${quality}`, headers: authHeaders(settings) };
+}
+
+export type RemoteLyrics = { text: string; source: string | null };
+
+export async function songLyrics(
+  settings: ServerSettings,
+  videoId: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<RemoteLyrics | null>> {
+  if (!VIDEO_ID.test(videoId)) return { ok: false, error: 'bad_response' };
+  const result = await getJson(settings, `/lyrics/${videoId}`, signal, true);
+  if (!result.ok) return result;
+  if (result.value === null) return { ok: true, value: null };
+  const { text, source } = result.value as Record<string, unknown>;
+  if (typeof text !== 'string' || !text.trim()) return { ok: false, error: 'bad_response' };
+  return { ok: true, value: { text, source: textOrNull(source) } };
 }
 
 function parseSong(item: unknown): RemoteSong | null {

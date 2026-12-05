@@ -48,6 +48,7 @@ test('creates the library and queue tables and records the latest version', () =
     'queue_state',
     'recent_searches',
     'scan_paths',
+    'song_lyrics',
     'songs',
   ]);
   expect(version()).toBe(MIGRATIONS.length);
@@ -84,6 +85,15 @@ describe('deleting', () => {
     expect(count('playlist_songs')).toBe(0);
     expect(count('plays')).toBe(0);
     expect(count('playlists')).toBe(1);
+  });
+
+  test('a song removes its saved lyrics', () => {
+    const songId = addLocalSong(addScanPath());
+    run("INSERT INTO song_lyrics (song_id, text, source) VALUES (?, 'Words', 'Source: X')", songId);
+
+    run('DELETE FROM songs WHERE id = ?', songId);
+
+    expect(count('song_lyrics')).toBe(0);
   });
 
   test('a scan folder removes the songs found in it', () => {

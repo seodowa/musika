@@ -2,6 +2,12 @@
 
 Newest first. Date, decision, reason, who made it.
 
+## 2026-12-05
+
+- **The Profile tab becomes Settings. Downloads is reached only from Settings and goes back there; Search's "Manage" link is removed.** Made by: user.
+- **Now playing shows the file's own lyrics first. Only when the file has none, and the song was downloaded from YT Music, it asks the server for YT Music lyrics by video id. Fetched lyrics are saved on the phone and show offline afterwards; otherwise offline shows "Can't fetch lyrics". The lyrics source (e.g. Musixmatch) is shown.** Replaces "Lyrics come from the song file's own tags" (2026-11). Local songs never search online for lyrics, so they never show another song's lyrics. Made by: user, on the agent's proposal.
+- **The backend asks Google for 1200 px covers (`=w1200-h1200`) on `googleusercontent.com` artwork URLs.** Reason: song results carry at most 120 px, which looked blurry in Now playing. Made by: user, on the agent's finding.
+
 ## 2026-12-01
 
 - **The backend redeploys from a GitHub self-hosted runner on the home server, on pushes to `main` that touch `backend/` or by hand. The runner may run only `/usr/local/sbin/musika-deploy` as root (root-owned copy of `backend/deploy/musika-deploy`).** Reason: GitHub-hosted runners can't reach a server behind CGNAT; one fixed sudo command keeps the runner from changing the code it runs as root. Made by: user (automatic deploy), agent (runner and sudo layout).

@@ -21,7 +21,7 @@ test('says when lyrics are loading or missing', async () => {
   expect(screen.getByText('Loading lyrics…')).toBeTruthy();
 
   await render(<Lyrics state={{ status: 'none' }} position={0} onSeek={jest.fn()} />);
-  expect(screen.getByText('No lyrics in this file')).toBeTruthy();
+  expect(screen.getByText('No lyrics for this song')).toBeTruthy();
 });
 
 test('timed lyrics light up the current line, and a tapped line plays from there', async () => {
@@ -43,4 +43,22 @@ test('plain lyrics are one readable block, not buttons', async () => {
   expect(screen.queryAllByRole('button')).toHaveLength(0);
   expect(colorOf('Streetlights counting down')).toBe(Palette.text);
   expect(colorOf('Glass hours')).toBe(Palette.text);
+});
+
+test('says when lyrics cannot be fetched', async () => {
+  await render(<Lyrics state={{ status: 'unavailable' }} position={0} onSeek={jest.fn()} />);
+
+  expect(screen.getByText('Can’t fetch lyrics')).toBeTruthy();
+});
+
+test('online lyrics show where they come from', async () => {
+  await render(<Lyrics state={{ status: 'ready', lyrics: plain, source: 'Source: Musixmatch' }} position={0} onSeek={jest.fn()} />);
+
+  expect(screen.getByText('Source: Musixmatch')).toBeTruthy();
+});
+
+test('lyrics from the file show no source', async () => {
+  await render(<Lyrics state={{ status: 'ready', lyrics: plain }} position={0} onSeek={jest.fn()} />);
+
+  expect(screen.queryByText(/^Source:/)).toBeNull();
 });

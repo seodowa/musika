@@ -3,7 +3,7 @@ import { userEvent } from '@testing-library/react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
 
 import { openMemoryDb } from '../../../jest/node-sqlite';
-import ProfileScreen from '@/app/profile';
+import SettingsScreen from '@/app/settings';
 import ServerScreen from '@/app/server';
 import AppTabs from '@/components/app-tabs';
 import type { Db } from '@/models/db';
@@ -40,10 +40,10 @@ async function openServer() {
     _layout: AppTabs,
     index: () => null,
     search: () => null,
-    profile: ProfileScreen,
+    settings: SettingsScreen,
     server: ServerScreen,
   });
-  await user.press(screen.getByRole('tab', { name: 'Profile' }));
+  await user.press(screen.getByRole('tab', { name: 'Settings' }));
   await user.press(screen.getByText('Server'));
   await screen.findByLabelText('Server address');
   return { user, router };
@@ -124,17 +124,17 @@ test('an old status is gone when the screen is opened again', async () => {
   await user.press(screen.getByRole('button', { name: 'Save' }));
   await screen.findByText('Saved.');
 
-  await user.press(screen.getByRole('button', { name: 'Back to Profile' }));
+  await user.press(screen.getByRole('button', { name: 'Back to Settings' }));
   await user.press(screen.getByText('Server'));
 
   expect(await screen.findByLabelText('Server address')).toBeTruthy();
   expect(screen.queryByText('Saved.')).toBeNull();
 });
 
-test('Back to Profile returns to Profile', async () => {
+test('Back to Settings returns to Settings', async () => {
   const { user, router } = await openServer();
 
-  await user.press(screen.getByRole('button', { name: 'Back to Profile' }));
+  await user.press(screen.getByRole('button', { name: 'Back to Settings' }));
 
-  expect(router.getPathname()).toBe('/profile');
+  expect(router.getPathname()).toBe('/settings');
 });

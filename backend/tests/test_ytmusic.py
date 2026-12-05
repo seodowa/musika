@@ -1,6 +1,8 @@
 import pytest
+from ytmusicapi.models.lyrics import LyricLine
 
-from app.models.ytmusic import MAX_PLAYLIST_TRACKS, YTMusicGateway
+from app.models.ytmusic import MAX_PLAYLIST_TRACKS, YTMusicGateway, largest_artwork
+from app.schemas.lyrics import Lyrics
 from app.schemas.search import Album, Playlist, Song
 
 
@@ -189,3 +191,88 @@ def test_playlist_tracks_keep_order_and_drop_unavailable_ones():
 
 def test_collection_without_tracks_is_empty():
     assert YTMusicGateway(FakeClient(collection={})).playlist_tracks("PLinvented") == []
+
+
+GOOGLE = "https://yt3.googleusercontent.com/abc-DEF_1"
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        (f"{GOOGLE}=w120-h120-l90-rj", f"{GOOGLE}=w1200-h1200-l90-rj"),
+        (f"{GOOGLE}=w544-h544", f"{GOOGLE}=w1200-h1200"),
+        (
+            "https://lh3.googleusercontent.com/x=w60-h60-p",
+            "https://lh3.googleusercontent.com/x=w1200-h1200-p",
+        ),
+        ("https://i.ytimg.com/vi/x/hqdefault.jpg", "https://i.ytimg.com/vi/x/hqdefault.jpg"),
+        (
+            "https://evil.example/googleusercontent.com/x=w60-h60",
+            "https://evil.example/googleusercontent.com/x=w60-h60",
+        ),
+        (
+            "https://googleusercontent.com.evil.example/x=w60-h60",
+            "https://googleusercontent.com.evil.example/x=w60-h60",
+        ),
+        (f"{GOOGLE}=s120", f"{GOOGLE}=s120"),
+    ],
+    ids=["song", "album", "lh3", "other-host", "host-in-path", "lookalike-host", "no-size"],
+)
+def test_google_covers_are_asked_for_at_full_size(url, expected):
+    assert largest_artwork({"thumbnails": [{"url": url, "width": 120}]}) == expected
+
+
+class LyricsClient:
+    def __init__(self, watch: dict, lyrics: dict | None) -> None:
+        self.watch = watch
+        self.found = lyrics
+        self.calls: list[tuple] = []
+
+    def get_watch_playlist(self, videoId: str, limit: int) -> dict:
+        self.calls.append(("watch", videoId, limit))
+        return self.watch
+
+    def get_lyrics(self, browseId: str, timestamps: bool) -> dict | None:
+        self.calls.append(("lyrics", browseId, timestamps))
+        return self.found
+
+
+def test_lyrics_are_found_through_the_watch_playlist():
+    client = LyricsClient(
+        {"lyrics": "MPLYt_invented"},
+        {"lyrics": "Line one\nLine two", "source": "Source: Musixmatch", "hasTimestamps": False},
+    )
+    found = YTMusicGateway(client).lyrics("aaaaaaaaaa1")
+    assert found == Lyrics(text="Line one\nLine two", source="Source: Musixmatch")
+    assert client.calls == [("watch", "aaaaaaaaaa1", 1), ("lyrics", "MPLYt_invented", True)]
+
+
+@pytest.mark.parametrize(
+    ("watch", "lyrics"),
+    [
+        ({"lyrics": None}, None),
+        ({}, None),
+        ({"lyrics": "MPLYt_invented"}, None),
+        ({"lyrics": "MPLYt_invented"}, {"lyrics": "  \n", "source": "Source: X"}),
+        ({"lyrics": "MPLYt_invented"}, {"lyrics": 42}),
+    ],
+    ids=["no-browse-id", "no-key", "no-lyrics", "blank", "not-text"],
+)
+def test_songs_without_lyrics_give_none(watch, lyrics):
+    assert YTMusicGateway(LyricsClient(watch, lyrics)).lyrics("aaaaaaaaaa1") is None
+
+
+def test_lyrics_without_a_source_keep_the_text():
+    client = LyricsClient({"lyrics": "MPLYt_invented"}, {"lyrics": "Words", "source": 7})
+    assert YTMusicGateway(client).lyrics("aaaaaaaaaa1") == Lyrics(text="Words", source=None)
+
+
+def test_timed_lyrics_come_back_as_plain_text():
+    lines = [LyricLine("Line one", 0, 900, 1), LyricLine("Line two", 900, 1800, 2)]
+    client = LyricsClient(
+        {"lyrics": "MPLYt_invented"},
+        {"lyrics": lines, "source": "Source: LyricFind", "hasTimestamps": True},
+    )
+    assert YTMusicGateway(client).lyrics("aaaaaaaaaa1") == Lyrics(
+        text="Line one\nLine two", source="Source: LyricFind"
+    )

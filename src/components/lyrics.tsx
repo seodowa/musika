@@ -12,6 +12,12 @@ type Props = {
   onSeek: (seconds: number) => void;
 };
 
+const MESSAGES = {
+  loading: 'Loading lyrics…',
+  none: 'No lyrics for this song',
+  unavailable: 'Can’t fetch lyrics',
+} as const;
+
 export function Lyrics({ state, position, onSeek }: Props) {
   const list = useRef<FlatList<LyricLine>>(null);
   const lines = state.status === 'ready' ? state.lyrics.lines : [];
@@ -25,7 +31,7 @@ export function Lyrics({ state, position, onSeek }: Props) {
   if (state.status !== 'ready') {
     return (
       <View style={styles.message}>
-        <Text style={styles.messageText}>{state.status === 'loading' ? 'Loading lyrics…' : 'No lyrics in this file'}</Text>
+        <Text style={styles.messageText}>{MESSAGES[state.status]}</Text>
       </View>
     );
   }
@@ -38,6 +44,7 @@ export function Lyrics({ state, position, onSeek }: Props) {
       keyExtractor={(_, index) => String(index)}
       style={styles.box}
       contentContainerStyle={styles.lines}
+      ListFooterComponent={state.source ? <Text style={styles.source}>{state.source}</Text> : undefined}
       showsVerticalScrollIndicator={false}
       onScrollToIndexFailed={({ index, averageItemLength }) => {
         list.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
@@ -71,4 +78,5 @@ const styles = StyleSheet.create({
   gap: { height: Space.md },
   message: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   messageText: { ...Type.body, color: Palette.textMuted },
+  source: { ...Type.body, color: Palette.textMuted, marginTop: Space.lg },
 });

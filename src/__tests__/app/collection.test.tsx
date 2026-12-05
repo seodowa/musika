@@ -38,7 +38,7 @@ afterEach(() => {
 async function openCollection(url = '/collection?kind=album&id=MPREb_abc123&title=A%20Night%20At%20The%20Opera') {
   const user = userEvent.setup();
   const router = await renderRouter(
-    { _layout: AppTabs, index: () => null, search: () => null, profile: () => null, server: () => null, collection: CollectionScreen },
+    { _layout: AppTabs, index: () => null, search: () => null, settings: () => null, server: () => null, collection: CollectionScreen },
     { initialUrl: url },
   );
   return { user, router };

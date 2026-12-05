@@ -5,13 +5,18 @@ import { Screen } from '@/components/screen';
 import { Touchable } from '@/components/touchable';
 import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
 
-export default function ProfileScreen() {
+export default function SettingsScreen() {
   return (
-    <Screen title="Profile">
+    <Screen title="Settings">
       <View style={styles.links}>
         <Link href="/server" asChild>
           <Touchable accessibilityRole="link" style={styles.link}>
             <Text style={styles.linkText}>Server</Text>
+          </Touchable>
+        </Link>
+        <Link href="/downloads" asChild>
+          <Touchable accessibilityRole="link" style={styles.link}>
+            <Text style={styles.linkText}>Downloads</Text>
           </Touchable>
         </Link>
         <Link href="/local-folders" asChild>

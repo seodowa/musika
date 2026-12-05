@@ -1,13 +1,20 @@
+import re
 from collections.abc import Callable
 from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ValidationError
 
+from app.schemas.lyrics import Lyrics
 from app.schemas.search import Album, Playlist, Song
 
 Kind = Literal["songs", "albums", "playlists"]
 # YouTube playlists hold at most 5000 videos; the cap bounds work if that ever changes.
 MAX_PLAYLIST_TRACKS = 5000
+# Song results carry at most 120 px covers; Google image URLs serve any size asked for.
+ARTWORK_SIZE = 1200
+GOOGLE_IMAGE_SIZE = re.compile(
+    r"^(https://[a-z0-9.-]+\.googleusercontent\.com/[^=?#]+)=w\d+-h\d+(?=-|$)"
+)
 Raw = dict[str, Any]
 
 
@@ -18,6 +25,10 @@ class YTMusicClient(Protocol):
 
     def get_playlist(self, playlistId: str, limit: int | None) -> Raw: ...
 
+    def get_watch_playlist(self, videoId: str, limit: int) -> Raw: ...
+
+    def get_lyrics(self, browseId: str, timestamps: bool) -> Raw | None: ...
+
 
 def first_name(raw: Raw, key: str) -> str | None:
     people = raw.get(key) or []
@@ -26,7 +37,10 @@ def first_name(raw: Raw, key: str) -> str | None:
 
 def largest_artwork(raw: Raw) -> str | None:
     thumbnails = raw.get("thumbnails") or []
-    return max(thumbnails, key=lambda t: t.get("width") or 0)["url"] if thumbnails else None
+    if not thumbnails:
+        return None
+    url = max(thumbnails, key=lambda t: t.get("width") or 0)["url"]
+    return GOOGLE_IMAGE_SIZE.sub(rf"\g<1>=w{ARTWORK_SIZE}-h{ARTWORK_SIZE}", url)
 
 
 def album_name(raw: Raw) -> str | None:
@@ -110,3 +124,17 @@ class YTMusicGateway:
     def playlist_tracks(self, playlist_id: str) -> list[Song]:
         playlist = self.client.get_playlist(playlist_id, limit=MAX_PLAYLIST_TRACKS)
         return parse_all(playlist.get("tracks") or [], parse_track)
+
+    def lyrics(self, video_id: str) -> Lyrics | None:
+        browse_id = self.client.get_watch_playlist(videoId=video_id, limit=1).get("lyrics")
+        if not browse_id:
+            return None
+        # Only the timestamps request returns the source line; timed lyrics are sent as plain text.
+        raw = self.client.get_lyrics(browse_id, timestamps=True) or {}
+        text = raw.get("lyrics")
+        if isinstance(text, list):
+            text = "\n".join(line.text for line in text)
+        if not isinstance(text, str) or not text.strip():
+            return None
+        source = raw.get("source")
+        return Lyrics(text=text, source=source if isinstance(source, str) else None)

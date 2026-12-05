@@ -4,6 +4,7 @@ import { renderRouter, screen } from 'expo-router/testing-library';
 
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import DownloadsScreen from '@/app/downloads';
+import SettingsScreen from '@/app/settings';
 import AppTabs from '@/components/app-tabs';
 import type { Db } from '@/models/db';
 import { enqueueDownload, loadDownloadPrefs, saveDownloadPrefs } from '@/models/downloads';
@@ -54,12 +55,25 @@ beforeEach(async () => {
 async function openDownloads() {
   const user = userEvent.setup();
   const router = await renderRouter(
-    { _layout: AppTabs, index: () => null, search: () => null, profile: () => null, downloads: DownloadsScreen },
+    { _layout: AppTabs, index: () => null, search: () => null, settings: SettingsScreen, downloads: DownloadsScreen },
     { initialUrl: '/downloads' },
   );
   await screen.findByLabelText('Download on Wi-Fi only');
   return { user, router };
 }
+
+test('Settings opens Downloads', async () => {
+  const user = userEvent.setup();
+  const router = await renderRouter(
+    { _layout: AppTabs, index: () => null, search: () => null, settings: SettingsScreen, downloads: DownloadsScreen },
+    { initialUrl: '/settings' },
+  );
+
+  await user.press(screen.getByRole('link', { name: 'Downloads' }));
+
+  expect(router.getPathname()).toBe('/downloads');
+  expect(await screen.findByLabelText('Download on Wi-Fi only')).toBeTruthy();
+});
 
 test('shows the saved download settings', async () => {
   await openDownloads();
@@ -78,12 +92,12 @@ test('saves Wi-Fi only and the audio quality', async () => {
   expect(screen.getByRole('radio', { name: 'High' }).props.accessibilityState).toMatchObject({ checked: true });
 });
 
-test('Back to Search returns to Search', async () => {
+test('Back to Settings returns to Settings', async () => {
   const { user, router } = await openDownloads();
 
-  await user.press(screen.getByRole('button', { name: 'Back to Search' }));
+  await user.press(screen.getByRole('button', { name: 'Back to Settings' }));
 
-  expect(router.getPathname()).toBe('/search');
+  expect(router.getPathname()).toBe('/settings');
 });
 
 test('turning Wi-Fi only off on mobile data starts waiting downloads', async () => {

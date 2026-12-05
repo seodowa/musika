@@ -1,6 +1,6 @@
 import pytest
 
-from app.models.ytmusic import MAX_PLAYLIST_TRACKS, YTMusicGateway
+from app.models.ytmusic import MAX_PLAYLIST_TRACKS, YTMusicGateway, largest_artwork
 from app.schemas.search import Album, Playlist, Song
 
 
@@ -189,3 +189,32 @@ def test_playlist_tracks_keep_order_and_drop_unavailable_ones():
 
 def test_collection_without_tracks_is_empty():
     assert YTMusicGateway(FakeClient(collection={})).playlist_tracks("PLinvented") == []
+
+
+GOOGLE = "https://yt3.googleusercontent.com/abc-DEF_1"
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        (f"{GOOGLE}=w120-h120-l90-rj", f"{GOOGLE}=w1200-h1200-l90-rj"),
+        (f"{GOOGLE}=w544-h544", f"{GOOGLE}=w1200-h1200"),
+        (
+            "https://lh3.googleusercontent.com/x=w60-h60-p",
+            "https://lh3.googleusercontent.com/x=w1200-h1200-p",
+        ),
+        ("https://i.ytimg.com/vi/x/hqdefault.jpg", "https://i.ytimg.com/vi/x/hqdefault.jpg"),
+        (
+            "https://evil.example/googleusercontent.com/x=w60-h60",
+            "https://evil.example/googleusercontent.com/x=w60-h60",
+        ),
+        (
+            "https://googleusercontent.com.evil.example/x=w60-h60",
+            "https://googleusercontent.com.evil.example/x=w60-h60",
+        ),
+        (f"{GOOGLE}=s120", f"{GOOGLE}=s120"),
+    ],
+    ids=["song", "album", "lh3", "other-host", "host-in-path", "lookalike-host", "no-size"],
+)
+def test_google_covers_are_asked_for_at_full_size(url, expected):
+    assert largest_artwork({"thumbnails": [{"url": url, "width": 120}]}) == expected

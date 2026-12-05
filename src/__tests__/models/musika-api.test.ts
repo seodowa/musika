@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
-import { collectionTracks, downloadRequest, searchCollections, searchSongs } from '@/models/musika-api';
+import { collectionTracks, downloadRequest, searchCollections, searchSongs, songLyrics } from '@/models/musika-api';
 
 const SETTINGS = { url: 'https://music.example.com', key: 'k'.repeat(32) };
 
@@ -190,5 +190,49 @@ describe('collectionTracks', () => {
 
     expect(await collectionTracks(SETTINGS, { kind: 'playlist', id: '../download/x' })).toEqual({ ok: false, error: 'bad_response' });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('songLyrics', () => {
+  it('asks for a song by video id with the key, and keeps the source', async () => {
+    const fetchMock = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(json({ text: 'Line one\nLine two', source: 'Source: Musixmatch' }));
+
+    expect(await songLyrics(SETTINGS, 'BSTsnWoslP4')).toEqual({
+      ok: true,
+      value: { text: 'Line one\nLine two', source: 'Source: Musixmatch' },
+    });
+    expect(fetchMock.mock.calls[0][0]).toBe('https://music.example.com/lyrics/BSTsnWoslP4');
+    expect(fetchMock.mock.calls[0][1]?.headers).toEqual({ Authorization: `Bearer ${SETTINGS.key}` });
+  });
+
+  it('gives null when the song has no lyrics', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(json({ error: 'not_found' }, { status: 404 }));
+
+    expect(await songLyrics(SETTINGS, 'BSTsnWoslP4')).toEqual({ ok: true, value: null });
+  });
+
+  it('reports offline and server errors', async () => {
+    jest.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Network request failed'));
+    expect(await songLyrics(SETTINGS, 'BSTsnWoslP4')).toEqual({ ok: false, error: 'offline' });
+
+    jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json({ error: 'bad_gateway' }, { status: 502 }));
+    expect(await songLyrics(SETTINGS, 'BSTsnWoslP4')).toEqual({ ok: false, error: 'bad_gateway', retryAfterMs: undefined });
+  });
+
+  it('refuses a bad body or a bad video id without trusting it', async () => {
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(json({ text: '  ', source: 7 }));
+    expect(await songLyrics(SETTINGS, 'BSTsnWoslP4')).toEqual({ ok: false, error: 'bad_response' });
+
+    fetchMock.mockClear();
+    expect(await songLyrics(SETTINGS, '../download/x')).toEqual({ ok: false, error: 'bad_response' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('drops a source that is not text', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(json({ text: 'Words', source: 7 }));
+
+    expect(await songLyrics(SETTINGS, 'BSTsnWoslP4')).toEqual({ ok: true, value: { text: 'Words', source: null } });
   });
 });

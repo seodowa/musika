@@ -1,4 +1,4 @@
-import { expect, jest, test } from '@jest/globals';
+import { beforeAll, expect, jest, test } from '@jest/globals';
 import { fireEvent, userEvent } from '@testing-library/react-native';
 import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { BackHandler, Pressable, Text } from 'react-native';
@@ -7,10 +7,12 @@ import { fakeAudio } from '../../../jest/fake-audio';
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import AppTabs from '@/components/app-tabs';
 import { usePlayer } from '@/controllers/player';
+import { migrate } from '@/models/migrations';
 import type { SongRow } from '@/models/songs';
 
 const mockDb = openMemoryDb().db;
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
+beforeAll(() => migrate(mockDb));
 const mockReadTags = jest.fn(async (_uri: string) => ({}));
 jest.mock('@/models/audio-tags', () => ({ readTags: (uri: string) => mockReadTags(uri) }));
 
@@ -162,7 +164,7 @@ test('timed lyrics show the Synced badge; a song without lyrics says so', async 
 
   mockReadTags.mockResolvedValueOnce({});
   await user.press(screen.getByRole('button', { name: 'Next song' }));
-  expect(await screen.findByText('No lyrics in this file')).toBeTruthy();
+  expect(await screen.findByText('No lyrics for this song')).toBeTruthy();
 });
 
 test('Android back leaves Lyrics before it closes Now playing', async () => {

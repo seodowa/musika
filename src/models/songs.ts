@@ -81,6 +81,11 @@ export async function updateSongTags(db: Db, id: number, tags: SongTags): Promis
   return changes > 0;
 }
 
+export async function songVideoId(db: Db, songId: number): Promise<string | null> {
+  const row = await db.getFirstAsync<{ videoId: string | null }>('SELECT yt_video_id AS videoId FROM songs WHERE id = ?', [songId]);
+  return row?.videoId ?? null;
+}
+
 export const SONG_ROWS = `
   SELECT s.id, s.title, a.name AS artistName, al.title AS albumTitle,
     s.duration_ms AS durationMs, s.artwork_path AS artworkPath, s.file_uri AS fileUri

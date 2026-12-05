@@ -1,6 +1,8 @@
 import { File } from 'expo-file-system';
 import { parseBuffer, selectCover, TimestampFormat, type ILyricsTag } from 'music-metadata';
 
+import { plainLyrics } from '@/models/song-lyrics';
+
 export const TAG_READ_BYTES = 256 * 1024;
 export const MAX_FULL_READ_BYTES = 64 * 1024 * 1024;
 
@@ -24,7 +26,7 @@ function lyricsFrom(tags: ILyricsTag[] = []): Lyrics | undefined {
   }
   const text = tags.find((tag) => tag.text?.trim())?.text;
   if (!text) return undefined;
-  return { synced: false, lines: text.trim().split(/\r\n|\r|\n/).map((line) => ({ text: line.trim(), at: null })) };
+  return plainLyrics(text);
 }
 
 export async function parseTags(bytes: Uint8Array, path?: string): Promise<AudioTags> {

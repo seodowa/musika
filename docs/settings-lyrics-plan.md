@@ -21,11 +21,11 @@ Songs downloaded before this keep their 120 px cover.
 
 Order: the file's own lyrics (tags or `.lrc`) first. Only when the file has none, and the song has a `yt_video_id`, ask the server. Local songs never go online for lyrics. ytmusicapi returns plain text and a source line ("Source: Musixmatch"); unauthenticated it gives no timestamps, so YT lyrics are not synced.
 
-- [ ] L1 Backend: `YTMusicGateway.lyrics(video_id)` (`get_watch_playlist` then `get_lyrics`) and `GET /lyrics/{video_id}` behind `require_key`, id checked like `/download`. Returns `{ text, source }`, 404 when the song has no lyrics, upstream errors through `from_youtube`.
-- [ ] L2 Migration: `song_lyrics (song_id PRIMARY KEY REFERENCES songs ON DELETE CASCADE, text, source)` and its model (save, read).
-- [ ] L3 `src/models/musika-api.ts`: `songLyrics(settings, videoId)`.
-- [ ] L4 `src/controllers/lyrics.ts`: `useLyrics` takes the song (file URI, id, video id). File lyrics, then saved lyrics, then the server; a fetched result is saved. New state `unavailable` for offline or a failed request. `SongRow` gains `ytVideoId`.
-- [ ] L5 `src/components/lyrics.tsx`: "Can't fetch lyrics" for `unavailable`, and the source line under online lyrics.
+- [x] L1 Backend: `YTMusicGateway.lyrics(video_id)` (`get_watch_playlist` then `get_lyrics`) and `GET /lyrics/{video_id}` behind `require_key`, id checked like `/download`. Returns `{ text, source }`, 404 when the song has no lyrics, upstream errors through `from_youtube`.
+- [x] L2 Migration: `song_lyrics (song_id PRIMARY KEY REFERENCES songs ON DELETE CASCADE, text, source)` and its model (save, read).
+- [x] L3 `src/models/musika-api.ts`: `songLyrics(settings, videoId)`.
+- [x] L4 `src/controllers/lyrics.ts`: `useLyrics` takes the song (file URI, id, video id). File lyrics, then saved lyrics, then the server; a fetched result is saved. New state `unavailable` for offline, no server set up, or a failed request. The video id is read by song id (`songVideoId`), so `SongRow` is unchanged.
+- [x] L5 `src/components/lyrics.tsx`: "Can’t fetch lyrics" for `unavailable`, "No lyrics for this song" for `none` (was "No lyrics in this file"), and the source line under online lyrics.
 
 ## Done when
 

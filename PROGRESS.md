@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-12-05 · Settings tab, YT Music lyrics, sharper online artwork
+
+- Done: plan `docs/settings-lyrics-plan.md` and decisions in `DECISIONS.md`. P0 `backend/app/models/ytmusic.py`: `largest_artwork` asks Google for `=w1200-h1200` on `googleusercontent.com` covers (song results carry at most 120 px). S1/S2: `src/app/profile.tsx` is now `src/app/settings.tsx` (tab, label, gear icon); Server, Local folders, Tags and Downloads go back to Settings; Settings links to Downloads; Search's "Manage" link is gone. L1 `GET /lyrics/{video_id}` (`backend/app/routers/lyrics.py`, `YTMusicGateway.lyrics`). L2 migration V6 `song_lyrics` and `src/models/song-lyrics.ts`. L3 `songLyrics` in `src/models/musika-api.ts` (`getJson` shared with `getList`). L4 `src/controllers/lyrics.ts`: file lyrics, then saved, then the server for downloaded songs; new `unavailable` state. L5 `src/components/lyrics.tsx`: "Can’t fetch lyrics", "No lyrics for this song", source line.
+- Verified: `npx tsc --noEmit`, `npx expo lint`, `npm test` (638 passed), `uv run pytest` (131 passed), `ruff check` and `ruff format --check` green. Live against YT Music from the dev PC: `w1200-h1200` cover served (136 KB); `YTMusicGateway.lyrics` returned text and "Source: Musixmatch". Two reviewer subagents approved (P0 + Settings; lyrics).
+- Not done / known issues: nothing ran on a phone, and the home server needs the backend redeploy for `/lyrics` and the bigger covers. Songs downloaded earlier keep their 120 px covers. `unavailable` lyrics are not retried when the phone comes back online; closing and reopening Lyrics retries. A server without the `/lyrics` route answers 404, which shows "No lyrics for this song". YT lyrics are plain text, never synced. `package.json` / `package-lock.json` have uncommitted expo patch bumps (58.1.0 to 58.1.1 and others) made outside this work.
+- Next: redeploy the backend, then on the phone check the Settings tab, a downloaded song's lyrics online and in airplane mode, and a new download's cover in Now playing.
+- Blocked on: nothing.
+
 ## 2026-12-01 · Automatic backend deploys
 
 - Done: `.github/workflows/deploy-backend.yml` (self-hosted runner labelled `musika-server`; push to `main` touching `backend/`, or by hand), `backend/deploy/musika-deploy` (root-only script: reset `uv.lock`, pull `main`, sync with yt-dlp upgraded, restart), `musika-ytdlp-upgrade.service` shares its lock, README "Automatic deploys" (deploy key for root, runner, sudo rule with no arguments), `DECISIONS.md`.

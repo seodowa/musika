@@ -51,7 +51,7 @@ function NowPlaying({ song, onClosed }: { song: SongRow; onClosed: () => void })
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [showLyrics, setShowLyrics] = useState(false);
-  const lyrics = useLyrics(showLyrics ? song.fileUri : null);
+  const lyrics = useLyrics(showLyrics ? song : null);
   const [artBox, setArtBox] = useState(0);
   const offset = useSharedValue(height);
   const slide = useAnimatedStyle(() => ({ transform: [{ translateY: offset.get() }] }));

@@ -156,7 +156,15 @@ CREATE TABLE recent_searches (
 );
 `;
 
-export const MIGRATIONS: readonly string[] = [V1_LIBRARY, V2_ALBUMS_BY_TITLE, V3_QUEUE, V4_FILE_STAMPS, V5_DOWNLOADS];
+const V6_SONG_LYRICS = `
+CREATE TABLE song_lyrics (
+  song_id INTEGER PRIMARY KEY REFERENCES songs(id) ON DELETE CASCADE,
+  text TEXT NOT NULL,
+  source TEXT
+);
+`;
+
+export const MIGRATIONS: readonly string[] = [V1_LIBRARY, V2_ALBUMS_BY_TITLE, V3_QUEUE, V4_FILE_STAMPS, V5_DOWNLOADS, V6_SONG_LYRICS];
 
 export async function migrate(db: Db, migrations: readonly string[] = MIGRATIONS) {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;', []);

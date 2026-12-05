@@ -4,6 +4,7 @@ from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ValidationError
 
+from app.schemas.lyrics import Lyrics
 from app.schemas.search import Album, Playlist, Song
 
 Kind = Literal["songs", "albums", "playlists"]
@@ -23,6 +24,10 @@ class YTMusicClient(Protocol):
     def get_album(self, browseId: str) -> Raw: ...
 
     def get_playlist(self, playlistId: str, limit: int | None) -> Raw: ...
+
+    def get_watch_playlist(self, videoId: str, limit: int) -> Raw: ...
+
+    def get_lyrics(self, browseId: str, timestamps: bool) -> Raw | None: ...
 
 
 def first_name(raw: Raw, key: str) -> str | None:
@@ -119,3 +124,17 @@ class YTMusicGateway:
     def playlist_tracks(self, playlist_id: str) -> list[Song]:
         playlist = self.client.get_playlist(playlist_id, limit=MAX_PLAYLIST_TRACKS)
         return parse_all(playlist.get("tracks") or [], parse_track)
+
+    def lyrics(self, video_id: str) -> Lyrics | None:
+        browse_id = self.client.get_watch_playlist(videoId=video_id, limit=1).get("lyrics")
+        if not browse_id:
+            return None
+        # Only the timestamps request returns the source line; timed lyrics are sent as plain text.
+        raw = self.client.get_lyrics(browse_id, timestamps=True) or {}
+        text = raw.get("lyrics")
+        if isinstance(text, list):
+            text = "\n".join(line.text for line in text)
+        if not isinstance(text, str) or not text.strip():
+            return None
+        source = raw.get("source")
+        return Lyrics(text=text, source=source if isinstance(source, str) else None)

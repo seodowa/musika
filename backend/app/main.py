@@ -8,7 +8,7 @@ from app.errors import install_error_handlers
 from app.limits import BodySizeLimit, RateLimit
 from app.models.downloader import Downloader
 from app.models.ytmusic import YTMusicGateway
-from app.routers import collections, download, search
+from app.routers import collections, download, lyrics, search
 
 
 def create_app(settings: Settings) -> FastAPI:
@@ -27,6 +27,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(search.router)
     app.include_router(collections.router)
     app.include_router(download.router)
+    app.include_router(lyrics.router)
     return app
 
 

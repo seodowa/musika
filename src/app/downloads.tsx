@@ -110,7 +110,7 @@ export default function DownloadsScreen() {
   useFocusEffect(
     useCallback(() => {
       const back = BackHandler.addEventListener('hardwareBackPress', () => {
-        router.navigate('/search');
+        router.navigate('/settings');
         return true;
       });
       return () => back.remove();
@@ -120,8 +120,8 @@ export default function DownloadsScreen() {
   return (
     <Screen title="Downloads" withTabBar={false}>
       <ScrollView contentContainerStyle={styles.body}>
-        <Touchable accessibilityRole="button" onPress={() => router.navigate('/search')} style={styles.back}>
-          <Text style={styles.backText}>Back to Search</Text>
+        <Touchable accessibilityRole="button" onPress={() => router.navigate('/settings')} style={styles.back}>
+          <Text style={styles.backText}>Back to Settings</Text>
         </Touchable>
         {prefs && (
           <View style={styles.card}>

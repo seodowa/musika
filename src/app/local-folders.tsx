@@ -15,7 +15,7 @@ export default function LocalFoldersScreen() {
   useFocusEffect(
     useCallback(() => {
       const back = BackHandler.addEventListener('hardwareBackPress', () => {
-        router.navigate('/profile');
+        router.navigate('/settings');
         return true;
       });
       return () => {
@@ -46,8 +46,8 @@ export default function LocalFoldersScreen() {
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Touchable accessibilityRole="button" onPress={() => router.navigate('/profile')} style={styles.back}>
-              <Text style={styles.backText}>Back to Profile</Text>
+            <Touchable accessibilityRole="button" onPress={() => router.navigate('/settings')} style={styles.back}>
+              <Text style={styles.backText}>Back to Settings</Text>
             </Touchable>
             <Text style={styles.intro}>
               Pick folders on this phone. Musika adds the audio files in them to your library and checks them again when

@@ -16,7 +16,7 @@ export default function ServerScreen() {
   useFocusEffect(
     useCallback(() => {
       const back = BackHandler.addEventListener('hardwareBackPress', () => {
-        router.navigate('/profile');
+        router.navigate('/settings');
         return true;
       });
       return () => {
@@ -29,8 +29,8 @@ export default function ServerScreen() {
   return (
     <Screen title="Server" withTabBar={false}>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <Touchable accessibilityRole="button" onPress={() => router.navigate('/profile')} style={styles.back}>
-          <Text style={styles.backText}>Back to Profile</Text>
+        <Touchable accessibilityRole="button" onPress={() => router.navigate('/settings')} style={styles.back}>
+          <Text style={styles.backText}>Back to Settings</Text>
         </Touchable>
         <Text style={styles.intro}>
           Musika searches and downloads through your own server. Ask its owner for the address and access key.

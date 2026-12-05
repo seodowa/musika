@@ -163,7 +163,7 @@ test('opening the Library loads it once', async () => {
 test('coming back to the Library reloads it', async () => {
   await seed();
   const user = userEvent.setup();
-  await renderRouter({ _layout: AppTabs, index: LibraryScreen, search: () => null, profile: () => null });
+  await renderRouter({ _layout: AppTabs, index: LibraryScreen, search: () => null, settings: () => null });
   await screen.findByLabelText('Glass Hours, Northbound Static');
 
   await user.press(screen.getByRole('tab', { name: 'Search' }));

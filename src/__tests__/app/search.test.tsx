@@ -63,7 +63,7 @@ async function openSearch() {
     _layout: AppTabs,
     index: () => null,
     search: SearchScreen,
-    profile: () => null,
+    settings: () => null,
     server: () => null,
     downloads: () => null,
     collection: () => null,
@@ -231,16 +231,6 @@ test('Download all queues every song not yet downloaded', async () => {
   expect(await screen.findByText('Downloading 1 song for offline play')).toBeTruthy();
   expect(mockStarted).toEqual(['aaaaaaaaaa1']);
   expect(screen.queryByRole('button', { name: 'Download all' })).toBeNull();
-});
-
-test('Manage opens the Downloads screen', async () => {
-  jest.spyOn(globalThis, 'fetch').mockResolvedValue(json({ results: [SONG] }));
-  const { user, router } = await openSearch();
-  await submit(user, 'queen');
-
-  await user.press(await screen.findByRole('link', { name: 'Manage downloads' }));
-
-  expect(router.getPathname()).toBe('/downloads');
 });
 
 test('In my library searches the songs on this phone, without the server', async () => {

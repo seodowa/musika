@@ -9,7 +9,7 @@ test('shows the tabs in order, Library first, each named for screen readers', as
   await render(<PillTabBar active="library" onSelect={() => {}} />);
 
   const names = screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel);
-  expect(names).toEqual(['Library', 'Queue', 'Search', 'Profile']);
+  expect(names).toEqual(['Library', 'Queue', 'Search', 'Settings']);
 });
 
 test('marks only the active tab as selected and shows only its label', async () => {
@@ -17,10 +17,10 @@ test('marks only the active tab as selected and shows only its label', async () 
 
   expect(screen.getByRole('tab', { name: 'Search', selected: true })).toBeTruthy();
   expect(screen.getByRole('tab', { name: 'Library', selected: false })).toBeTruthy();
-  expect(screen.getByRole('tab', { name: 'Profile', selected: false })).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'Settings', selected: false })).toBeTruthy();
   expect(screen.getByText('Search')).toBeTruthy();
   expect(screen.queryByText('Library')).toBeNull();
-  expect(screen.queryByText('Profile')).toBeNull();
+  expect(screen.queryByText('Settings')).toBeNull();
 });
 
 test('reports the pressed tab', async () => {
@@ -28,9 +28,9 @@ test('reports the pressed tab', async () => {
   const user = userEvent.setup();
   await render(<PillTabBar active="library" onSelect={onSelect} />);
 
-  await user.press(screen.getByRole('tab', { name: 'Profile' }));
+  await user.press(screen.getByRole('tab', { name: 'Settings' }));
 
-  expect(onSelect).toHaveBeenCalledWith('profile');
+  expect(onSelect).toHaveBeenCalledWith('settings');
 });
 
 test('listens to every tab’s layout, not just the active one', async () => {

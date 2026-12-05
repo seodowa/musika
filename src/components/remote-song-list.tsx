@@ -1,5 +1,4 @@
 import { FlashList } from '@shopify/flash-list';
-import { router } from 'expo-router';
 import type { ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -77,9 +76,6 @@ export function RemoteSongList({ testID, songs, heading, leading = null, empty, 
                 ? `Downloading ${downloads.downloading === 1 ? '1 song' : `${downloads.downloading} songs`} for offline play`
                 : `${downloads.saved} of ${songs.length} saved for offline play`}
             </Text>
-            <Touchable accessibilityRole="link" accessibilityLabel="Manage downloads" onPress={() => router.navigate('/downloads')} style={styles.manage}>
-              <Text style={styles.manageText}>Manage</Text>
-            </Touchable>
           </View>
         ) : null
       }
@@ -112,6 +108,4 @@ const styles = StyleSheet.create({
   resultText: { flex: 1, minWidth: 0 },
   footer: { flexDirection: 'row', alignItems: 'center', gap: Space.md, marginTop: Space.md },
   footerText: { ...Type.body, color: Palette.textMuted, flex: 1 },
-  manage: { minHeight: MinTouchTarget, justifyContent: 'center', paddingHorizontal: Space.sm, borderRadius: Radius.md },
-  manageText: { ...Type.label, color: Palette.text },
 });

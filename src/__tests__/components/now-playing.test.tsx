@@ -39,7 +39,7 @@ function routes() {
     index: () => <Start name="Library" />,
     queue: () => <Start name="Queue" />,
     search: () => <Start name="Search" />,
-    profile: () => <Start name="Profile" />,
+    settings: () => <Start name="Settings" />,
   };
 }
 

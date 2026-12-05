@@ -2,7 +2,7 @@ export const TABS = [
   { name: 'library', route: 'index', label: 'Library' },
   { name: 'queue', route: 'queue', label: 'Queue' },
   { name: 'search', route: 'search', label: 'Search' },
-  { name: 'profile', route: 'profile', label: 'Profile' },
+  { name: 'settings', route: 'settings', label: 'Settings' },
 ] as const;
 
 export type Tab = (typeof TABS)[number];

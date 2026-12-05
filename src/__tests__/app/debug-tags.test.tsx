@@ -66,13 +66,13 @@ test('shows the error when reading fails', async () => {
   expect(await screen.findByText('Error: permission denied')).toBeTruthy();
 });
 
-test('goes back to Profile', async () => {
+test('goes back to Settings', async () => {
   const user = userEvent.setup();
   await renderScreen();
 
-  await user.press(screen.getByRole('button', { name: 'Back to Profile' }));
+  await user.press(screen.getByRole('button', { name: 'Back to Settings' }));
 
-  expect(router.navigate).toHaveBeenCalledWith('/profile');
+  expect(router.navigate).toHaveBeenCalledWith('/settings');
 });
 
 test('sends release builds to Library', async () => {

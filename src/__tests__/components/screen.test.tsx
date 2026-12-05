@@ -90,14 +90,14 @@ test('leaving a screen stops its list where it is, and coming back leaves it the
     _layout: () => (
       <Tabs>
         <Tabs.Screen name="index" />
-        <Tabs.Screen name="profile" />
+        <Tabs.Screen name="settings" />
       </Tabs>
     ),
     index: Listed,
-    profile: () => <Text>Profile</Text>,
+    settings: () => <Text>Settings</Text>,
   });
 
-  await act(async () => router.push('/profile'));
+  await act(async () => router.push('/settings'));
   expect(scrollToOffset).toHaveBeenCalledTimes(1);
   expect(scrollToOffset).toHaveBeenCalledWith({ offset: 420, animated: false });
 

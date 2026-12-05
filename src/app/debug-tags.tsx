@@ -34,8 +34,8 @@ export default function DebugTagsScreen() {
   return (
     <Screen title="Tag reader" withTabBar={false}>
       <View style={styles.body}>
-        <Touchable accessibilityRole="button" onPress={() => router.navigate('/profile')} style={styles.back}>
-          <Text style={styles.backText}>Back to Profile</Text>
+        <Touchable accessibilityRole="button" onPress={() => router.navigate('/settings')} style={styles.back}>
+          <Text style={styles.backText}>Back to Settings</Text>
         </Touchable>
         <Touchable tone="accent" accessibilityRole="button" onPress={pickAndRead} style={styles.button}>
           <Text style={styles.buttonText}>Pick an audio file</Text>

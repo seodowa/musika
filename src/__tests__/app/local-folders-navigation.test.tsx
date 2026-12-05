@@ -6,7 +6,7 @@ import { BackHandler, StyleSheet } from 'react-native';
 
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import LocalFoldersScreen from '@/app/local-folders';
-import ProfileScreen from '@/app/profile';
+import SettingsScreen from '@/app/settings';
 import AppTabs from '@/components/app-tabs';
 import type { Db } from '@/models/db';
 import { migrate } from '@/models/migrations';
@@ -53,21 +53,21 @@ async function openLocalFolders() {
     _layout: AppTabs,
     index: () => null,
     search: () => null,
-    profile: ProfileScreen,
+    settings: SettingsScreen,
     'local-folders': LocalFoldersScreen,
   });
-  await user.press(screen.getByRole('tab', { name: 'Profile' }));
+  await user.press(screen.getByRole('tab', { name: 'Settings' }));
   await user.press(screen.getByText('Local folders'));
   await screen.findByText('No folders yet.');
   return { user, router };
 }
 
-test('the back button returns to Profile', async () => {
+test('the back button returns to Settings', async () => {
   const { router } = await openLocalFolders();
 
   await pressBack();
 
-  expect(router.getPathname()).toBe('/profile');
+  expect(router.getPathname()).toBe('/settings');
 });
 
 test('an old status line is gone when the screen is opened again', async () => {
@@ -78,7 +78,7 @@ test('an old status line is gone when the screen is opened again', async () => {
   await user.press(screen.getByRole('button', { name: 'Add folder' }));
   await screen.findByText('Music is up to date.');
 
-  await user.press(screen.getByRole('button', { name: 'Back to Profile' }));
+  await user.press(screen.getByRole('button', { name: 'Back to Settings' }));
   await user.press(screen.getByText('Local folders'));
 
   expect(await screen.findByLabelText('Music, 0 songs')).toBeTruthy();

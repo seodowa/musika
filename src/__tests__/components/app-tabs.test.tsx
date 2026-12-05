@@ -21,7 +21,7 @@ function routes() {
     _layout: AppTabs,
     index: () => <Text>Library screen</Text>,
     search: () => <Text>Search screen</Text>,
-    profile: () => <Text>Profile screen</Text>,
+    settings: () => <Text>Settings screen</Text>,
     'debug-tags': () => <Text>Debug screen</Text>,
   };
 }

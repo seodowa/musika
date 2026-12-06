@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, Fragment, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { BackHandler, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -105,7 +105,7 @@ function NowPlaying({ song, onClosed }: { song: SongRow; onClosed: () => void })
         <View style={styles.spacer} />
       </View>
       {lyrics.status === 'off' ? (
-        <>
+        <Fragment key="art">
           <View style={styles.art} onLayout={(event) => setArtBox(event.nativeEvent.layout.height)}>
             {artSize > 0 && <Artwork uri={song.artworkPath} size={artSize} radius={24} />}
           </View>
@@ -117,9 +117,9 @@ function NowPlaying({ song, onClosed }: { song: SongRow; onClosed: () => void })
               {artistName}
             </Text>
           </View>
-        </>
+        </Fragment>
       ) : (
-        <>
+        <Fragment key="lyrics">
           <View style={styles.songRow}>
             <Artwork uri={song.artworkPath} size={48} radius={Radius.sm} />
             <View accessible style={styles.songRowText}>
@@ -133,7 +133,7 @@ function NowPlaying({ song, onClosed }: { song: SongRow; onClosed: () => void })
             {lyrics.status === 'ready' && lyrics.lyrics.synced && <Text style={styles.badge}>Synced</Text>}
           </View>
           <Lyrics state={lyrics} position={position} onSeek={player.seekTo} />
-        </>
+        </Fragment>
       )}
       <View style={styles.controls}>
         <SeekBar position={position} duration={duration} onSeek={player.seekTo} />

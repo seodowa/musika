@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-12-06 · Now playing artwork sharp again after Lyrics
+
+- Done: `src/components/now-playing.tsx`: the artwork and lyrics branches are keyed fragments. Before, React reused the 48 px Lyrics row's `Image` for the big artwork on the way back, so the cover kept its small decode and looked blurry.
+- Verified: a throwaway test showed the same `Image` instance before the fix and a new one after. `npx tsc --noEmit`, `npx expo lint`, `npm test` (640 passed).
+- Not done / known issues: not checked on a phone; that the reused native view kept the small decode is inferred, not seen. No regression test kept: instance identity is an internal detail.
+- Next: on the phone, open Lyrics and go back; the cover should stay sharp.
+- Blocked on: nothing.
+
 ## 2026-12-06 · Playlist songs already in the library show as downloaded
 
 - Done: `src/models/songs.ts`: `downloadedVideoIds` is now `songsInLibrary`; a result counts as in the library when its video id matches, or when a library song has the same title and artist (case and spaces ignored). Playlists often list another video id for a song already downloaded, so it showed a download button and downloaded again. `src/controllers/search.ts` passes title and artist. Tests in `src/__tests__/models/songs.test.ts`.

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View, type AccessibilityRole, type AccessibilityState } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, View, type AccessibilityRole, type AccessibilityState } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Touchable } from '@/components/touchable';
@@ -18,7 +18,7 @@ export function BottomSheet({ visible, title, closeLabel, onClose, children }: P
 
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <View style={styles.overlay}>
+      <KeyboardAvoidingView behavior="padding" style={styles.overlay}>
         <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} onPress={onClose} style={StyleSheet.absoluteFill} />
         <View style={[styles.sheet, { paddingBottom: insets.bottom + Space.xl }]}>
           <Text accessibilityRole="header" numberOfLines={2} style={styles.title}>
@@ -26,7 +26,7 @@ export function BottomSheet({ visible, title, closeLabel, onClose, children }: P
           </Text>
           {children}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

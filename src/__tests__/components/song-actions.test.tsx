@@ -15,7 +15,11 @@ const mockPlayer = {
 
 jest.mock('@/controllers/player', () => ({ usePlayer: () => mockPlayer }));
 const mockDelete = jest.fn(async (_db: unknown, _id: number) => {});
-jest.mock('@/controllers/library', () => ({ deleteFromLibrary: (db: unknown, id: number) => mockDelete(db, id) }));
+const mockRename = jest.fn(async (_db: unknown, _id: number, _title: string, _artist: string) => {});
+jest.mock('@/controllers/library', () => ({
+  deleteFromLibrary: (db: unknown, id: number) => mockDelete(db, id),
+  renameInLibrary: (db: unknown, id: number, title: string, artist: string) => mockRename(db, id, title, artist),
+}));
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => 'db' }));
 
 const song: SongRow = {
@@ -136,5 +140,55 @@ describe('delete', () => {
     expect(mockDelete).not.toHaveBeenCalled();
     expect(toast).toHaveBeenLastCalledWith('Glass Hours is playing. Play another song, then delete it.', ToastAndroid.SHORT);
     mockPlayer.current = null;
+  });
+});
+
+describe('rename', () => {
+  beforeEach(() => {
+    mockRename.mockClear();
+  });
+
+  const field = (name: string) => screen.getByLabelText(name);
+
+  test('edits the title and artist, saves them, says so and closes', async () => {
+    const { user, onClose } = await renderSheet();
+
+    await user.press(screen.getByRole('button', { name: 'Rename' }));
+    expect(screen.getByRole('header', { name: 'Rename' })).toBeTruthy();
+    expect(field('Title').props.value).toBe('Glass Hours');
+    expect(field('Artist').props.value).toBe('Northbound Static');
+
+    await user.clear(field('Title'));
+    await user.type(field('Title'), 'Glass Hours (Live)');
+    await user.clear(field('Artist'));
+    await user.type(field('Artist'), 'Nova');
+    await user.press(screen.getByRole('button', { name: 'Save' }));
+
+    expect(mockRename).toHaveBeenCalledWith('db', 7, 'Glass Hours (Live)', 'Nova');
+    expect(toast).toHaveBeenLastCalledWith('Renamed Glass Hours (Live)', ToastAndroid.SHORT);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  test('can’t save without a title, and says when saving fails', async () => {
+    mockRename.mockRejectedValueOnce(new Error('disk full'));
+    const { user } = await renderSheet();
+    await user.press(screen.getByRole('button', { name: 'Rename' }));
+
+    await user.clear(field('Title'));
+    expect(screen.getByRole('button', { name: 'Save' }).props.accessibilityState).toMatchObject({ disabled: true });
+
+    await user.type(field('Title'), 'New');
+    await user.press(screen.getByRole('button', { name: 'Save' }));
+    expect(toast).toHaveBeenLastCalledWith('Couldn’t rename Glass Hours. Try again.', ToastAndroid.SHORT);
+  });
+
+  test('closing the form goes back to the menu for next time', async () => {
+    const { user, onClose } = await renderSheet();
+    await user.press(screen.getByRole('button', { name: 'Rename' }));
+    await user.press(screen.getByRole('button', { name: 'Close song menu' }));
+
+    expect(onClose).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Rename' })).toBeTruthy();
+    expect(mockRename).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,9 @@
+import { removeEmptyAlbumsAndArtists } from '@/models/albums';
+import { findOrCreateArtist } from '@/models/artists';
 import type { FileStamp } from '@/models/audio-files';
-import type { Db } from '@/models/db';
+import { inTransaction, type Db } from '@/models/db';
 import type { RemoteSong } from '@/models/musika-api';
-import { sortKey, type LibrarySort } from '@/models/sort-key';
+import { sortKey, tidyName, type LibrarySort } from '@/models/sort-key';
 
 type SongDetails = {
   title: string;
@@ -80,6 +82,14 @@ export async function updateSongTags(db: Db, id: number, tags: SongTags): Promis
     [tags.title, sortKey(tags.title), tags.artistId, tags.albumId, keep, art, id, tags.title, tags.artistId, tags.albumId, keep, art],
   );
   return changes > 0;
+}
+
+export async function renameSong(db: Db, id: number, title: string, artist: string) {
+  await inTransaction(db, async () => {
+    const artistId = await findOrCreateArtist(db, artist);
+    await db.runAsync('UPDATE songs SET title = ?, title_key = ?, artist_id = ? WHERE id = ?', [tidyName(title), sortKey(title), artistId, id]);
+    await removeEmptyAlbumsAndArtists(db);
+  });
 }
 
 export async function songVideoId(db: Db, songId: number): Promise<string | null> {

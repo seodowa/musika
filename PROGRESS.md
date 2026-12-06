@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-12-06 · Rename a song from the Library
+
+- Done: `src/models/songs.ts`: `renameSong` sets the title and artist (an existing artist is reused, a blank one clears it, an artist left with no songs is removed). `src/controllers/library.ts`: `renameInLibrary`. `src/components/song-actions.tsx`: Rename in the song menu opens a form in the same sheet (Title, Artist, Save; Save is off while the title is blank). `src/components/bottom-sheet.tsx`: the sheet sits in a `KeyboardAvoidingView` so the keyboard doesn't cover the form. Tests in `songs` and `song-actions`.
+- Verified: new tests failed before the code, pass after. `npx tsc --noEmit`, `npx expo lint`, `npm test` (649 passed).
+- Not done / known issues: not checked on a phone, including the keyboard lift. A song that is playing or queued keeps its old name in Now playing and the Queue until it is queued again. A local song's new name is replaced by its file tags if the file itself changes and is scanned again. No row screen reader action for Rename; it is in the More options menu.
+- Next: on the phone, rename and delete a downloaded and a local song.
+- Blocked on: nothing.
+
 ## 2026-12-06 · Delete a song from the Library
 
 - Done: `src/models/download-files.ts`: `removeDownloadedSong` becomes `deleteSong`, for any song: file first, then the row and empty albums and artists. `src/controllers/library.ts`: `deleteFromLibrary` (delete, unused artwork, `libraryChanged`), also used by `src/controllers/downloaded-songs.ts`. `src/components/song-actions.tsx`: Delete in the song menu and `useDeleteSong` (confirmation, toast, playing song refused). `src/app/index.tsx`: Delete in the row's screen reader actions. Tests updated in `download-files`, `song-actions`, `library` and `library-switching`.

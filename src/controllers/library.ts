@@ -8,7 +8,7 @@ import type { Db } from '@/models/db';
 import { deleteSong } from '@/models/download-files';
 import { listPlaylists } from '@/models/playlists';
 import { listRecentlyPlayed, type PlayKind, type RecentItem } from '@/models/plays';
-import { listSongs, type SongRow } from '@/models/songs';
+import { listSongs, renameSong, type SongRow } from '@/models/songs';
 import type { LibrarySort } from '@/models/sort-key';
 
 export type LibraryFilter = 'songs' | 'playlists' | 'albums' | 'artists';
@@ -95,6 +95,11 @@ export function libraryChanged() {
 export async function deleteFromLibrary(db: Db, id: number) {
   await deleteSong(db, id);
   await removeUnusedArtwork(db).catch(() => {});
+  libraryChanged();
+}
+
+export async function renameInLibrary(db: Db, id: number, title: string, artist: string) {
+  await renameSong(db, id, title, artist);
   libraryChanged();
 }
 

@@ -5,7 +5,7 @@ import type { Db } from '@/models/db';
 import { findOrCreateAlbum } from '@/models/albums';
 import { findOrCreateArtist } from '@/models/artists';
 import { migrate } from '@/models/migrations';
-import { addSong, listSongs, searchLibrarySongs, songsInLibrary } from '@/models/songs';
+import { addSong, listSongs, renameSong, searchLibrarySongs, songsInLibrary } from '@/models/songs';
 import { sortKey, type LibrarySort } from '@/models/sort-key';
 
 let db: Db;
@@ -137,6 +137,31 @@ describe('listSongs', () => {
     await addLocal('Middle', 2);
 
     expect(await titles('recentlyAdded')).toEqual(['Newest', 'Middle', 'Old']);
+  });
+});
+
+describe('renameSong', () => {
+  const artists = () => raw.prepare('SELECT name FROM artists ORDER BY name').all();
+
+  test('changes the title and moves the song to the new artist, dropping the old one when empty', async () => {
+    const id = await addLocal('glass hours', 1, addArtist('Nova'));
+
+    await renameSong(db, id, '  Glass   Hours ', 'Northbound Static');
+
+    expect(await listSongs(db, 'name')).toMatchObject([{ id, title: 'Glass Hours', artistName: 'Northbound Static' }]);
+    expect(artists()).toEqual([{ name: 'Northbound Static' }]);
+  });
+
+  test('an existing artist is reused, and a blank artist clears it', async () => {
+    const nova = addArtist('Nova');
+    await addLocal('Keep', 1, nova);
+    const id = await addLocal('Move', 1);
+
+    await renameSong(db, id, 'Move', 'nova');
+    expect(await listSongs(db, 'name')).toMatchObject([{ title: 'Keep' }, { title: 'Move', artistName: 'Nova' }]);
+
+    await renameSong(db, id, 'Move', '  ');
+    expect(await listSongs(db, 'name')).toMatchObject([{ title: 'Keep' }, { title: 'Move', artistName: null }]);
   });
 });
 

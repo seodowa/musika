@@ -13,7 +13,7 @@ import {
 } from '@/models/musika-api';
 import { addRecentSearch, clearRecentSearches, listRecentSearches, removeRecentSearch } from '@/models/recent-searches';
 import { loadServerSettings } from '@/models/server-settings';
-import { downloadedVideoIds, searchLibrarySongs, type SongRow } from '@/models/songs';
+import { searchLibrarySongs, songsInLibrary, type SongRow } from '@/models/songs';
 
 export type OnlineSearch =
   | { status: 'idle' }
@@ -85,18 +85,18 @@ export function useResultDownloads(songs: readonly RemoteSong[]) {
   const db = useSQLiteContext();
   const { downloads, progress, enqueue, cancel, resume } = useDownloadQueue();
   const [inLibrary, setInLibrary] = useState<ReadonlySet<string>>(new Set());
-  const videoIds = songs.map((song) => song.videoId).join(' ');
+  const key = JSON.stringify(songs.map(({ videoId, title, artist }) => ({ videoId, title, artist })));
 
   useEffect(() => {
     let current = true;
-    downloadedVideoIds(db, videoIds ? videoIds.split(' ') : []).then(
+    songsInLibrary(db, JSON.parse(key)).then(
       (ids) => current && setInLibrary(ids),
       () => {},
     );
     return () => {
       current = false;
     };
-  }, [db, videoIds, downloads]);
+  }, [db, key, downloads]);
 
   const queued = useMemo(() => new Map(downloads.map((download) => [download.song.videoId, download])), [downloads]);
 

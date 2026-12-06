@@ -1,5 +1,6 @@
 import type { FileStamp } from '@/models/audio-files';
 import type { Db } from '@/models/db';
+import type { RemoteSong } from '@/models/musika-api';
 import { sortKey, type LibrarySort } from '@/models/sort-key';
 
 type SongDetails = {
@@ -104,11 +105,14 @@ export async function listSongs(db: Db, sort: LibrarySort): Promise<SongRow[]> {
   );
 }
 
-export async function downloadedVideoIds(db: Db, videoIds: readonly string[]): Promise<Set<string>> {
-  if (videoIds.length === 0) return new Set();
+export async function songsInLibrary(db: Db, songs: readonly Pick<RemoteSong, 'videoId' | 'title' | 'artist'>[]): Promise<Set<string>> {
+  if (songs.length === 0) return new Set();
   const rows = await db.getAllAsync<{ id: string }>(
-    `SELECT yt_video_id AS id FROM songs WHERE yt_video_id IN (${videoIds.map(() => '?').join(', ')})`,
-    [...videoIds],
+    `WITH r(id, title_key, artist_key) AS (VALUES ${songs.map(() => '(?, ?, ?)').join(', ')})
+     SELECT r.id FROM r
+     WHERE EXISTS (SELECT 1 FROM songs s WHERE s.yt_video_id = r.id)
+        OR EXISTS (SELECT 1 FROM songs s JOIN artists a ON a.id = s.artist_id WHERE s.title_key = r.title_key AND a.name_key = r.artist_key)`,
+    songs.flatMap((song) => [song.videoId, sortKey(song.title), song.artist ? sortKey(song.artist) : null]),
   );
   return new Set(rows.map((row) => row.id));
 }

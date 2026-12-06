@@ -5,7 +5,7 @@ import type { Db } from '@/models/db';
 import { findOrCreateAlbum } from '@/models/albums';
 import { findOrCreateArtist } from '@/models/artists';
 import { migrate } from '@/models/migrations';
-import { addSong, downloadedVideoIds, listSongs, searchLibrarySongs } from '@/models/songs';
+import { addSong, listSongs, searchLibrarySongs, songsInLibrary } from '@/models/songs';
 import { sortKey, type LibrarySort } from '@/models/sort-key';
 
 let db: Db;
@@ -140,11 +140,30 @@ describe('listSongs', () => {
   });
 });
 
-test('tells which YouTube videos are already in the library', async () => {
-  await addSong(db, { source: 'youtube', ytVideoId: 'aaaaaaaaaaa', quality: 'normal', title: 'A', fileUri: 'file:///a.m4a' });
+describe('songsInLibrary', () => {
+  const remote = (videoId: string, title: string, artist: string | null) => ({ videoId, title, artist });
 
-  expect(await downloadedVideoIds(db, ['aaaaaaaaaaa', 'bbbbbbbbbbb'])).toEqual(new Set(['aaaaaaaaaaa']));
-  expect(await downloadedVideoIds(db, [])).toEqual(new Set());
+  test('matches by video id', async () => {
+    await addSong(db, { source: 'youtube', ytVideoId: 'aaaaaaaaaaa', quality: 'normal', title: 'A', fileUri: 'file:///a.m4a' });
+
+    expect(await songsInLibrary(db, [remote('aaaaaaaaaaa', 'A', null), remote('bbbbbbbbbbb', 'B', null)])).toEqual(new Set(['aaaaaaaaaaa']));
+    expect(await songsInLibrary(db, [])).toEqual(new Set());
+  });
+
+  test('matches a different video id with the same title and artist, ignoring case and spaces', async () => {
+    const artistId = await findOrCreateArtist(db, 'Nova');
+    await addSong(db, { source: 'youtube', ytVideoId: 'aaaaaaaaaaa', quality: 'normal', title: 'Glass Hours', fileUri: 'file:///a.m4a', artistId });
+
+    expect(await songsInLibrary(db, [remote('ccccccccccc', ' glass  hours', 'NOVA')])).toEqual(new Set(['ccccccccccc']));
+  });
+
+  test('needs the artist to match too', async () => {
+    const artistId = await findOrCreateArtist(db, 'Nova');
+    await addLocal('Glass Hours', 1, artistId);
+    await addLocal('Untitled', 1);
+
+    expect(await songsInLibrary(db, [remote('ccccccccccc', 'Glass Hours', 'Other'), remote('ddddddddddd', 'Untitled', null)])).toEqual(new Set());
+  });
 });
 
 describe('searching the library', () => {

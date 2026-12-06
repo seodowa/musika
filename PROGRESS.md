@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-12-06 · Playlist songs already in the library show as downloaded
+
+- Done: `src/models/songs.ts`: `downloadedVideoIds` is now `songsInLibrary`; a result counts as in the library when its video id matches, or when a library song has the same title and artist (case and spaces ignored). Playlists often list another video id for a song already downloaded, so it showed a download button and downloaded again. `src/controllers/search.ts` passes title and artist. Tests in `src/__tests__/models/songs.test.ts`.
+- Verified: new tests failed before the fix, pass after. `npx tsc --noEmit`, `npx expo lint`, `npm test` (640 passed).
+- Not done / known issues: not checked on a phone. A result with no artist only matches by video id. Different titles for the same song (for example "Song (Official Video)") still don't match. Local files with the same title and artist also count as in the library.
+- Next: on the phone, open a playlist with a song already downloaded and check it shows the tick.
+- Blocked on: nothing.
+
 ## 2026-12-05 · Settings tab, YT Music lyrics, sharper online artwork
 
 - Done: plan `docs/settings-lyrics-plan.md` and decisions in `DECISIONS.md`. P0 `backend/app/models/ytmusic.py`: `largest_artwork` asks Google for `=w1200-h1200` on `googleusercontent.com` covers (song results carry at most 120 px). S1/S2: `src/app/profile.tsx` is now `src/app/settings.tsx` (tab, label, gear icon); Server, Local folders, Tags and Downloads go back to Settings; Settings links to Downloads; Search's "Manage" link is gone. L1 `GET /lyrics/{video_id}` (`backend/app/routers/lyrics.py`, `YTMusicGateway.lyrics`). L2 migration V6 `song_lyrics` and `src/models/song-lyrics.ts`. L3 `songLyrics` in `src/models/musika-api.ts` (`getJson` shared with `getList`). L4 `src/controllers/lyrics.ts`: file lyrics, then saved, then the server for downloaded songs; new `unavailable` state. L5 `src/components/lyrics.tsx`: "Can’t fetch lyrics", "No lyrics for this song", source line.

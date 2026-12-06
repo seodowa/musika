@@ -3,9 +3,8 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useDownloadQueue } from '@/controllers/download-queue';
-import { libraryChanged } from '@/controllers/library';
-import { removeUnusedArtwork } from '@/models/artwork-files';
-import { listDownloadedSongs, removeDownloadedSong, type DownloadedSong } from '@/models/download-files';
+import { deleteFromLibrary } from '@/controllers/library';
+import { listDownloadedSongs, type DownloadedSong } from '@/models/download-files';
 
 const GB = 1_000_000_000;
 const MB = 1_000_000;
@@ -43,9 +42,7 @@ export function useDownloadedSongs() {
   const remove = useCallback(
     async (id: number) => {
       try {
-        await removeDownloadedSong(db, id);
-        await removeUnusedArtwork(db).catch(() => {});
-        libraryChanged();
+        await deleteFromLibrary(db, id);
         setError(null);
       } catch {
         setError('Couldn’t remove that download. Try again.');

@@ -2,6 +2,12 @@
 
 Newest first. Date, decision, reason, who made it.
 
+## 2026-12-06
+
+- **Library songs get Delete and Rename. Delete removes the song's file from the phone, for downloaded and local songs alike, after a confirmation. Rename changes the title and the artist.** Made by: user.
+- **Delete deletes the file first and keeps the song when the file can't be deleted, then says so.** Reason: a local file left behind would come back on the next folder scan. This replaces the Downloads screen's old order (row first, file failure ignored). Made by: agent.
+- **The song that is playing can't be deleted; the app says to play another song first.** Reason: deleting the open file breaks playback. Made by: agent.
+
 ## 2026-12-05
 
 - **The Profile tab becomes Settings. Downloads is reached only from Settings and goes back there; Search's "Manage" link is removed.** Made by: user.

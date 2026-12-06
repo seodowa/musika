@@ -3,7 +3,9 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { listAlbums } from '@/models/albums';
 import { listArtists } from '@/models/artists';
+import { removeUnusedArtwork } from '@/models/artwork-files';
 import type { Db } from '@/models/db';
+import { deleteSong } from '@/models/download-files';
 import { listPlaylists } from '@/models/playlists';
 import { listRecentlyPlayed, type PlayKind, type RecentItem } from '@/models/plays';
 import { listSongs, type SongRow } from '@/models/songs';
@@ -88,6 +90,12 @@ const playListeners = new Set<() => void>();
 
 export function libraryChanged() {
   changeListeners.forEach((listener) => listener());
+}
+
+export async function deleteFromLibrary(db: Db, id: number) {
+  await deleteSong(db, id);
+  await removeUnusedArtwork(db).catch(() => {});
+  libraryChanged();
 }
 
 export function songPlayed() {

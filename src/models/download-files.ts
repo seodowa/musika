@@ -88,20 +88,13 @@ export async function listDownloadedSongs(db: Db): Promise<DownloadedSong[]> {
   });
 }
 
-export async function removeDownloadedSong(db: Db, id: number) {
-  const row = await db.getFirstAsync<{ fileUri: string }>(
-    `SELECT file_uri AS fileUri FROM songs WHERE id = ? AND source = 'youtube'`,
-    [id],
-  );
+export async function deleteSong(db: Db, id: number) {
+  const row = await db.getFirstAsync<{ fileUri: string }>('SELECT file_uri AS fileUri FROM songs WHERE id = ?', [id]);
   if (!row) return;
+  const file = new File(row.fileUri);
+  if (file.exists) file.delete();
   await inTransaction(db, async () => {
     await db.runAsync('DELETE FROM songs WHERE id = ?', [id]);
     await removeEmptyAlbumsAndArtists(db);
   });
-  try {
-    const file = new File(row.fileUri);
-    if (file.exists) file.delete();
-  } catch {
-    // shortcut: a file that can't be deleted stays on disk, unused; it has no row, so nothing plays it.
-  }
 }

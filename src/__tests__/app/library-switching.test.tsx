@@ -21,6 +21,7 @@ jest.mock('@/controllers/library', () => ({
 }));
 
 jest.mock('@/controllers/player', () => ({ usePlayer: () => ({ play: () => {}, playSong: () => {} }), useMiniPlayerShown: () => false }));
+jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => null }));
 
 beforeEach(() => {
   mockLoaded = { songs: { filter: 'songs', recent: mockRecent, items: [], songs: [] } };

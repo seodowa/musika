@@ -1,6 +1,6 @@
-import { beforeEach, expect, jest, test } from '@jest/globals';
-import { render, screen, userEvent } from '@testing-library/react-native';
-import { Platform, ToastAndroid } from 'react-native';
+import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { act, render, screen, userEvent } from '@testing-library/react-native';
+import { Alert, Platform, ToastAndroid, type AlertButton } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SongActions } from '@/components/song-actions';
@@ -8,11 +8,15 @@ import type { QueueResult } from '@/controllers/player';
 import type { SongRow } from '@/models/songs';
 
 const mockPlayer = {
+  current: null as SongRow | null,
   playNext: jest.fn<(song: SongRow) => QueueResult>(),
   addToQueue: jest.fn<(song: SongRow) => QueueResult>(),
 };
 
 jest.mock('@/controllers/player', () => ({ usePlayer: () => mockPlayer }));
+const mockDelete = jest.fn(async (_db: unknown, _id: number) => {});
+jest.mock('@/controllers/library', () => ({ deleteFromLibrary: (db: unknown, id: number) => mockDelete(db, id) }));
+jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => 'db' }));
 
 const song: SongRow = {
   id: 7,
@@ -84,4 +88,53 @@ test('add to queue says when the song is added, already queued, or the queue is 
     await user.press(screen.getByRole('button', { name: 'Add to queue' }));
     expect(toast).toHaveBeenLastCalledWith(message, ToastAndroid.SHORT);
   }
+});
+
+describe('delete', () => {
+  beforeEach(() => {
+    mockDelete.mockClear();
+  });
+  const alert = () => jest.spyOn(Alert, 'alert').mockClear().mockImplementation(() => {});
+  const confirm = async (spy: ReturnType<typeof alert>) => {
+    const buttons = spy.mock.calls[0][2] as AlertButton[];
+    await act(async () => buttons.find((button) => button.text === 'Delete')?.onPress?.());
+  };
+
+  test('asks first, then deletes the song and its file and says so', async () => {
+    const spy = alert();
+    const { user, onClose } = await renderSheet();
+
+    await user.press(screen.getByRole('button', { name: 'Delete' }));
+    expect(onClose).toHaveBeenCalled();
+    expect(spy.mock.calls[0][0]).toBe('Delete Glass Hours?');
+    expect(mockDelete).not.toHaveBeenCalled();
+
+    await confirm(spy);
+    expect(mockDelete).toHaveBeenCalledWith('db', 7);
+    expect(toast).toHaveBeenLastCalledWith('Deleted Glass Hours', ToastAndroid.SHORT);
+  });
+
+  test('says when the file can’t be deleted', async () => {
+    const spy = alert();
+    mockDelete.mockRejectedValueOnce(new Error('no permission'));
+    const { user } = await renderSheet();
+
+    await user.press(screen.getByRole('button', { name: 'Delete' }));
+    await confirm(spy);
+
+    expect(toast).toHaveBeenLastCalledWith('Couldn’t delete Glass Hours. Try again.', ToastAndroid.SHORT);
+  });
+
+  test('won’t delete the song that’s playing', async () => {
+    const spy = alert();
+    mockPlayer.current = song;
+    const { user } = await renderSheet();
+
+    await user.press(screen.getByRole('button', { name: 'Delete' }));
+
+    expect(spy).not.toHaveBeenCalled();
+    expect(mockDelete).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenLastCalledWith('Glass Hours is playing. Play another song, then delete it.', ToastAndroid.SHORT);
+    mockPlayer.current = null;
+  });
 });

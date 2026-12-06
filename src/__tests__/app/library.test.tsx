@@ -288,6 +288,7 @@ test('a song row has Play next and Add to queue for screen readers', async () =>
   expect(row.props.accessibilityActions).toEqual([
     { name: 'playNext', label: 'Play next' },
     { name: 'addToQueue', label: 'Add to queue' },
+    { name: 'delete', label: 'Delete' },
   ]);
 });
 

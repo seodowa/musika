@@ -9,7 +9,7 @@ import { useOpenNowPlaying } from '@/components/now-playing';
 import { LibrarySkeleton } from '@/components/library-skeleton';
 import { RecentlyPlayed } from '@/components/recently-played';
 import { SCREEN_GUTTER, Screen, useBottomBarSpace, useStopScrollOnBlur } from '@/components/screen';
-import { SongActions, useQueueActions } from '@/components/song-actions';
+import { SongActions, useDeleteSong, useQueueActions } from '@/components/song-actions';
 import { SortButton } from '@/components/sort-button';
 import { Touchable } from '@/components/touchable';
 import { greeting } from '@/controllers/greeting';
@@ -51,6 +51,7 @@ export default function LibraryScreen() {
   useStopScrollOnBlur(list);
   const [menuSong, setMenuSong] = useState<SongRow | null>(null);
   const runQueueAction = useQueueActions();
+  const deleteSong = useDeleteSong();
 
   useEffect(() => {
     list.current?.scrollToOffset({ offset: 0, animated: false });
@@ -92,13 +93,14 @@ export default function LibraryScreen() {
               ? [
                   { name: 'playNext', label: 'Play next', run: () => runQueueAction('playNext', song) },
                   { name: 'addToQueue', label: 'Add to queue', run: () => runQueueAction('addToQueue', song) },
+                  { name: 'delete', label: 'Delete', run: () => deleteSong(song) },
                 ]
               : undefined
           }
         />
       );
     },
-    [data, pressRow, runQueueAction],
+    [data, pressRow, runQueueAction, deleteSong],
   );
 
   const focusedBefore = useRef(false);

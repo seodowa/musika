@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-12-06 · Delete a song from the Library
+
+- Done: `src/models/download-files.ts`: `removeDownloadedSong` becomes `deleteSong`, for any song: file first, then the row and empty albums and artists. `src/controllers/library.ts`: `deleteFromLibrary` (delete, unused artwork, `libraryChanged`), also used by `src/controllers/downloaded-songs.ts`. `src/components/song-actions.tsx`: Delete in the song menu and `useDeleteSong` (confirmation, toast, playing song refused). `src/app/index.tsx`: Delete in the row's screen reader actions. Tests updated in `download-files`, `song-actions`, `library` and `library-switching`.
+- Verified: new tests failed before the code, pass after. `npx tsc --noEmit`, `npx expo lint`, `npm test` (644 passed).
+- Not done / known issues: not checked on a phone; deleting a `content://` file in a picked folder is untested on Android and may fail without write access (the app then says so and keeps the song). A deleted song that is still queued stays in the queue; what happens when playback reaches it is untested (Downloads remove had the same gap).
+- Next: Rename (title and artist), one component and its test.
+- Blocked on: nothing.
+
 ## 2026-12-06 · Now playing artwork sharp again after Lyrics
 
 - Done: `src/components/now-playing.tsx`: the artwork and lyrics branches are keyed fragments. Before, React reused the 48 px Lyrics row's `Image` for the big artwork on the way back, so the cover kept its small decode and looked blurry.

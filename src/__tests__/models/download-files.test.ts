@@ -6,9 +6,9 @@ import { openMemoryDb } from '../../../jest/node-sqlite';
 import type { Db } from '@/models/db';
 import {
   addOnlineArtwork,
+  deleteSong,
   listDownloadedSongs,
   partialFile,
-  removeDownloadedSong,
   saveDownloadedSong,
 } from '@/models/download-files';
 import { enqueueDownload, listDownloads, type Download } from '@/models/downloads';
@@ -177,10 +177,10 @@ describe('downloaded songs', () => {
     ]);
   });
 
-  test('removing one deletes its file, its row and its now-empty artist and album', async () => {
+  test('deleting one deletes its file, its row and its now-empty artist and album', async () => {
     const id = await saveDownloadedSong(db, await queued(SONG, 'normal'), downloaded(SONG.videoId));
 
-    await removeDownloadedSong(db, id);
+    await deleteSong(db, id);
 
     expect(await listDownloadedSongs(db)).toEqual([]);
     expect(mockFiles.has('file:///docs/downloads/BSTsnWoslP4.m4a')).toBe(false);
@@ -188,12 +188,27 @@ describe('downloaded songs', () => {
     expect(await db.getAllAsync('SELECT * FROM albums', [])).toEqual([]);
   });
 
-  test('removing a missing or local song changes nothing', async () => {
+  test('deleting a local song deletes its file from the folder too', async () => {
     const folder = await addScanPath(db, 'content://music', 1);
     const local = await addSong(db, { source: 'local', title: 'Mine', fileUri: 'content://music/mine.mp3', scanPathId: folder });
+    mockFiles.set('content://music/mine.mp3', Uint8Array.from([1]));
 
-    await removeDownloadedSong(db, 999);
-    await removeDownloadedSong(db, local);
+    await deleteSong(db, local);
+
+    expect(await db.getAllAsync('SELECT title FROM songs', [])).toEqual([]);
+    expect(mockFiles.has('content://music/mine.mp3')).toBe(false);
+  });
+
+  test('a file that can’t be deleted keeps its song; a missing song changes nothing', async () => {
+    const folder = await addScanPath(db, 'content://music', 1);
+    const local = await addSong(db, { source: 'local', title: 'Mine', fileUri: 'content://music/mine.mp3', scanPathId: folder });
+    mockFiles.set('content://music/mine.mp3', Uint8Array.from([1]));
+    jest.spyOn(File.prototype, 'delete').mockImplementation(() => {
+      throw new Error('no permission');
+    });
+
+    await expect(deleteSong(db, local)).rejects.toThrow('no permission');
+    await deleteSong(db, 999);
 
     expect(await db.getAllAsync('SELECT title FROM songs', [])).toEqual([{ title: 'Mine' }]);
   });

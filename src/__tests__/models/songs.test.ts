@@ -5,7 +5,7 @@ import type { Db } from '@/models/db';
 import { findOrCreateAlbum } from '@/models/albums';
 import { findOrCreateArtist } from '@/models/artists';
 import { migrate } from '@/models/migrations';
-import { addSong, listSongs, renameSong, searchLibrarySongs, songsInLibrary } from '@/models/songs';
+import { addSong, listSongs, librarySongIds, renameSong, searchLibrarySongs, songsInLibrary } from '@/models/songs';
 import { sortKey, type LibrarySort } from '@/models/sort-key';
 
 let db: Db;
@@ -233,5 +233,30 @@ describe('searching the library', () => {
 
   test('a blank query finds nothing', async () => {
     expect(await searchLibrarySongs(db, '  ')).toEqual([]);
+  });
+});
+
+describe('librarySongIds', () => {
+  const remote = (videoId: string, title: string, artist: string | null) => ({ videoId, title, artist });
+
+  test('maps a video id to its library song, preferring the same video id, then the lowest id', async () => {
+    const artistId = await findOrCreateArtist(db, 'Nova');
+    const same = { title: 'Glass Hours', artistId, fileUri: '' };
+    const first = await addSong(db, { ...same, source: 'youtube', ytVideoId: 'xxxxxxxxxxx', quality: 'normal', fileUri: 'file:///1.m4a' });
+    const second = await addSong(db, { ...same, source: 'youtube', ytVideoId: 'ccccccccccc', quality: 'normal', fileUri: 'file:///2.m4a' });
+
+    const ids = await librarySongIds(db, [
+      remote('ccccccccccc', 'Glass Hours', 'Nova'),
+      remote('ddddddddddd', 'Glass Hours', 'Nova'),
+      remote('eeeeeeeeeee', 'Nope', null),
+    ]);
+
+    expect(ids).toEqual(
+      new Map([
+        ['ccccccccccc', second],
+        ['ddddddddddd', first],
+      ]),
+    );
+    expect(await librarySongIds(db, [])).toEqual(new Map());
   });
 });

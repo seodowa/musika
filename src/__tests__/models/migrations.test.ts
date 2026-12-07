@@ -41,6 +41,7 @@ test('creates the library and queue tables and records the latest version', () =
     'artists',
     'download_prefs',
     'downloads',
+    'playlist_pending',
     'playlist_songs',
     'playlists',
     'plays',
@@ -264,4 +265,36 @@ test('a recent search is kept once, whatever its case', () => {
   run(`INSERT INTO recent_searches (query, searched_at) VALUES ('Undertow', 1)`);
 
   expect(() => run(`INSERT INTO recent_searches (query, searched_at) VALUES ('undertow', 2)`)).toThrow();
+});
+
+test('version 7 keeps existing playlists, with no YouTube id', async () => {
+  const old = openMemoryDb();
+  await migrate(old.db, MIGRATIONS.slice(0, 6));
+  old.raw.prepare("INSERT INTO playlists (name, name_key, created_at, updated_at) VALUES ('Late Drive', 'late drive', 1, 1)").run();
+
+  await migrate(old.db);
+
+  expect(old.raw.prepare('SELECT name, yt_playlist_id FROM playlists').all()).toEqual([{ name: 'Late Drive', yt_playlist_id: null }]);
+});
+
+describe('YouTube playlists', () => {
+  const addPlaylist = (ytId: string | null) =>
+    run("INSERT INTO playlists (name, name_key, created_at, updated_at, yt_playlist_id) VALUES ('P', 'p', 1, 1, ?)", ytId);
+
+  test('a YouTube playlist is saved once, but many playlists can have no YouTube id', () => {
+    addPlaylist(null);
+    addPlaylist(null);
+    addPlaylist('PLabc');
+
+    expect(() => addPlaylist('PLabc')).toThrow(/UNIQUE/);
+  });
+
+  test('deleting a playlist removes its pending tracks', () => {
+    const id = Number(addPlaylist('PLabc').lastInsertRowid);
+    run("INSERT INTO playlist_pending (playlist_id, position, yt_video_id) VALUES (?, 0, 'aaaaaaaaaaa')", id);
+
+    run('DELETE FROM playlists WHERE id = ?', id);
+
+    expect(count('playlist_pending')).toBe(0);
+  });
 });

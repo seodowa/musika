@@ -7,6 +7,7 @@ import type { Cover } from '@/models/audio-tags';
 import { inTransaction, type Db } from '@/models/db';
 import { removeDownload, type Download } from '@/models/downloads';
 import type { Quality } from '@/models/musika-api';
+import { attachPendingSong } from '@/models/playlists';
 import { addSong } from '@/models/songs';
 
 const EXTENSIONS: Record<Quality, string> = { normal: 'm4a', high: 'opus' };
@@ -52,6 +53,7 @@ export async function saveDownloadedSong(db: Db, download: Download, partial: Fi
         addedAt: now,
         stamp: { size: target.size, modifiedAt: now },
       });
+      await attachPendingSong(db, song.videoId, id, now);
       await removeDownload(db, download.id);
       return id;
     });

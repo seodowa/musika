@@ -62,8 +62,15 @@ export async function setDownloadState(db: Db, id: number, state: DownloadState,
   await db.runAsync('UPDATE downloads SET state = ?, error = ? WHERE id = ?', [state, error, id]);
 }
 
+async function dropPending(db: Db, row: { videoId: string } | null) {
+  if (row) await db.runAsync('DELETE FROM playlist_pending WHERE yt_video_id = ?', [row.videoId]);
+}
+
 export async function removeDownload(db: Db, id: number) {
-  await db.runAsync('DELETE FROM downloads WHERE id = ?', [id]);
+  await dropPending(
+    db,
+    await db.getFirstAsync<{ videoId: string }>('DELETE FROM downloads WHERE id = ? RETURNING yt_video_id AS videoId', [id]),
+  );
 }
 
 export type DownloadPrefs = { quality: Quality; wifiOnly: boolean };
@@ -104,5 +111,6 @@ export async function removeIdleDownload(db: Db, id: number): Promise<string | n
     `DELETE FROM downloads WHERE id = ? AND state <> 'running' RETURNING yt_video_id AS videoId`,
     [id],
   );
+  await dropPending(db, row);
   return row?.videoId ?? null;
 }

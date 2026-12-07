@@ -120,16 +120,26 @@ export async function listSongs(db: Db, sort: LibrarySort): Promise<SongRow[]> {
   );
 }
 
-export async function songsInLibrary(db: Db, songs: readonly Pick<RemoteSong, 'videoId' | 'title' | 'artist'>[]): Promise<Set<string>> {
-  if (songs.length === 0) return new Set();
-  const rows = await db.getAllAsync<{ id: string }>(
+type LibraryMatch = Pick<RemoteSong, 'videoId' | 'title' | 'artist'>;
+
+export async function librarySongIds(db: Db, songs: readonly LibraryMatch[]): Promise<Map<string, number>> {
+  if (songs.length === 0) return new Map();
+  const rows = await db.getAllAsync<{ videoId: string; songId: number }>(
     `WITH r(id, title_key, artist_key) AS (VALUES ${songs.map(() => '(?, ?, ?)').join(', ')})
-     SELECT r.id FROM r
-     WHERE EXISTS (SELECT 1 FROM songs s WHERE s.yt_video_id = r.id)
-        OR EXISTS (SELECT 1 FROM songs s JOIN artists a ON a.id = s.artist_id WHERE s.title_key = r.title_key AND a.name_key = r.artist_key)`,
+     SELECT r.id AS videoId,
+       COALESCE(
+         (SELECT MIN(s.id) FROM songs s WHERE s.yt_video_id = r.id),
+         (SELECT MIN(s.id) FROM songs s JOIN artists a ON a.id = s.artist_id WHERE s.title_key = r.title_key AND a.name_key = r.artist_key)
+       ) AS songId
+     FROM r
+     WHERE songId IS NOT NULL`,
     songs.flatMap((song) => [song.videoId, sortKey(song.title), song.artist ? sortKey(song.artist) : null]),
   );
-  return new Set(rows.map((row) => row.id));
+  return new Map(rows.map((row) => [row.videoId, row.songId]));
+}
+
+export async function songsInLibrary(db: Db, songs: readonly LibraryMatch[]): Promise<Set<string>> {
+  return new Set((await librarySongIds(db, songs)).keys());
 }
 
 const LIBRARY_SEARCH_LIMIT = 100;

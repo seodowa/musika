@@ -8,6 +8,7 @@ import {
   listDownloads,
   loadDownloadPrefs,
   pauseQueued,
+  removeDownload,
   removeIdleDownload,
   requeueInterrupted,
   requeueTransientFailures,
@@ -16,6 +17,7 @@ import {
 } from '@/models/downloads';
 import { migrate } from '@/models/migrations';
 import type { RemoteSong } from '@/models/musika-api';
+import { saveYoutubePlaylist } from '@/models/playlists';
 import { addSong } from '@/models/songs';
 
 let db: Db;
@@ -132,4 +134,27 @@ test('a download is removed only when it is not running', async () => {
   expect(await removeIdleDownload(db, idle.id)).toBe('aaaaaaaaaaa');
   expect(await removeIdleDownload(db, running.id)).toBeNull();
   expect((await listDownloads(db)).map((d) => d.song.videoId)).toEqual(['bbbbbbbbbbb']);
+});
+
+test('cancelling a download clears its pending playlist tracks', async () => {
+  const song = { videoId: 'aaaaaaaaaaa', title: 'A', artist: null, album: null, durationMs: null, artworkUrl: null };
+  await enqueueDownload(db, song, 'normal', 1);
+  await saveYoutubePlaylist(db, { id: 'PLabc', name: 'P' }, [song, { ...song, videoId: 'bbbbbbbbbbb' }]);
+  const [download] = await listDownloads(db);
+
+  await removeIdleDownload(db, download.id);
+
+  expect(await db.getAllAsync('SELECT yt_video_id AS videoId FROM playlist_pending', [])).toEqual([{ videoId: 'bbbbbbbbbbb' }]);
+});
+
+test('removing a running download clears its pending playlist tracks', async () => {
+  const song = { videoId: 'aaaaaaaaaaa', title: 'A', artist: null, album: null, durationMs: null, artworkUrl: null };
+  await enqueueDownload(db, song, 'normal', 1);
+  await saveYoutubePlaylist(db, { id: 'PLabc', name: 'P' }, [song]);
+  const [download] = await listDownloads(db);
+  await claimDownload(db, download.id);
+
+  await removeDownload(db, download.id);
+
+  expect(await db.getAllAsync('SELECT yt_video_id FROM playlist_pending', [])).toEqual([]);
 });

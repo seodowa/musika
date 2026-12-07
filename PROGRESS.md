@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-12-07 · Downloaded playlists: database and model (P4a)
+
+- Done: `src/models/migrations.ts` V7: `playlists.yt_playlist_id` (unique, null for local playlists) and `playlist_pending` (playlist, position, video id). Additive only. `src/models/playlists.ts`: `saveYoutubePlaylist` finds or makes the local copy by YouTube id, puts library songs at their YouTube position, parks the rest as pending and returns the ones to download (deduplicated, none whose slot is taken); `attachPendingSong`; `addSongsToPlaylist` appends past pending slots too. `src/models/songs.ts`: `librarySongIds` (the existing "in library" rule, now giving song ids). `src/models/download-files.ts`: a saved download fills its pending slots in the same transaction. `src/models/downloads.ts`: cancelling a queued or running download clears its pending rows. Tests in `migrations`, `songs`, `playlists`, `download-files`, `downloads`.
+- Verified: new tests failed before the code (15), pass after. `npx tsc --noEmit`, `npx expo lint`, `npm run format:check`, `npm test` (699 passed). Sonnet reviewer approved (migration checked: additive, inside the per-version transaction, existing playlists kept); its follow-ups are in.
+- Not done / known issues: no UI yet, so nothing calls `saveYoutubePlaylist`. Not run on a phone's SQLite (node:sqlite in tests only). A playlist's song count shows only songs already downloaded. A download that fails for good leaves its slot pending.
+- Next: P4b, Download all on a playlist calls `saveYoutubePlaylist` and queues `missing`, and shows how many are still downloading.
+- Blocked on: nothing.
+
 ## 2026-12-07 · Add to playlist
 
 - Done: `src/components/song-actions.tsx`: "Add to playlist" in the song menu (Library and playlist screen) swaps the sheet to the playlists by name. Choosing one adds the song at the end and says "Added to <name>", or says "Already in <name>" and adds nothing; failures say "Couldn’t add to <name>" or "Couldn’t load your playlists". With no playlists it points to the New playlist button. The sheet's view is now one typed state (menu, rename, playlists). `src/models/playlists.ts`: `playlistHasSong`. Tests in `song-actions` and `playlists`.

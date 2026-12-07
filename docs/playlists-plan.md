@@ -27,5 +27,5 @@ One component and its test per run, in this order. Each step follows the agent p
 
 - [ ] Migration: `playlists.yt_playlist_id TEXT UNIQUE` (null for local ones). Add a table `playlist_pending (playlist_id REFERENCES playlists ON DELETE CASCADE, position, yt_video_id, PRIMARY KEY (playlist_id, position))`.
 - [ ] "Download all" on a playlist finds or creates the local playlist by its YouTube id. Track `i` goes in at position `i` with `INSERT OR IGNORE`, so pressing it again changes nothing already there. A track already in the library joins `playlist_songs` straight away. Any other track is queued and added to `playlist_pending`.
-- [ ] `saveDownloadedSong` moves pending rows for its video id into `playlist_songs` in the same transaction. Cancelling a download (`removeIdleDownload`) deletes its pending rows.
+- [x] `saveDownloadedSong` moves pending rows for its video id into `playlist_songs` in the same transaction. Cancelling a download (`removeIdleDownload`) deletes its pending rows.
 - [ ] Albums keep the current behaviour: songs only.

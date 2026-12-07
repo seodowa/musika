@@ -1,5 +1,6 @@
 import { inTransaction, type Db } from '@/models/db';
-import { SONG_ROWS, type SongRow } from '@/models/songs';
+import type { RemoteSong } from '@/models/musika-api';
+import { librarySongIds, SONG_ROWS, type SongRow } from '@/models/songs';
 import { sortKey, tidyName, type LibrarySort } from '@/models/sort-key';
 
 export type PlaylistRow = {
@@ -36,7 +37,10 @@ export async function addSongsToPlaylist(db: Db, playlistId: number, songIds: nu
 
   await inTransaction(db, async () => {
     const last = await db.getFirstAsync<{ position: number | null }>(
-      'SELECT MAX(position) AS position FROM playlist_songs WHERE playlist_id = ?',
+      `SELECT MAX(position) AS position FROM (
+         SELECT position FROM playlist_songs WHERE playlist_id = ?1
+         UNION ALL SELECT position FROM playlist_pending WHERE playlist_id = ?1
+       )`,
       [playlistId],
     );
     const first = (last?.position ?? -1) + 1;
@@ -81,4 +85,60 @@ export async function listPlaylistSongs(db: Db, playlistId: number): Promise<Son
 
 export async function getPlaylist(db: Db, id: number): Promise<{ id: number; name: string } | null> {
   return db.getFirstAsync<{ id: number; name: string }>('SELECT id, name FROM playlists WHERE id = ?', [id]);
+}
+
+export async function saveYoutubePlaylist(
+  db: Db,
+  playlist: { id: string; name: string },
+  tracks: readonly RemoteSong[],
+  now = Date.now(),
+): Promise<{ playlistId: number; missing: RemoteSong[] }> {
+  const name = tidyName(playlist.name) || 'Playlist';
+  return inTransaction(db, async () => {
+    await db.runAsync(
+      'INSERT INTO playlists (name, name_key, created_at, updated_at, yt_playlist_id) VALUES (?, ?, ?, ?, ?) ON CONFLICT(yt_playlist_id) DO NOTHING',
+      [name, sortKey(name), now, now, playlist.id],
+    );
+    const row = await db.getFirstAsync<{ id: number }>('SELECT id FROM playlists WHERE yt_playlist_id = ?', [playlist.id]);
+    const playlistId = row!.id;
+    const inLibrary = await librarySongIds(db, tracks);
+    const missing: RemoteSong[] = [];
+    for (const [i, track] of tracks.entries()) {
+      const songId = inLibrary.get(track.videoId);
+      if (songId !== undefined) {
+        await db.runAsync('INSERT OR IGNORE INTO playlist_songs (playlist_id, position, song_id) VALUES (?, ?, ?)', [
+          playlistId,
+          i,
+          songId,
+        ]);
+        await db.runAsync('DELETE FROM playlist_pending WHERE playlist_id = ? AND position = ?', [playlistId, i]);
+        continue;
+      }
+      await db.runAsync(
+        `INSERT OR IGNORE INTO playlist_pending (playlist_id, position, yt_video_id)
+         SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM playlist_songs WHERE playlist_id = ?1 AND position = ?2)`,
+        [playlistId, i, track.videoId],
+      );
+      const slot = await db.getFirstAsync<{ yt_video_id: string }>(
+        'SELECT yt_video_id FROM playlist_pending WHERE playlist_id = ? AND position = ?',
+        [playlistId, i],
+      );
+      if (slot?.yt_video_id === track.videoId && !missing.some((m) => m.videoId === track.videoId)) missing.push(track);
+    }
+    await db.runAsync('UPDATE playlists SET updated_at = ? WHERE id = ?', [now, playlistId]);
+    return { playlistId, missing };
+  });
+}
+
+export async function attachPendingSong(db: Db, videoId: string, songId: number, now = Date.now()) {
+  await db.runAsync(`UPDATE playlists SET updated_at = ? WHERE id IN (SELECT playlist_id FROM playlist_pending WHERE yt_video_id = ?)`, [
+    now,
+    videoId,
+  ]);
+  await db.runAsync(
+    `INSERT OR IGNORE INTO playlist_songs (playlist_id, position, song_id)
+     SELECT playlist_id, position, ? FROM playlist_pending WHERE yt_video_id = ?`,
+    [songId, videoId],
+  );
+  await db.runAsync('DELETE FROM playlist_pending WHERE yt_video_id = ?', [videoId]);
 }

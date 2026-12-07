@@ -8,6 +8,7 @@ import { addOnlineArtwork, deleteSong, listDownloadedSongs, partialFile, saveDow
 import { enqueueDownload, listDownloads, type Download } from '@/models/downloads';
 import { migrate } from '@/models/migrations';
 import { addScanPath } from '@/models/scan-paths';
+import { saveYoutubePlaylist, listPlaylistSongs } from '@/models/playlists';
 import { addSong } from '@/models/songs';
 import type { RemoteSong } from '@/models/musika-api';
 
@@ -159,6 +160,18 @@ test('the partial file lives in the downloads folder', () => {
 });
 
 describe('downloaded songs', () => {
+  test('saving one fills the pending slot of a saved YouTube playlist', async () => {
+    const { playlistId } = await saveYoutubePlaylist(db, { id: 'PLabc', name: 'P' }, [{ ...SONG, videoId: 'aaaaaaaaaa1' }, SONG]);
+
+    await saveDownloadedSong(db, await queued(SONG, 'normal'), downloaded(SONG.videoId));
+
+    expect((await listPlaylistSongs(db, playlistId)).map((s) => s.title)).toEqual([SONG.title]);
+    expect(await db.getAllAsync('SELECT position, yt_video_id AS videoId FROM playlist_pending', [])).toEqual([
+      { position: 0, videoId: 'aaaaaaaaaa1' },
+    ]);
+    expect(await db.getAllAsync('SELECT position FROM playlist_songs', [])).toEqual([{ position: 1 }]);
+  });
+
   test('are listed newest first with their size; local songs are not', async () => {
     const first = await saveDownloadedSong(db, await queued(SONG, 'normal'), downloaded(SONG.videoId), 1);
     const other = { ...SONG, videoId: 'aaaaaaaaaa1', title: 'Somebody to Love', artist: null };

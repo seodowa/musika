@@ -164,7 +164,28 @@ CREATE TABLE song_lyrics (
 );
 `;
 
-export const MIGRATIONS: readonly string[] = [V1_LIBRARY, V2_ALBUMS_BY_TITLE, V3_QUEUE, V4_FILE_STAMPS, V5_DOWNLOADS, V6_SONG_LYRICS];
+const V7_PLAYLIST_DOWNLOADS = `
+ALTER TABLE playlists ADD COLUMN yt_playlist_id TEXT;
+CREATE UNIQUE INDEX playlists_yt ON playlists(yt_playlist_id);
+
+CREATE TABLE playlist_pending (
+  playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  yt_video_id TEXT NOT NULL,
+  PRIMARY KEY (playlist_id, position)
+) WITHOUT ROWID;
+CREATE INDEX playlist_pending_video ON playlist_pending(yt_video_id);
+`;
+
+export const MIGRATIONS: readonly string[] = [
+  V1_LIBRARY,
+  V2_ALBUMS_BY_TITLE,
+  V3_QUEUE,
+  V4_FILE_STAMPS,
+  V5_DOWNLOADS,
+  V6_SONG_LYRICS,
+  V7_PLAYLIST_DOWNLOADS,
+];
 
 export async function migrate(db: Db, migrations: readonly string[] = MIGRATIONS) {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;', []);

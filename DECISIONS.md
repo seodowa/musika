@@ -4,7 +4,9 @@ Newest first. Date, decision, reason, who made it.
 
 ## 2026-12-07
 
-- **Local playlists: a floating "New Playlist" button sits at the bottom right of the Library tab only, above the mini player, and stays put while the list scrolls. It is built in this order, one component per run: the button and its name sheet, a playlist screen opened from the Library row, then "Add to playlist" in the song menu.** Made by: user.
+- **The New Playlist button shows only under Library > Playlists, not on the other chips. Replaces the earlier same-day placement on the whole Library tab.** Made by: user.
+- **Commits no longer wait for the user: a change is committed once tests, prettier, lint, the project rules and the MDs pass and the reviewer subagent approves.** Made by: user.
+- (Placement superseded above.) **Local playlists: a floating "New Playlist" button sits at the bottom right of the Library tab only, above the mini player, and stays put while the list scrolls. It is built in this order, one component per run: the button and its name sheet, a playlist screen opened from the Library row, then "Add to playlist" in the song menu.** Made by: user.
 - **"Download all" on a YouTube playlist also makes a local playlist with the same name and track order. It never syncs with YouTube after that. Tracks already in the library join it at once; the rest join at their YouTube position when their download finishes; a cancelled download leaves the pending list. The playlist keeps its YouTube id, so pressing Download all again fills the same local playlist instead of making a copy. This needs a migration (`playlists.yt_playlist_id`, a pending-tracks table).** Made by: user (behaviour, migration), agent (shape).
 - **Prettier is added as a dev dependency with `eslint-config-prettier`, and the whole repo is formatted once. Commits need tests, prettier and lint to pass.** Made by: user.
 

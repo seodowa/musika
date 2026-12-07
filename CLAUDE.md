@@ -126,7 +126,7 @@ Be honest. "I didn't run the end-to-end tests" beats an implied "all good".
 
 ## KEY RULE: IMPLEMENT ONE COMPONENT AND A TEST AT A TIME, DO NOT BUILD FULL FEATURES IN ONE RUN.
 ## MINIMIZE COMMENTS INSIDE THE CODE 
-## ALWAYS ASK THE USER FIRST BEFORE COMMITTING
+## COMMIT WITHOUT ASKING ONLY WHEN TESTS, PRETTIER, LINT, THE PROJECT RULES AND THE MDS PASS AND THE REVIEWER APPROVES; OTHERWISE DON'T COMMIT
 ## commit msg: type:title (eg feat: build user dashboard)
 ## AGENT PIPELINE: plan each change against the project rules, `SECURITY.md`, `ENGINEERING_PRACTICES.md` and `WCAG-TEXT-ALTERNATIVES.md` on Opus 5.5 (medium effort). Implement it with a Sonnet 5.5 subagent (medium effort). Then a Sonnet 5.5 reviewer subagent (high effort) reviews the diff against the project rules and those files, and must approve it. Commit only when tests (`npm test`), prettier (`npm run format:check`) and lint (`npx expo lint`) pass.
 

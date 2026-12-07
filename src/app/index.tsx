@@ -53,6 +53,7 @@ export default function LibraryScreen() {
   const [menuSong, setMenuSong] = useState<SongRow | null>(null);
   const runQueueAction = useQueueActions();
   const deleteSong = useDeleteSong();
+  const showNewPlaylist = filterLabel === 'Playlists';
 
   useEffect(() => {
     list.current?.scrollToOffset({ offset: 0, animated: false });
@@ -160,9 +161,12 @@ export default function LibraryScreen() {
         ItemSeparatorComponent={Separator}
         showsVerticalScrollIndicator={false}
         style={styles.list}
-        contentContainerStyle={[styles.listContent, { paddingBottom: Space.xl + bottomBars + NEW_PLAYLIST_BUTTON_SIZE }]}
+        contentContainerStyle={[
+          styles.listContent,
+          { paddingBottom: Space.xl + bottomBars + (showNewPlaylist ? NEW_PLAYLIST_BUTTON_SIZE : 0) },
+        ]}
       />
-      <NewPlaylistButton />
+      {showNewPlaylist && <NewPlaylistButton />}
       <SongActions song={menuSong} onClose={() => setMenuSong(null)} />
     </Screen>
   );

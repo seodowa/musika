@@ -91,10 +91,24 @@ test('opens on your songs by name, with their artists and Recently played', asyn
   expect(screen.getByLabelText('Late Drive, Playlist')).toBeTruthy();
 });
 
-test('offers a New playlist button', async () => {
+test('hides the New playlist button on Songs', async () => {
+  await seed();
   await openLibrary();
+  await screen.findByRole('header', { name: 'Your songs' });
 
+  expect(screen.queryByRole('button', { name: 'New playlist' })).toBeNull();
+});
+
+test('shows the New playlist button on Playlists only', async () => {
+  await seed();
+  const user = await openLibrary();
+  await screen.findByRole('header', { name: 'Your songs' });
+
+  await user.press(screen.getByRole('radio', { name: 'Playlists' }));
   expect(await screen.findByRole('button', { name: 'New playlist' })).toBeTruthy();
+
+  await user.press(screen.getByRole('radio', { name: 'Songs' }));
+  expect(screen.queryByRole('button', { name: 'New playlist' })).toBeNull();
 });
 
 test('switching to Playlists lists playlists with their song counts', async () => {
@@ -262,11 +276,15 @@ test('a Recently played song queues the library in the chosen sort', async () =>
 
 test('the list runs under the floating bars and ends with room to scroll its last row clear of them', async () => {
   await seed();
-  await openLibrary();
+  const user = await openLibrary();
   await screen.findByRole('header', { name: 'Your songs' });
 
-  const content = StyleSheet.flatten(screen.getByTestId('library-list').props.contentContainerStyle);
-  expect(content.paddingBottom).toBe(Space.xl + TAB_BAR_CLEARANCE + NEW_PLAYLIST_BUTTON_SIZE);
+  const padding = () => StyleSheet.flatten(screen.getByTestId('library-list').props.contentContainerStyle).paddingBottom;
+  expect(padding()).toBe(Space.xl + TAB_BAR_CLEARANCE);
+
+  await user.press(screen.getByRole('radio', { name: 'Playlists' }));
+  await screen.findByRole('header', { name: 'Your playlists' });
+  expect(padding()).toBe(Space.xl + TAB_BAR_CLEARANCE + NEW_PLAYLIST_BUTTON_SIZE);
 });
 
 test('a song row opens a menu that queues the song to play next, paused, when nothing is playing', async () => {

@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-12-07 · New Playlist button only under Library > Playlists
+
+- Done: `src/app/index.tsx`: the New playlist button, and its extra list padding, show only while the Playlists chip is selected. `CLAUDE.md`: commits go ahead without asking once tests, prettier, lint, the project rules and the MDs pass and the reviewer approves (user's instruction). `DECISIONS.md`, `docs/playlists-plan.md` updated. Tests in `library`.
+- Verified: new tests failed before the change (3 of 19), pass after. `npx tsc --noEmit`, `npx expo lint`, `npm run format:check`, `npm test` (656 passed). Sonnet reviewer approved.
+- Not done / known issues: not checked on a phone. Albums and Artists chips have no direct test; they share the same check as Songs.
+- Next: P2 in `docs/playlists-plan.md`, the playlist screen opened from a Library row.
+- Blocked on: nothing.
+
 ## 2026-12-07 · New Playlist button on the Library
 
 - Done: `src/components/new-playlist-button.tsx`: a 56 dp round "New playlist" button at the bottom right of the Library, above the tab bar and mini player. It opens a sheet with a Name field and a Create button that is off while the name is blank. Create stores the playlist (`createPlaylist`), refreshes the Library and says "Playlist created". A failure keeps the sheet and the name and says "Couldn’t create the playlist". `src/app/index.tsx` mounts it and adds its height to the list's bottom padding. Tests in `new-playlist-button` and `library`. Built through the agent pipeline: Sonnet implementer, Sonnet reviewer approved, review fixes applied.

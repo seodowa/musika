@@ -70,6 +70,7 @@ export default function CollectionScreen() {
         heading="Tracks"
         empty={<TracksMessage state={state} onRetry={retry} />}
         bottom={bottomBars}
+        playlist={kind === 'playlist' ? { id: params.id ?? '', name: params.title ?? '' } : undefined}
       />
     </Screen>
   );

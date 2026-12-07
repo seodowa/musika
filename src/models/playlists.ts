@@ -93,7 +93,7 @@ export async function saveYoutubePlaylist(
   tracks: readonly RemoteSong[],
   now = Date.now(),
 ): Promise<{ playlistId: number; missing: RemoteSong[] }> {
-  const name = tidyName(playlist.name) || 'Playlist';
+  const name = tidyName(playlist.name).slice(0, 100) || 'Playlist';
   return inTransaction(db, async () => {
     await db.runAsync(
       'INSERT INTO playlists (name, name_key, created_at, updated_at, yt_playlist_id) VALUES (?, ?, ?, ?, ?) ON CONFLICT(yt_playlist_id) DO NOTHING',
@@ -128,6 +128,10 @@ export async function saveYoutubePlaylist(
     await db.runAsync('UPDATE playlists SET updated_at = ? WHERE id = ?', [now, playlistId]);
     return { playlistId, missing };
   });
+}
+
+export async function hasYoutubePlaylist(db: Db, ytId: string): Promise<boolean> {
+  return (await db.getFirstAsync('SELECT 1 FROM playlists WHERE yt_playlist_id = ?', [ytId])) !== null;
 }
 
 export async function attachPendingSong(db: Db, videoId: string, songId: number, now = Date.now()) {

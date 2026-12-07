@@ -12,6 +12,7 @@ import {
   listPlaylistSongs,
   playlistHasSong,
   saveYoutubePlaylist,
+  hasYoutubePlaylist,
 } from '@/models/playlists';
 import type { RemoteSong } from '@/models/musika-api';
 import { findOrCreateArtist } from '@/models/artists';
@@ -192,6 +193,12 @@ describe('saveYoutubePlaylist', () => {
     expect(await songTitles(playlistId)).toEqual(['A', 'C']);
   });
 
+  test('caps the stored name at 100 characters', async () => {
+    const { playlistId } = await saveYoutubePlaylist(db, { id: 'PLlong', name: 'x'.repeat(150) }, [], 1);
+
+    expect(raw.prepare('SELECT name FROM playlists WHERE id = ?').get(playlistId)).toEqual({ name: 'x'.repeat(100) });
+  });
+
   test('pressing it again changes nothing and keeps the name', async () => {
     await yt('aaaaaaaaaaa', 'A');
     const tracks = [track('aaaaaaaaaaa'), track('bbbbbbbbbbb')];
@@ -309,5 +316,16 @@ describe('attachPendingSong', () => {
     expect(raw.prepare('SELECT count(*) AS n FROM playlist_pending WHERE yt_video_id = ?').get('bbbbbbbbbbb')).toEqual({ n: 0 });
     expect(raw.prepare('SELECT count(*) AS n FROM playlist_pending').get()).toEqual({ n: 1 });
     expect(raw.prepare('SELECT updated_at FROM playlists ORDER BY id').all()).toEqual([{ updated_at: 9 }, { updated_at: 9 }]);
+  });
+});
+
+describe('hasYoutubePlaylist', () => {
+  test('is true only once the playlist has been saved', async () => {
+    expect(await hasYoutubePlaylist(db, 'PLabc')).toBe(false);
+
+    await saveYoutubePlaylist(db, { id: 'PLabc', name: 'Road Trip' }, []);
+
+    expect(await hasYoutubePlaylist(db, 'PLabc')).toBe(true);
+    expect(await hasYoutubePlaylist(db, 'PLother')).toBe(false);
   });
 });

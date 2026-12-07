@@ -2,6 +2,8 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useDownloadQueue } from '@/controllers/download-queue';
+import { tell } from '@/controllers/announce';
+import { libraryChanged } from '@/controllers/library';
 import { apiErrorMessage } from '@/controllers/server-settings';
 import {
   collectionTracks,
@@ -13,6 +15,7 @@ import {
 } from '@/models/musika-api';
 import { addRecentSearch, clearRecentSearches, listRecentSearches, removeRecentSearch } from '@/models/recent-searches';
 import { loadServerSettings } from '@/models/server-settings';
+import { hasYoutubePlaylist, saveYoutubePlaylist } from '@/models/playlists';
 import { searchLibrarySongs, songsInLibrary, type SongRow } from '@/models/songs';
 
 export type OnlineSearch =
@@ -81,11 +84,26 @@ export function useOnlineSearch() {
 
 export type DownloadButtonState = 'idle' | 'waiting' | 'paused' | 'failed' | 'done';
 
-export function useResultDownloads(songs: readonly RemoteSong[]) {
+export function useResultDownloads(songs: readonly RemoteSong[], playlist?: { id: string; name: string }) {
   const db = useSQLiteContext();
   const { downloads, progress, enqueue, cancel, resume } = useDownloadQueue();
   const [inLibrary, setInLibrary] = useState<ReadonlySet<string>>(new Set());
+  const [hasCopy, setHasCopy] = useState<boolean | null>(null);
+  const busy = useRef(false);
+  const playlistId = playlist?.id;
   const key = JSON.stringify(songs.map(({ videoId, title, artist }) => ({ videoId, title, artist })));
+
+  useEffect(() => {
+    if (!playlistId) return;
+    let current = true;
+    hasYoutubePlaylist(db, playlistId).then(
+      (has) => current && setHasCopy(has),
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [db, playlistId]);
 
   useEffect(() => {
     let current = true;
@@ -127,13 +145,39 @@ export function useResultDownloads(songs: readonly RemoteSong[]) {
   const states = songs.map((song) => stateOf(song).state);
   const idle = songs.filter((_, index) => states[index] === 'idle');
   const downloadAll = async () => {
-    for (const song of idle) await enqueue(song);
+    if (!playlist) {
+      for (const song of idle) await enqueue(song);
+      return;
+    }
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      let missing: RemoteSong[];
+      try {
+        ({ missing } = await saveYoutubePlaylist(db, playlist, songs));
+      } catch {
+        tell('Couldn’t save the playlist');
+        return;
+      }
+      libraryChanged();
+      setHasCopy(true);
+      tell('Saved to your playlists');
+      try {
+        for (const song of missing) await enqueue(song);
+      } catch {
+        tell('Couldn’t queue some downloads');
+      }
+    } finally {
+      busy.current = false;
+    }
   };
+  const saveOnly = idle.length === 0 && hasCopy === false && songs.length > 0;
 
   return {
     stateOf,
     press,
-    downloadAll: idle.length > 0 ? downloadAll : null,
+    downloadAll: idle.length > 0 || saveOnly ? downloadAll : null,
+    downloadAllLabel: saveOnly ? 'Save playlist' : 'Download all',
     downloading: states.filter((state) => state === 'waiting').length,
     saved: states.filter((state) => state === 'done').length,
   };

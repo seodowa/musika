@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-12-07 · Download all saves a YouTube playlist (P4b)
+
+- Done: `src/controllers/search.ts`: on a YouTube playlist, Download all saves the local copy (`saveYoutubePlaylist`), refreshes the Library, says "Saved to your playlists", then queues only the songs not in the library; failures say "Couldn’t save the playlist" or "Couldn’t queue some downloads". A playlist whose songs are all downloaded but has no local copy shows "Save playlist" instead (`hasYoutubePlaylist`). Double presses are ignored. Albums and Search are unchanged. `src/components/remote-song-list.tsx` takes the playlist and the button label; `src/app/collection.tsx` passes it. `src/models/playlists.ts`: stored names capped at 100 characters. Tests in `collection` and `playlists`.
+- Verified: new tests failed before the code, pass after. `npx tsc --noEmit`, `npx expo lint`, `npm run format:check`, `npm test` (707 passed). Sonnet reviewer approved; its follow-ups (save-only try, queue error, name cap, double-press guard) are in. A finished download already calls `libraryChanged()` (`src/controllers/download-queue.tsx`), so the playlist fills in on screen.
+- Not done / known issues: not checked on a phone. The local playlist's count shows only downloaded songs until P4c. A song already paused or failed in Downloads stays that way; resume it there and it joins the playlist when it finishes. The double-press guard has no test.
+- Next: P4c, show how many songs are still downloading on the playlist screen and Library row.
+- Blocked on: nothing.
+
 ## 2026-12-07 · Downloaded playlists: database and model (P4a)
 
 - Done: `src/models/migrations.ts` V7: `playlists.yt_playlist_id` (unique, null for local playlists) and `playlist_pending` (playlist, position, video id). Additive only. `src/models/playlists.ts`: `saveYoutubePlaylist` finds or makes the local copy by YouTube id, puts library songs at their YouTube position, parks the rest as pending and returns the ones to download (deduplicated, none whose slot is taken); `attachPendingSong`; `addSongsToPlaylist` appends past pending slots too. `src/models/songs.ts`: `librarySongIds` (the existing "in library" rule, now giving song ids). `src/models/download-files.ts`: a saved download fills its pending slots in the same transaction. `src/models/downloads.ts`: cancelling a queued or running download clears its pending rows. Tests in `migrations`, `songs`, `playlists`, `download-files`, `downloads`.

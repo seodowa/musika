@@ -19,13 +19,14 @@ type Props = {
   leading?: ReactElement | null;
   empty: ReactElement;
   bottom: number;
+  playlist?: { id: string; name: string };
 };
 
 const songSubtitle = (song: RemoteSong) =>
   [song.artist, song.durationMs === null ? null : formatTime(song.durationMs / 1000)].filter(Boolean).join(' · ');
 
-export function RemoteSongList({ testID, songs, heading, leading = null, empty, bottom }: Props) {
-  const downloads = useResultDownloads(songs);
+export function RemoteSongList({ testID, songs, heading, leading = null, empty, bottom, playlist }: Props) {
+  const downloads = useResultDownloads(songs, playlist);
   return (
     <FlashList
       testID={testID}
@@ -53,6 +54,7 @@ export function RemoteSongList({ testID, songs, heading, leading = null, empty, 
               <Touchable
                 tone="surface"
                 accessibilityRole="button"
+                accessibilityLabel={downloads.downloadAllLabel}
                 onPress={() => downloads.downloadAll?.().catch(() => {})}
                 style={styles.downloadAll}>
                 <Svg
@@ -70,7 +72,7 @@ export function RemoteSongList({ testID, songs, heading, leading = null, empty, 
                   <Path d="M7 10l5 5 5-5" />
                   <Path d="M5 20h14" />
                 </Svg>
-                <Text style={styles.downloadAllText}>Download all</Text>
+                <Text style={styles.downloadAllText}>{downloads.downloadAllLabel}</Text>
               </Touchable>
             )}
           </View>

@@ -4,8 +4,7 @@ export const fakeFiles = new Map<string, Uint8Array>();
 export const createFolder = jest.fn();
 
 type Place = { uri: string } | string;
-const uriOf = (place: Place, name?: string) =>
-  typeof place === 'string' ? place : `${place.uri}${name ?? ''}`;
+const uriOf = (place: Place, name?: string) => (typeof place === 'string' ? place : `${place.uri}${name ?? ''}`);
 
 class FakeFile {
   uri: string;

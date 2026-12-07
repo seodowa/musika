@@ -34,8 +34,10 @@ jest.mock('expo-image-manipulator', () => ({
   },
 }));
 
-jest.mock('expo-file-system', () =>
-  jest.requireActual<typeof import('../../../jest/fake-file-system')>('../../../jest/fake-file-system').expoFileSystemMock);
+jest.mock(
+  'expo-file-system',
+  () => jest.requireActual<typeof import('../../../jest/fake-file-system')>('../../../jest/fake-file-system').expoFileSystemMock,
+);
 
 const jpeg = (...bytes: number[]) => ({ format: 'image/jpeg', data: Uint8Array.from(bytes) });
 

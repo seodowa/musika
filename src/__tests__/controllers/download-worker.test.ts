@@ -32,10 +32,14 @@ jest.mock('expo-file-system', () => {
       this.options = mockOptions;
     }
     static fromSavable(state: MockSaved, options: MockOptions) {
-      const task = new MockDownloadTask(state.url, { uri: state.fileUri }, {
-        ...options,
-        headers: { ...state.headers, ...options.headers },
-      });
+      const task = new MockDownloadTask(
+        state.url,
+        { uri: state.fileUri },
+        {
+          ...options,
+          headers: { ...state.headers, ...options.headers },
+        },
+      );
       task.resumeData = state.resumeData;
       task.state = 'paused';
       return task;

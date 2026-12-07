@@ -19,11 +19,24 @@ jest.mock('@/models/lrc', () => ({ readLrcFor: (uri: string) => mockReadLrc(uri)
 let mockSettings: ServerSettings | null;
 jest.mock('@/models/server-settings', () => ({ loadServerSettings: async () => mockSettings }));
 
-const timed = { synced: true, lines: [{ text: 'One', at: 2 }, { text: 'Two', at: 5 }, { text: 'Three', at: 9 }] };
+const timed = {
+  synced: true,
+  lines: [
+    { text: 'One', at: 2 },
+    { text: 'Two', at: 5 },
+    { text: 'Three', at: 9 },
+  ],
+};
 
 const plain = { synced: false, lines: [{ text: 'Plain', at: null }] };
 const fromLrc = { synced: true, lines: [{ text: 'From the lrc file', at: 1 }] };
-const fromServer = { synced: false, lines: [{ text: 'Line one', at: null }, { text: 'Line two', at: null }] };
+const fromServer = {
+  synced: false,
+  lines: [
+    { text: 'Line one', at: null },
+    { text: 'Line two', at: null },
+  ],
+};
 
 let fetchMock: jest.SpiedFunction<typeof fetch>;
 
@@ -116,9 +129,7 @@ test('a downloaded song without file lyrics gets them from the server, with thei
   const song = await downloadedSong();
   const { result } = await renderHook(() => useLyrics(song));
 
-  await waitFor(() =>
-    expect(result.current).toEqual({ status: 'ready', lyrics: fromServer, source: 'Source: Musixmatch' }),
-  );
+  await waitFor(() => expect(result.current).toEqual({ status: 'ready', lyrics: fromServer, source: 'Source: Musixmatch' }));
   expect(fetchMock.mock.calls[0][0]).toBe('https://music.example.com/lyrics/BSTsnWoslP4');
   expect(await loadSongLyrics(mockDb, song.id)).toEqual({ text: 'Line one\nLine two', source: 'Source: Musixmatch' });
 });

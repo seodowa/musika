@@ -95,7 +95,15 @@ function NowPlaying({ song, onClosed }: { song: SongRow; onClosed: () => void })
       ]}>
       <View style={styles.header}>
         <Touchable tone="surface" accessibilityRole="button" accessibilityLabel="Close Now playing" onPress={close} style={styles.close}>
-          <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={Palette.text} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          <Svg
+            width={22}
+            height={22}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke={Palette.text}
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round">
             <Path d="M6 9l6 6 6-6" />
           </Svg>
         </Touchable>

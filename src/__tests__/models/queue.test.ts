@@ -3,15 +3,7 @@ import { beforeEach, describe, expect, test } from '@jest/globals';
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import type { Db } from '@/models/db';
 import { migrate } from '@/models/migrations';
-import {
-  insertQueueSong,
-  loadQueue,
-  moveQueueItem,
-  removeQueueItem,
-  saveQueue,
-  saveQueuePlace,
-  saveRepeat,
-} from '@/models/queue';
+import { insertQueueSong, loadQueue, moveQueueItem, removeQueueItem, saveQueue, saveQueuePlace, saveRepeat } from '@/models/queue';
 import { addSong } from '@/models/songs';
 
 let db: Db;
@@ -24,8 +16,7 @@ beforeEach(async () => {
   scanPathId = Number(raw.prepare("INSERT INTO scan_paths (uri, added_at) VALUES ('content://music', 1)").run().lastInsertRowid);
 });
 
-const song = (title: string) =>
-  addSong(db, { source: 'local', title, fileUri: `content://music/${title}.mp3`, scanPathId, addedAt: 1 });
+const song = (title: string) => addSong(db, { source: 'local', title, fileUri: `content://music/${title}.mp3`, scanPathId, addedAt: 1 });
 
 const settings = { index: 0, positionMs: 0, shuffle: false, repeat: 'off' as const };
 
@@ -63,7 +54,13 @@ test('loads the songs in play order with their list positions and the saved sett
 test('a song can be queued twice', async () => {
   const a = await song('Afterglow');
 
-  await saveQueue(db, { ...settings, items: [{ songId: a, listPosition: 0 }, { songId: a, listPosition: 1 }] });
+  await saveQueue(db, {
+    ...settings,
+    items: [
+      { songId: a, listPosition: 0 },
+      { songId: a, listPosition: 1 },
+    ],
+  });
 
   expect(await titles()).toEqual(['Afterglow', 'Afterglow']);
 });
@@ -100,7 +97,13 @@ test('keeps every song of a long queue in order', async () => {
 
 test('saveQueuePlace moves the current song and position without touching the queue', async () => {
   const [a, b] = [await song('Afterglow'), await song('Bloom')];
-  await saveQueue(db, { ...settings, items: [{ songId: a, listPosition: 0 }, { songId: b, listPosition: 1 }] });
+  await saveQueue(db, {
+    ...settings,
+    items: [
+      { songId: a, listPosition: 0 },
+      { songId: b, listPosition: 1 },
+    ],
+  });
 
   await saveQueuePlace(db, 1, 30500);
 
@@ -178,7 +181,10 @@ describe('editing', () => {
     const items = saved?.items ?? [];
     return {
       play: items.map((item) => item.title[0]).join(''),
-      list: [...items].sort((x, y) => x.listPosition - y.listPosition).map((item) => item.title[0]).join(''),
+      list: [...items]
+        .sort((x, y) => x.listPosition - y.listPosition)
+        .map((item) => item.title[0])
+        .join(''),
       current: items[saved?.index ?? 0]?.title[0],
     };
   };

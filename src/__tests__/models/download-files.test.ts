@@ -4,21 +4,16 @@ import { File } from 'expo-file-system';
 import { fakeFiles as mockFiles } from '../../../jest/fake-file-system';
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import type { Db } from '@/models/db';
-import {
-  addOnlineArtwork,
-  deleteSong,
-  listDownloadedSongs,
-  partialFile,
-  saveDownloadedSong,
-} from '@/models/download-files';
+import { addOnlineArtwork, deleteSong, listDownloadedSongs, partialFile, saveDownloadedSong } from '@/models/download-files';
 import { enqueueDownload, listDownloads, type Download } from '@/models/downloads';
 import { migrate } from '@/models/migrations';
 import { addScanPath } from '@/models/scan-paths';
 import { addSong } from '@/models/songs';
 import type { RemoteSong } from '@/models/musika-api';
 
-jest.mock('expo-file-system', () =>
-  jest.requireActual<typeof import('../../../jest/fake-file-system')>('../../../jest/fake-file-system').expoFileSystemMock,
+jest.mock(
+  'expo-file-system',
+  () => jest.requireActual<typeof import('../../../jest/fake-file-system')>('../../../jest/fake-file-system').expoFileSystemMock,
 );
 jest.mock('expo-image-manipulator', () => ({
   SaveFormat: { JPEG: 'jpeg' },

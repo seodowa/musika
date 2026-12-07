@@ -129,10 +129,7 @@ export default function LibraryScreen() {
   );
 
   return (
-    <Screen
-      title="Library"
-      eyebrow={greeting()}
-      action={<SortButton options={SORT_LABELS} selected={sortLabel} onSelect={setSortLabel} />}>
+    <Screen title="Library" eyebrow={greeting()} action={<SortButton options={SORT_LABELS} selected={sortLabel} onSelect={setSortLabel} />}>
       <FlashList
         ref={list}
         testID="library-list"

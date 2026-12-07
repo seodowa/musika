@@ -98,7 +98,11 @@ describe('delete', () => {
   beforeEach(() => {
     mockDelete.mockClear();
   });
-  const alert = () => jest.spyOn(Alert, 'alert').mockClear().mockImplementation(() => {});
+  const alert = () =>
+    jest
+      .spyOn(Alert, 'alert')
+      .mockClear()
+      .mockImplementation(() => {});
   const confirm = async (spy: ReturnType<typeof alert>) => {
     const buttons = spy.mock.calls[0][2] as AlertButton[];
     await act(async () => buttons.find((button) => button.text === 'Delete')?.onPress?.());

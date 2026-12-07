@@ -58,7 +58,9 @@ export default function CollectionScreen() {
   );
 
   return (
-    <Screen title={params.title?.slice(0, 80) || (kind === 'album' ? 'Album' : 'Playlist')} eyebrow={kind === 'album' ? 'Album' : 'Playlist'}>
+    <Screen
+      title={params.title?.slice(0, 80) || (kind === 'album' ? 'Album' : 'Playlist')}
+      eyebrow={kind === 'album' ? 'Album' : 'Playlist'}>
       <Touchable accessibilityRole="button" onPress={back} style={styles.back}>
         <Text style={styles.backText}>Back to Search</Text>
       </Touchable>

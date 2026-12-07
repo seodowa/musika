@@ -195,9 +195,7 @@ describe('collectionTracks', () => {
 
 describe('songLyrics', () => {
   it('asks for a song by video id with the key, and keeps the source', async () => {
-    const fetchMock = jest
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(json({ text: 'Line one\nLine two', source: 'Source: Musixmatch' }));
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(json({ text: 'Line one\nLine two', source: 'Source: Musixmatch' }));
 
     expect(await songLyrics(SETTINGS, 'BSTsnWoslP4')).toEqual({
       ok: true,

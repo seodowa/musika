@@ -74,7 +74,11 @@ test('names untagged files after the file, with no artist or album', async () =>
 test('scanning again rereads every file and updates changed tags, keeping the song in playlists', async () => {
   await syncScanPath(db, music, [file('glass.mp3'), file('drift.mp3')], tagsBy({ 'drift.mp3': { title: 'Drift' } }), 1);
   const playlist = await createPlaylist(db, 'Late Drive');
-  await addSongsToPlaylist(db, playlist, (raw.prepare('SELECT id FROM songs').all() as { id: number }[]).map((r) => r.id));
+  await addSongsToPlaylist(
+    db,
+    playlist,
+    (raw.prepare('SELECT id FROM songs').all() as { id: number }[]).map((r) => r.id),
+  );
   const readTags = tagsBy({
     'glass.mp3': { title: 'Glass Hours', artist: 'Northbound Static', album: 'Low Tide' },
     'drift.mp3': { title: 'Drift' },
@@ -193,7 +197,11 @@ test('a cover that cannot be saved still adds the song, without art', async () =
 });
 
 test('a rescan whose tag read fails keeps the song as it was', async () => {
-  await syncScanPath(db, music, [file('glass.mp3')], async () => ({ title: 'Glass Hours', artist: 'Northbound Static', album: 'Low Tide' }));
+  await syncScanPath(db, music, [file('glass.mp3')], async () => ({
+    title: 'Glass Hours',
+    artist: 'Northbound Static',
+    album: 'Low Tide',
+  }));
 
   const result = await syncScanPath(db, music, [file('glass.mp3')], async () => {
     throw new Error('unreadable');

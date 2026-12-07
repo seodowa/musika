@@ -75,7 +75,15 @@ describe('loadLibrary', () => {
   test('an album with several artists names the first and counts the others', async () => {
     const lowTide = (await findOrCreateAlbum(mockDb, 'Low Tide'))!;
     const zed = await findOrCreateArtist(mockDb, 'Zed Coast');
-    await addSong(mockDb, { source: 'local', title: 'Undertow', fileUri: 'content://music/undertow.mp3', scanPathId, artistId: zed, albumId: lowTide, addedAt: Date.now() + 1000 });
+    await addSong(mockDb, {
+      source: 'local',
+      title: 'Undertow',
+      fileUri: 'content://music/undertow.mp3',
+      scanPathId,
+      artistId: zed,
+      albumId: lowTide,
+      addedAt: Date.now() + 1000,
+    });
 
     expect(await rows('albums')).toEqual([['album', 'Low Tide', 'Northbound Static and 1 other']]);
   });

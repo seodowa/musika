@@ -77,10 +77,7 @@ export async function loadDownloadPrefs(db: Db): Promise<DownloadPrefs> {
 }
 
 export async function saveDownloadPrefs(db: Db, prefs: DownloadPrefs) {
-  await db.runAsync('UPDATE download_prefs SET quality = ?, wifi_only = ? WHERE id = 1', [
-    prefs.quality,
-    prefs.wifiOnly ? 1 : 0,
-  ]);
+  await db.runAsync('UPDATE download_prefs SET quality = ?, wifi_only = ? WHERE id = 1', [prefs.quality, prefs.wifiOnly ? 1 : 0]);
 }
 
 const TRANSIENT: readonly DownloadError[] = ['offline', 'busy', 'rate_limited', 'bad_gateway'];

@@ -8,7 +8,10 @@ module.exports = function inlineImports({ types: t }) {
         const load = t.arrowFunctionExpression([], t.callExpression(t.identifier('require'), [specifier]));
         path.replaceWith(
           t.callExpression(
-            t.memberExpression(t.callExpression(t.memberExpression(t.identifier('Promise'), t.identifier('resolve')), []), t.identifier('then')),
+            t.memberExpression(
+              t.callExpression(t.memberExpression(t.identifier('Promise'), t.identifier('resolve')), []),
+              t.identifier('then'),
+            ),
             [load],
           ),
         );

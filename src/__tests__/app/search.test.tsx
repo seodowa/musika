@@ -209,7 +209,13 @@ test('a result can be downloaded, then shows its progress', async () => {
 });
 
 test('a song already in the library shows as downloaded', async () => {
-  await addSong(mockDb, { source: 'youtube', ytVideoId: 'BSTsnWoslP4', quality: 'normal', title: 'Bohemian Rhapsody', fileUri: 'file:///a.m4a' });
+  await addSong(mockDb, {
+    source: 'youtube',
+    ytVideoId: 'BSTsnWoslP4',
+    quality: 'normal',
+    title: 'Bohemian Rhapsody',
+    fileUri: 'file:///a.m4a',
+  });
   jest.spyOn(globalThis, 'fetch').mockResolvedValue(json({ results: [SONG, OTHER] }));
   const { user } = await openSearch();
   await submit(user, 'queen');
@@ -220,7 +226,13 @@ test('a song already in the library shows as downloaded', async () => {
 });
 
 test('Download all queues every song not yet downloaded', async () => {
-  await addSong(mockDb, { source: 'youtube', ytVideoId: 'BSTsnWoslP4', quality: 'normal', title: 'Bohemian Rhapsody', fileUri: 'file:///a.m4a' });
+  await addSong(mockDb, {
+    source: 'youtube',
+    ytVideoId: 'BSTsnWoslP4',
+    quality: 'normal',
+    title: 'Bohemian Rhapsody',
+    fileUri: 'file:///a.m4a',
+  });
   jest.spyOn(globalThis, 'fetch').mockResolvedValue(json({ results: [SONG, OTHER] }));
   const { user } = await openSearch();
   await submit(user, 'queen');
@@ -234,7 +246,13 @@ test('Download all queues every song not yet downloaded', async () => {
 });
 
 test('In my library searches the songs on this phone, without the server', async () => {
-  await addSong(mockDb, { source: 'youtube', ytVideoId: 'BSTsnWoslP4', quality: 'normal', title: 'Bohemian Rhapsody', fileUri: 'file:///a.m4a' });
+  await addSong(mockDb, {
+    source: 'youtube',
+    ytVideoId: 'BSTsnWoslP4',
+    quality: 'normal',
+    title: 'Bohemian Rhapsody',
+    fileUri: 'file:///a.m4a',
+  });
   const fetchMock = jest.spyOn(globalThis, 'fetch');
   const { user } = await openSearch();
 
@@ -263,7 +281,13 @@ async function searchLibraryFor(user: ReturnType<typeof userEvent.setup>, query:
 }
 
 test('tapping a song found in the library plays it', async () => {
-  await addSong(mockDb, { source: 'youtube', ytVideoId: 'BSTsnWoslP4', quality: 'normal', title: 'Bohemian Rhapsody', fileUri: 'file:///a.m4a' });
+  await addSong(mockDb, {
+    source: 'youtube',
+    ytVideoId: 'BSTsnWoslP4',
+    quality: 'normal',
+    title: 'Bohemian Rhapsody',
+    fileUri: 'file:///a.m4a',
+  });
   const { user } = await openSearch();
   await searchLibraryFor(user, 'rhap');
 
@@ -273,7 +297,13 @@ test('tapping a song found in the library plays it', async () => {
 });
 
 test('Back to search clears library results', async () => {
-  await addSong(mockDb, { source: 'youtube', ytVideoId: 'BSTsnWoslP4', quality: 'normal', title: 'Bohemian Rhapsody', fileUri: 'file:///a.m4a' });
+  await addSong(mockDb, {
+    source: 'youtube',
+    ytVideoId: 'BSTsnWoslP4',
+    quality: 'normal',
+    title: 'Bohemian Rhapsody',
+    fileUri: 'file:///a.m4a',
+  });
   const { user } = await openSearch();
   await searchLibraryFor(user, 'rhap');
   await screen.findByRole('button', { name: /^Bohemian Rhapsody/ });
@@ -284,7 +314,13 @@ test('Back to search clears library results', async () => {
 });
 
 test('library results are fresh when the tab is opened again', async () => {
-  const id = await addSong(mockDb, { source: 'youtube', ytVideoId: 'BSTsnWoslP4', quality: 'normal', title: 'Bohemian Rhapsody', fileUri: 'file:///a.m4a' });
+  const id = await addSong(mockDb, {
+    source: 'youtube',
+    ytVideoId: 'BSTsnWoslP4',
+    quality: 'normal',
+    title: 'Bohemian Rhapsody',
+    fileUri: 'file:///a.m4a',
+  });
   const { user } = await openSearch();
   await searchLibraryFor(user, 'rhap');
   await screen.findByRole('button', { name: /^Bohemian Rhapsody/ });
@@ -336,7 +372,9 @@ test('recent searches show in the library scope too, inside the scrolling list',
 test('Albums shows album results, and one opens its tracks', async () => {
   const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
     String(url).includes('kind=albums')
-      ? json({ results: [{ browse_id: 'MPREb_abc123', title: 'A Night At The Opera', artist: 'Queen', year: '1975', artwork_url: null }] })
+      ? json({
+          results: [{ browse_id: 'MPREb_abc123', title: 'A Night At The Opera', artist: 'Queen', year: '1975', artwork_url: null }],
+        })
       : json({ results: [SONG] }),
   );
   const { user, router } = await openSearch();
@@ -352,9 +390,9 @@ test('Albums shows album results, and one opens its tracks', async () => {
 });
 
 test('Playlists says when none are found', async () => {
-  jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
-    String(url).includes('kind=playlists') ? json({ results: [] }) : json({ results: [SONG] }),
-  );
+  jest
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (url) => (String(url).includes('kind=playlists') ? json({ results: [] }) : json({ results: [SONG] })));
   const { user } = await openSearch();
   await submit(user, 'zzz');
   await screen.findByLabelText('Bohemian Rhapsody, Queen · 5:55');
@@ -365,11 +403,13 @@ test('Playlists says when none are found', async () => {
 });
 
 test('the chosen kind stays for retries and new searches, and Back still shows recent searches', async () => {
-  const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
-    String(url).includes('kind=albums')
-      ? json({ results: [{ browse_id: 'MPREb_abc123', title: 'A Night At The Opera', artist: 'Queen', year: null, artwork_url: null }] })
-      : json({ results: [SONG] }),
-  );
+  const fetchMock = jest
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (url) =>
+      String(url).includes('kind=albums')
+        ? json({ results: [{ browse_id: 'MPREb_abc123', title: 'A Night At The Opera', artist: 'Queen', year: null, artwork_url: null }] })
+        : json({ results: [SONG] }),
+    );
   const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
   const { user } = await openSearch();
   await submit(user, 'queen');

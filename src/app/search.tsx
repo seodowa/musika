@@ -46,9 +46,7 @@ function CollectionResults({
           title={item.title}
           subtitle={item.subtitle ?? (item.kind === 'album' ? 'Album' : 'Playlist')}
           artworkPath={item.artworkUrl}
-          onPress={() =>
-            router.push({ pathname: '/collection', params: { kind: item.kind, id: item.id, title: item.title } })
-          }
+          onPress={() => router.push({ pathname: '/collection', params: { kind: item.kind, id: item.id, title: item.title } })}
         />
       )}
       ListHeaderComponent={
@@ -93,8 +91,21 @@ function RecentSearches({
       </View>
       {recent.map((query) => (
         <View key={query} style={styles.recentRow}>
-          <Touchable accessibilityRole="button" accessibilityLabel={`Search for ${query} again`} onPress={() => onPick(query)} style={styles.recentQuery}>
-            <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={Palette.textMuted} strokeWidth={2} strokeLinecap="round" aria-hidden focusable={false}>
+          <Touchable
+            accessibilityRole="button"
+            accessibilityLabel={`Search for ${query} again`}
+            onPress={() => onPick(query)}
+            style={styles.recentQuery}>
+            <Svg
+              width={18}
+              height={18}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke={Palette.textMuted}
+              strokeWidth={2}
+              strokeLinecap="round"
+              aria-hidden
+              focusable={false}>
               <Circle cx={12} cy={12} r={9} />
               <Path d="M12 7v5l3 2" />
             </Svg>
@@ -102,8 +113,21 @@ function RecentSearches({
               {query}
             </Text>
           </Touchable>
-          <Touchable accessibilityRole="button" accessibilityLabel={`Remove ${query} from recent searches`} onPress={() => onRemove(query)} style={styles.recentRemove}>
-            <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={Palette.textMuted} strokeWidth={2} strokeLinecap="round" aria-hidden focusable={false}>
+          <Touchable
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${query} from recent searches`}
+            onPress={() => onRemove(query)}
+            style={styles.recentRemove}>
+            <Svg
+              width={16}
+              height={16}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke={Palette.textMuted}
+              strokeWidth={2}
+              strokeLinecap="round"
+              aria-hidden
+              focusable={false}>
               <Path d="M6 6l12 12" />
               <Path d="M18 6L6 18" />
             </Svg>
@@ -131,12 +155,7 @@ function LibraryResults({
       data={songs}
       keyExtractor={(song) => String(song.id)}
       renderItem={({ item, index }) => (
-        <LibraryRow
-          title={item.title}
-          subtitle={librarySubtitle(item)}
-          artworkPath={item.artworkPath}
-          onPress={() => play(songs, index)}
-        />
+        <LibraryRow title={item.title} subtitle={librarySubtitle(item)} artworkPath={item.artworkPath} onPress={() => play(songs, index)} />
       )}
       ListHeaderComponent={
         !result ? (
@@ -247,13 +266,32 @@ export default function SearchScreen() {
       <View style={styles.bar}>
         {showingResults && (
           <Touchable tone="surface" accessibilityRole="button" accessibilityLabel="Back to search" onPress={back} style={styles.back}>
-            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={Palette.text} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden focusable={false}>
+            <Svg
+              width={20}
+              height={20}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke={Palette.text}
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+              focusable={false}>
               <Path d="M15 6l-6 6 6 6" />
             </Svg>
           </Touchable>
         )}
         <View style={styles.field}>
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={Palette.textMuted} strokeWidth={2} strokeLinecap="round" aria-hidden focusable={false}>
+          <Svg
+            width={20}
+            height={20}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke={Palette.textMuted}
+            strokeWidth={2}
+            strokeLinecap="round"
+            aria-hidden
+            focusable={false}>
             <Circle cx={11} cy={11} r={7} />
             <Path d="M21 21l-4.3-4.3" />
           </Svg>
@@ -280,8 +318,7 @@ export default function SearchScreen() {
       )}
       {scope === 'In my library' ? (
         <LibraryResults result={libraryResult} bottom={bottomBars} recent={recent} />
-      ) : (
-      showingResults && kindLabel !== 'Songs' ? (
+      ) : showingResults && kindLabel !== 'Songs' ? (
         <CollectionResults
           collections={collections}
           heading={kindLabel}
@@ -289,15 +326,14 @@ export default function SearchScreen() {
           bottom={bottomBars}
         />
       ) : (
-      <RemoteSongList
-        testID="search-results"
-        songs={songs}
-        heading="Songs"
-        leading={showingResults ? null : recent}
-        empty={<SearchMessage state={state} onRetry={(query) => search(query, 'songs')} noun="songs" />}
-        bottom={bottomBars}
-      />
-      )
+        <RemoteSongList
+          testID="search-results"
+          songs={songs}
+          heading="Songs"
+          leading={showingResults ? null : recent}
+          empty={<SearchMessage state={state} onRetry={(query) => search(query, 'songs')} noun="songs" />}
+          bottom={bottomBars}
+        />
       )}
     </Screen>
   );
@@ -364,7 +400,15 @@ const styles = StyleSheet.create({
   recent: { marginBottom: Space.lg },
   recentClear: { ...Type.meta, color: Palette.textMuted },
   recentRow: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, minHeight: 52 },
-  recentQuery: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: Space.md, minHeight: MinTouchTarget, borderRadius: Radius.md },
+  recentQuery: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.md,
+    minHeight: MinTouchTarget,
+    borderRadius: Radius.md,
+  },
   recentText: { ...Type.body, color: Palette.text, flexShrink: 1 },
   recentRemove: { width: MinTouchTarget, height: MinTouchTarget, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.md },
   list: { marginHorizontal: -SCREEN_GUTTER },

@@ -80,7 +80,17 @@ function Downloaded({ songs, onRemove }: { songs: DownloadedSong[]; onRemove: (s
               accessibilityLabel={`Remove download of ${song.title}`}
               onPress={() => onRemove(song)}
               style={styles.remove}>
-              <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={Palette.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden focusable={false}>
+              <Svg
+                width={18}
+                height={18}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke={Palette.textMuted}
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+                focusable={false}>
                 <Path d="M4 7h16" />
                 <Path d="M10 11v6" />
                 <Path d="M14 11v6" />

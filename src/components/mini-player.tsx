@@ -24,7 +24,19 @@ export const MINI_PLAYER_HEIGHT = 60;
 export const MINI_PLAYER_GAP = 12;
 export const MINI_PLAYER_CLEARANCE = MINI_PLAYER_HEIGHT + MINI_PLAYER_GAP;
 
-export function MiniPlayer({ title, artist, artworkPath, playing, progress, canSkip = true, onToggle, onPrevious, onNext, onOpen, onStop }: Props) {
+export function MiniPlayer({
+  title,
+  artist,
+  artworkPath,
+  playing,
+  progress,
+  canSkip = true,
+  onToggle,
+  onPrevious,
+  onNext,
+  onOpen,
+  onStop,
+}: Props) {
   const artistName = artist ?? 'Unknown artist';
   const skipColor = canSkip ? Palette.text : Palette.textMuted;
   const filled = Number.isFinite(progress) ? Math.min(Math.max(progress, 0), 1) : 0;
@@ -66,7 +78,12 @@ export function MiniPlayer({ title, artist, artworkPath, playing, progress, canS
             <Path d="M6 6v12" />
           </Svg>
         </Touchable>
-        <Touchable tone="accent" accessibilityRole="button" accessibilityLabel={playing ? 'Pause' : 'Play'} onPress={onToggle} style={styles.button}>
+        <Touchable
+          tone="accent"
+          accessibilityRole="button"
+          accessibilityLabel={playing ? 'Pause' : 'Play'}
+          onPress={onToggle}
+          style={styles.button}>
           <Svg width={18} height={18} viewBox="0 0 24 24" fill={Palette.onAccent}>
             {playing ? (
               <>

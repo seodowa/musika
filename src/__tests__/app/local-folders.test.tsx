@@ -22,7 +22,10 @@ const mockExists = jest.fn((_uri: string) => true);
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
 const mockFocus = jest.fn<(effect: () => (() => void) | void) => void>();
 const mockReadTags = jest.fn(async (_uri: string) => ({}));
-jest.mock('expo-router', () => ({ router: { navigate: jest.fn() }, useFocusEffect: (effect: () => (() => void) | void) => mockFocus(effect) }));
+jest.mock('expo-router', () => ({
+  router: { navigate: jest.fn() },
+  useFocusEffect: (effect: () => (() => void) | void) => mockFocus(effect),
+}));
 jest.mock('@/models/audio-tags', () => ({ readTags: (uri: string) => mockReadTags(uri) }));
 jest.mock('expo-file-system', () => {
   class MockDirectory {
@@ -74,11 +77,20 @@ async function open() {
 describe('scanSummary', () => {
   test.each([
     [{ added: 12, updated: 0, removed: 0, failed: 0, unsized: 0 }, 'Added 12 songs from Music.'],
-    [{ added: 1, updated: 0, removed: 2, failed: 1, unsized: 0 }, 'Added 1 song from Music. Removed 2 songs no longer in Music. 1 file’s details couldn’t be read. If it’s new, it’s named after the file.'],
+    [
+      { added: 1, updated: 0, removed: 2, failed: 1, unsized: 0 },
+      'Added 1 song from Music. Removed 2 songs no longer in Music. 1 file’s details couldn’t be read. If it’s new, it’s named after the file.',
+    ],
     [{ added: 0, updated: 0, removed: 0, failed: 3, unsized: 0 }, '3 files’ details couldn’t be read. New ones are named after the file.'],
     [{ added: 0, updated: 4, removed: 0, failed: 0, unsized: 0 }, 'Updated 4 songs.'],
-    [{ added: 0, updated: 0, removed: 0, failed: 0, unsized: 1 }, '1 file couldn’t be scanned for tags because the phone didn’t report its size.'],
-    [{ added: 2, updated: 0, removed: 0, failed: 0, unsized: 2 }, 'Added 2 songs from Music. 2 files couldn’t be scanned for tags because the phone didn’t report their size.'],
+    [
+      { added: 0, updated: 0, removed: 0, failed: 0, unsized: 1 },
+      '1 file couldn’t be scanned for tags because the phone didn’t report its size.',
+    ],
+    [
+      { added: 2, updated: 0, removed: 0, failed: 0, unsized: 2 },
+      'Added 2 songs from Music. 2 files couldn’t be scanned for tags because the phone didn’t report their size.',
+    ],
     [{ added: 0, updated: 0, removed: 0, failed: 0, unsized: 0 }, 'Music is up to date.'],
   ])('%j → %s', (result, text) => {
     expect(scanSummary('Music', result)).toBe(text);
@@ -127,7 +139,9 @@ test('leaving after a scan clears its result', async () => {
 });
 
 test('cancelling the picker changes nothing and shows no error', async () => {
-  pickDirectoryAsync.mockRejectedValue(Object.assign(new Error('The file picker was cancelled by the user'), { code: 'ERR_PICKER_CANCELLED' }));
+  pickDirectoryAsync.mockRejectedValue(
+    Object.assign(new Error('The file picker was cancelled by the user'), { code: 'ERR_PICKER_CANCELLED' }),
+  );
   const user = await open();
 
   await user.press(screen.getByRole('button', { name: 'Add folder' }));
@@ -215,9 +229,11 @@ test('a folder that can’t be saved says so', async () => {
   pickDirectoryAsync.mockResolvedValue({ uri: MUSIC });
   const user = await open();
   const runAsync = mockDb.runAsync.bind(mockDb);
-  jest.spyOn(mockDb, 'runAsync').mockImplementation((sql, params) =>
-    sql.includes('INSERT INTO scan_paths') ? Promise.reject(new Error('disk full')) : runAsync(sql, params),
-  );
+  jest
+    .spyOn(mockDb, 'runAsync')
+    .mockImplementation((sql, params) =>
+      sql.includes('INSERT INTO scan_paths') ? Promise.reject(new Error('disk full')) : runAsync(sql, params),
+    );
 
   await user.press(screen.getByRole('button', { name: 'Add folder' }));
 
@@ -233,9 +249,11 @@ test('a folder that can’t be removed says so and stays listed', async () => {
   await user.press(screen.getByRole('button', { name: 'Add folder' }));
   await screen.findByLabelText('Music, 1 song');
   const runAsync = mockDb.runAsync.bind(mockDb);
-  jest.spyOn(mockDb, 'runAsync').mockImplementation((sql, params) =>
-    sql.includes('DELETE FROM scan_paths') ? Promise.reject(new Error('locked')) : runAsync(sql, params),
-  );
+  jest
+    .spyOn(mockDb, 'runAsync')
+    .mockImplementation((sql, params) =>
+      sql.includes('DELETE FROM scan_paths') ? Promise.reject(new Error('locked')) : runAsync(sql, params),
+    );
 
   await user.press(screen.getByRole('button', { name: 'Remove Music' }));
   const buttons = alert.mock.calls[0][2] as { text: string; onPress?: () => void }[];

@@ -45,11 +45,7 @@ export function RecentlyPlayed({ items, onPress }: Props) {
       <Text accessibilityRole="header" style={styles.heading}>
         Recently played
       </Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.scroller}
-        contentContainerStyle={styles.row}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scroller} contentContainerStyle={styles.row}>
         {items.map((item) => {
           const kind = KIND_LABEL[item.kind];
           const body = (

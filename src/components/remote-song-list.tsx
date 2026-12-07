@@ -55,7 +55,17 @@ export function RemoteSongList({ testID, songs, heading, leading = null, empty, 
                 accessibilityRole="button"
                 onPress={() => downloads.downloadAll?.().catch(() => {})}
                 style={styles.downloadAll}>
-                <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={Palette.text} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden focusable={false}>
+                <Svg
+                  width={16}
+                  height={16}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke={Palette.text}
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden
+                  focusable={false}>
                   <Path d="M12 4v11" />
                   <Path d="M7 10l5 5 5-5" />
                   <Path d="M5 20h14" />

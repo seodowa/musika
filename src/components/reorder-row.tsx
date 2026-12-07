@@ -73,7 +73,13 @@ export function edgeSpeed(at: number, length: number) {
   return 0;
 }
 
-export function useEdgeScroll(reorder: Reorder, active: boolean, bottomInset: number, scrollBy: (delta: number) => void, onHover: (to: number) => void) {
+export function useEdgeScroll(
+  reorder: Reorder,
+  active: boolean,
+  bottomInset: number,
+  scrollBy: (delta: number) => void,
+  onHover: (to: number) => void,
+) {
   const { dragging, y, frame, viewport, scroll } = reorder;
   const loop = useFrameCallback(() => {
     if (!dragging.get()) return;
@@ -208,7 +214,16 @@ export function LiftedRow({ reorder, children }: { reorder: Reorder; children: R
 }
 
 const grip = (
-  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={Palette.textMuted} strokeWidth={2} strokeLinecap="round" aria-hidden focusable={false}>
+  <Svg
+    width={20}
+    height={20}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={Palette.textMuted}
+    strokeWidth={2}
+    strokeLinecap="round"
+    aria-hidden
+    focusable={false}>
     <Path d="M5 9h14M5 15h14" />
   </Svg>
 );

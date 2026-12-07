@@ -16,8 +16,7 @@ beforeEach(async () => {
   scanPathId = Number(raw.prepare("INSERT INTO scan_paths (uri, added_at) VALUES ('content://music', 1)").run().lastInsertRowid);
 });
 
-const song = (title: string) =>
-  addSong(db, { source: 'local', title, fileUri: `content://music/${title}.mp3`, scanPathId, addedAt: 1 });
+const song = (title: string) => addSong(db, { source: 'local', title, fileUri: `content://music/${title}.mp3`, scanPathId, addedAt: 1 });
 
 const songTitles = async (playlistId: number) => (await listPlaylistSongs(db, playlistId)).map((s) => s.title);
 
@@ -108,11 +107,7 @@ describe('listPlaylists', () => {
     raw.prepare('INSERT INTO plays (played_at, playlist_id) VALUES (?, ?)').run(10, drive);
     raw.prepare('INSERT INTO plays (played_at, playlist_id) VALUES (?, ?)').run(20, rainy);
 
-    expect((await listPlaylists(db, 'recentlyPlayed')).map((p) => p.name)).toEqual([
-      'Rainy Commute',
-      'Late Drive',
-      'Sunday Slow',
-    ]);
+    expect((await listPlaylists(db, 'recentlyPlayed')).map((p) => p.name)).toEqual(['Rainy Commute', 'Late Drive', 'Sunday Slow']);
   });
 
   test('by recently added, newest first', async () => {

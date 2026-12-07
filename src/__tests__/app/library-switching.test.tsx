@@ -6,9 +6,7 @@ import LibraryScreen from '@/app/index';
 import type { LibraryData, LibraryFilter } from '@/controllers/library';
 import type { RecentItem } from '@/models/plays';
 
-const mockRecent: RecentItem[] = [
-  { kind: 'playlist', id: 1, title: 'Late Drive', artistName: null, artworkPath: null, playedAt: 1 },
-];
+const mockRecent: RecentItem[] = [{ kind: 'playlist', id: 1, title: 'Late Drive', artistName: null, artworkPath: null, playedAt: 1 }];
 let mockLoaded: Partial<Record<LibraryFilter, LibraryData>>;
 
 jest.mock('@/controllers/library', () => ({

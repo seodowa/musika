@@ -25,7 +25,17 @@ const LABELS: Record<DownloadButtonState, (title: string, percent: number) => st
 
 function DownloadArrow() {
   return (
-    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={Palette.text} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden focusable={false}>
+    <Svg
+      width={22}
+      height={22}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={Palette.text}
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      focusable={false}>
       <Path d="M12 4v11" />
       <Path d="M7 10l5 5 5-5" />
       <Path d="M5 20h14" />
@@ -41,7 +51,17 @@ export function DownloadButton({ title, state, progress = 0, onPress }: Props) {
     return (
       <View accessible accessibilityLabel={label} style={styles.target}>
         <View testID="download-done" style={styles.done}>
-          <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={Palette.onAccent} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden focusable={false}>
+          <Svg
+            width={16}
+            height={16}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke={Palette.onAccent}
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+            focusable={false}>
             <Path d="M5 12l5 5 9-10" />
           </Svg>
         </View>

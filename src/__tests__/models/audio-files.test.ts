@@ -29,12 +29,19 @@ test('keeps the size and modified time the phone reports, and none when either i
     { ...fileEntry('Music/c.mp3'), size: 4096, lastModified: null },
   ]);
 
-  expect((await findAudioFiles(root as { list(): Entry[] })).map((f) => f.stamp)).toEqual([{ size: 4096, modifiedAt: 1700 }, undefined, undefined]);
+  expect((await findAudioFiles(root as { list(): Entry[] })).map((f) => f.stamp)).toEqual([
+    { size: 4096, modifiedAt: 1700 },
+    undefined,
+    undefined,
+  ]);
 });
 
 test('recognises every supported audio type', async () => {
   const names = ['a.mp3', 'b.m4a', 'c.aac', 'd.flac', 'e.ogg', 'f.opus', 'g.wav', 'h.wma', 'mp3', 'i.'];
-  const root = folder('Music', names.map((n) => fileEntry(`Music/${n}`)));
+  const root = folder(
+    'Music',
+    names.map((n) => fileEntry(`Music/${n}`)),
+  );
 
   expect((await findAudioFiles(root as { list(): Entry[] })).map((f) => f.name)).toEqual([
     'a.mp3',

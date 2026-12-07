@@ -54,7 +54,9 @@ export async function readTagsOrThrow(uri: string, { cover = true } = {}): Promi
     if (!canReadRest && named) return headTags;
     const why = headTags ? 'no title, artist or album' : (fromHead as Error).message;
     if (!size) {
-      throw new UnknownSizeError(`First ${head.length} bytes: ${why}. The phone didn't report the file size, so the whole file wasn't read.`);
+      throw new UnknownSizeError(
+        `First ${head.length} bytes: ${why}. The phone didn't report the file size, so the whole file wasn't read.`,
+      );
     }
     if (!canReadRest) {
       throw new Error(`First ${head.length} bytes: ${why}. File size ${size}, so the whole file wasn't read.`);

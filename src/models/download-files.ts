@@ -20,8 +20,7 @@ export function partialFile(videoId: string) {
   return new File(folder, `${videoId}.part`);
 }
 
-export const songFile = (videoId: string, quality: Quality) =>
-  new File(downloadsFolder(), `${videoId}.${EXTENSIONS[quality]}`);
+export const songFile = (videoId: string, quality: Quality) => new File(downloadsFolder(), `${videoId}.${EXTENSIONS[quality]}`);
 
 async function fetchArtwork(url: string): Promise<Cover | undefined> {
   const response = await fetch(url);
@@ -66,10 +65,10 @@ export async function addOnlineArtwork(db: Db, songId: number, url: string) {
   const artworkPath = await saveArtwork(await fetchArtwork(url));
   if (!artworkPath) return;
   await db.runAsync('UPDATE songs SET artwork_path = ? WHERE id = ?', [artworkPath, songId]);
-  await db.runAsync(
-    'UPDATE albums SET artwork_path = ? WHERE artwork_path IS NULL AND id = (SELECT album_id FROM songs WHERE id = ?)',
-    [artworkPath, songId],
-  );
+  await db.runAsync('UPDATE albums SET artwork_path = ? WHERE artwork_path IS NULL AND id = (SELECT album_id FROM songs WHERE id = ?)', [
+    artworkPath,
+    songId,
+  ]);
 }
 
 export type DownloadedSong = { id: number; title: string; artist: string | null; artworkPath: string | null; bytes: number };

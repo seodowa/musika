@@ -5,7 +5,10 @@ export type SavedLyrics = { text: string; source: string | null };
 
 export const plainLyrics = (text: string): Lyrics => ({
   synced: false,
-  lines: text.trim().split(/\r\n|\r|\n/).map((line) => ({ text: line.trim(), at: null })),
+  lines: text
+    .trim()
+    .split(/\r\n|\r|\n/)
+    .map((line) => ({ text: line.trim(), at: null })),
 });
 
 export async function saveSongLyrics(db: Db, songId: number, lyrics: SavedLyrics) {

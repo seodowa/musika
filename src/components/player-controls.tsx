@@ -22,7 +22,15 @@ const REPEAT_VALUE: Record<Repeat, string> = { off: 'Off', all: 'All songs', one
 
 function Icon({ size, color, children }: { size: number; color: string; children: ReactNode }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round">
       {children}
     </Svg>
   );
@@ -66,7 +74,12 @@ export function PlayerControls({ playing, shuffle, repeat, canSkip = true, onTog
           <Path d="M6 6v12" />
         </Icon>
       </Touchable>
-      <Touchable tone="accent" accessibilityRole="button" accessibilityLabel={playing ? 'Pause' : 'Play'} onPress={onToggle} style={styles.play}>
+      <Touchable
+        tone="accent"
+        accessibilityRole="button"
+        accessibilityLabel={playing ? 'Pause' : 'Play'}
+        onPress={onToggle}
+        style={styles.play}>
         <Svg width={30} height={30} viewBox="0 0 24 24" fill={Palette.onAccent}>
           {playing ? (
             <>

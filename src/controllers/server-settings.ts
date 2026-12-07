@@ -1,12 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { searchSongs, type ApiError } from '@/models/musika-api';
-import {
-  loadServerSettings,
-  parseServerSettings,
-  saveServerSettings,
-  type SettingsProblem,
-} from '@/models/server-settings';
+import { loadServerSettings, parseServerSettings, saveServerSettings, type SettingsProblem } from '@/models/server-settings';
 
 const PROBLEMS: Record<SettingsProblem, string> = {
   url: 'Enter the server’s https:// address with nothing after the name, like https://music.example.com.',

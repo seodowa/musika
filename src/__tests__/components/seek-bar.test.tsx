@@ -21,7 +21,9 @@ const seeker = (done = true) => jest.fn(async (_seconds: number) => done);
 async function renderBar(onSeek = seeker(), position = 84, duration = 221) {
   const view = await render(<SeekBar position={position} duration={duration} onSeek={onSeek} />);
   await fireEvent(track(), 'layout', { nativeEvent: { layout: { width: 200 } } });
-  return Object.assign(onSeek, { setPosition: (seconds: number) => view.rerender(<SeekBar position={seconds} duration={duration} onSeek={onSeek} />) });
+  return Object.assign(onSeek, {
+    setPosition: (seconds: number) => view.rerender(<SeekBar position={seconds} duration={duration} onSeek={onSeek} />),
+  });
 }
 
 test('formats seconds as minutes and seconds', () => {

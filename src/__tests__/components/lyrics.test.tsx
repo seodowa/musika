@@ -13,7 +13,13 @@ const timed = {
     { text: 'Glass hours, thin as paper', at: 6 },
   ],
 };
-const plain = { synced: false, lines: [{ text: 'Streetlights counting down', at: null }, { text: 'Glass hours', at: null }] };
+const plain = {
+  synced: false,
+  lines: [
+    { text: 'Streetlights counting down', at: null },
+    { text: 'Glass hours', at: null },
+  ],
+};
 const colorOf = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style).color;
 
 test('says when lyrics are loading or missing', async () => {

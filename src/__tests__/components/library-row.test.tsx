@@ -47,7 +47,14 @@ describe('with more options', () => {
     const onPress = jest.fn();
     const onMore = jest.fn();
     await render(
-      <LibraryRow title="Glass Hours" subtitle="Northbound Static" artworkPath={null} onPress={onPress} onMore={onMore} actions={actions} />,
+      <LibraryRow
+        title="Glass Hours"
+        subtitle="Northbound Static"
+        artworkPath={null}
+        onPress={onPress}
+        onMore={onMore}
+        actions={actions}
+      />,
     );
     return { onPress, onMore, user: userEvent.setup() };
   }

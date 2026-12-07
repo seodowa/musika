@@ -171,13 +171,22 @@ describe('songsInLibrary', () => {
   test('matches by video id', async () => {
     await addSong(db, { source: 'youtube', ytVideoId: 'aaaaaaaaaaa', quality: 'normal', title: 'A', fileUri: 'file:///a.m4a' });
 
-    expect(await songsInLibrary(db, [remote('aaaaaaaaaaa', 'A', null), remote('bbbbbbbbbbb', 'B', null)])).toEqual(new Set(['aaaaaaaaaaa']));
+    expect(await songsInLibrary(db, [remote('aaaaaaaaaaa', 'A', null), remote('bbbbbbbbbbb', 'B', null)])).toEqual(
+      new Set(['aaaaaaaaaaa']),
+    );
     expect(await songsInLibrary(db, [])).toEqual(new Set());
   });
 
   test('matches a different video id with the same title and artist, ignoring case and spaces', async () => {
     const artistId = await findOrCreateArtist(db, 'Nova');
-    await addSong(db, { source: 'youtube', ytVideoId: 'aaaaaaaaaaa', quality: 'normal', title: 'Glass Hours', fileUri: 'file:///a.m4a', artistId });
+    await addSong(db, {
+      source: 'youtube',
+      ytVideoId: 'aaaaaaaaaaa',
+      quality: 'normal',
+      title: 'Glass Hours',
+      fileUri: 'file:///a.m4a',
+      artistId,
+    });
 
     expect(await songsInLibrary(db, [remote('ccccccccccc', ' glass  hours', 'NOVA')])).toEqual(new Set(['ccccccccccc']));
   });
@@ -187,7 +196,9 @@ describe('songsInLibrary', () => {
     await addLocal('Glass Hours', 1, artistId);
     await addLocal('Untitled', 1);
 
-    expect(await songsInLibrary(db, [remote('ccccccccccc', 'Glass Hours', 'Other'), remote('ddddddddddd', 'Untitled', null)])).toEqual(new Set());
+    expect(await songsInLibrary(db, [remote('ccccccccccc', 'Glass Hours', 'Other'), remote('ddddddddddd', 'Untitled', null)])).toEqual(
+      new Set(),
+    );
   });
 });
 

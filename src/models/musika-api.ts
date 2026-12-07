@@ -53,12 +53,7 @@ const COLLECTION_ID: Record<CollectionKind, RegExp> = {
   playlist: /^[A-Za-z0-9_-]{2,64}$/,
 };
 
-async function getJson(
-  settings: ServerSettings,
-  path: string,
-  signal?: AbortSignal,
-  missingIsNull = false,
-): Promise<ApiResult<unknown>> {
+async function getJson(settings: ServerSettings, path: string, signal?: AbortSignal, missingIsNull = false): Promise<ApiResult<unknown>> {
   let response: Response;
   try {
     response = await fetch(`${settings.url}${path}`, { headers: authHeaders(settings), signal });
@@ -95,11 +90,7 @@ const searchPath = (query: string, kind: string) => {
   return q ? `/search?q=${encodeURIComponent(q)}&kind=${kind}` : null;
 };
 
-export async function searchSongs(
-  settings: ServerSettings,
-  query: string,
-  signal?: AbortSignal,
-): Promise<ApiResult<RemoteSong[]>> {
+export async function searchSongs(settings: ServerSettings, query: string, signal?: AbortSignal): Promise<ApiResult<RemoteSong[]>> {
   const path = searchPath(query, 'songs');
   return path ? getList(settings, path, 'results', parseSong, signal) : { ok: true, value: [] };
 }
@@ -130,11 +121,7 @@ export function downloadRequest(settings: ServerSettings, videoId: string, quali
 
 export type RemoteLyrics = { text: string; source: string | null };
 
-export async function songLyrics(
-  settings: ServerSettings,
-  videoId: string,
-  signal?: AbortSignal,
-): Promise<ApiResult<RemoteLyrics | null>> {
+export async function songLyrics(settings: ServerSettings, videoId: string, signal?: AbortSignal): Promise<ApiResult<RemoteLyrics | null>> {
   if (!VIDEO_ID.test(videoId)) return { ok: false, error: 'bad_response' };
   const result = await getJson(settings, `/lyrics/${videoId}`, signal, true);
   if (!result.ok) return result;
@@ -150,9 +137,7 @@ function parseSong(item: unknown): RemoteSong | null {
   if (typeof video_id !== 'string' || !VIDEO_ID.test(video_id)) return null;
   if (typeof title !== 'string' || !title.trim()) return null;
   const seconds =
-    typeof duration_seconds === 'number' && Number.isInteger(duration_seconds) && duration_seconds >= 0
-      ? duration_seconds
-      : null;
+    typeof duration_seconds === 'number' && Number.isInteger(duration_seconds) && duration_seconds >= 0 ? duration_seconds : null;
   return {
     videoId: video_id,
     title,

@@ -41,11 +41,7 @@ export function useStopScrollOnBlur<T>(list: RefObject<FlashListRef<T> | null>) 
 export function Screen({ title, eyebrow, withTabBar = true, action, children }: Props) {
   const insets = useSafeAreaInsets();
   return (
-    <View
-      style={[
-        styles.screen,
-        { paddingTop: insets.top, paddingBottom: withTabBar ? 0 : insets.bottom },
-      ]}>
+    <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: withTabBar ? 0 : insets.bottom }]}>
       <View style={styles.header}>
         <View style={styles.headings}>
           {eyebrow && <Text style={styles.eyebrow}>{eyebrow}</Text>}

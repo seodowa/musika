@@ -184,7 +184,12 @@ test('turning shuffle on shows at once and reorders the queue over the next fram
 test('the songs either side of the chosen one load first, so next and previous work after one frame', async () => {
   const player = await startPlayer();
   pendingFrames = [];
-  const many = Array.from({ length: 50 }, (_, i) => ({ ...songs[0], id: 100 + i, title: `Song ${i}`, fileUri: `content://music/Song ${i}.mp3` }));
+  const many = Array.from({ length: 50 }, (_, i) => ({
+    ...songs[0],
+    id: 100 + i,
+    title: `Song ${i}`,
+    fileUri: `content://music/Song ${i}.mp3`,
+  }));
   await act(async () => player.current.play(many, 25));
 
   await act(async () => pendingFrames.splice(0).forEach((callback) => callback(0)));
@@ -220,7 +225,12 @@ test('next twice before the player reports either shows the song it plays', asyn
 });
 
 describe('when the player reports late', () => {
-  const many = Array.from({ length: 50 }, (_, i) => ({ ...songs[0], id: 100 + i, title: `Song ${i}`, fileUri: `content://music/Song ${i}.mp3` }));
+  const many = Array.from({ length: 50 }, (_, i) => ({
+    ...songs[0],
+    id: 100 + i,
+    title: `Song ${i}`,
+    fileUri: `content://music/Song ${i}.mp3`,
+  }));
   const quiet = () => {
     mockPlaylist.emit = () => {};
   };
@@ -758,7 +768,10 @@ describe('saved queue', () => {
 
 describe('play next and add to queue', () => {
   const [a, b, c, d, e] = songs;
-  const queued = () => titles().map((title) => title[0]).join('');
+  const queued = () =>
+    titles()
+      .map((title) => title[0])
+      .join('');
 
   async function playing(list: SongRow[], start: number) {
     const player = await startPlayer();
@@ -775,9 +788,7 @@ describe('play next and add to queue', () => {
 
     expect(queued()).toBe('ADEBC');
     expect(player.current.current?.title).toBe('Afterglow');
-    await waitFor(async () =>
-      expect((await loadQueue(mockDb))?.items.map((item) => item.title[0]).join('')).toBe('ADEBC'),
-    );
+    await waitFor(async () => expect((await loadQueue(mockDb))?.items.map((item) => item.title[0]).join('')).toBe('ADEBC'));
   });
 
   test('play next twice on the same song leaves it next', async () => {
@@ -822,9 +833,12 @@ describe('play next and add to queue', () => {
     await act(async () => player.current.playNext(e));
     await waitFor(async () => expect((await loadQueue(mockDb))?.items.map((item) => item.title[0]).join('')).toBe(queued()));
     const saved = await loadQueue(mockDb);
-    expect([...saved!.items].sort((x, y) => x.listPosition - y.listPosition).map((item) => item.title[0]).join('')).toBe(
-      'ABCDE',
-    );
+    expect(
+      [...saved!.items]
+        .sort((x, y) => x.listPosition - y.listPosition)
+        .map((item) => item.title[0])
+        .join(''),
+    ).toBe('ABCDE');
 
     await act(async () => player.current.setShuffle(false));
     await frames();
@@ -965,7 +979,10 @@ describe('jumping in the queue', () => {
 });
 
 describe('removing from the queue', () => {
-  const order = () => titles().map((title) => title[0]).join('');
+  const order = () =>
+    titles()
+      .map((title) => title[0])
+      .join('');
 
   test('removes an upcoming song from the player, the queue and the saved queue', async () => {
     const player = await startPlayer();
@@ -1013,7 +1030,10 @@ describe('removing from the queue', () => {
 });
 
 describe('moving in the queue', () => {
-  const order = () => titles().map((title) => title[0]).join('');
+  const order = () =>
+    titles()
+      .map((title) => title[0])
+      .join('');
   const saved = async () => (await loadQueue(mockDb))?.items.map((item) => item.title[0]).join('');
 
   test('moves an upcoming song down or up, in the player and the saved queue', async () => {

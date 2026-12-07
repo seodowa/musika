@@ -36,9 +36,7 @@ export default function ServerScreen() {
           Musika searches and downloads through your own server. Ask its owner for the address and access key.
         </Text>
         <View style={styles.field}>
-          <Text style={styles.label}>
-            Server address
-          </Text>
+          <Text style={styles.label}>Server address</Text>
           <TextInput
             accessibilityLabel="Server address"
             value={url}
@@ -53,9 +51,7 @@ export default function ServerScreen() {
           />
         </View>
         <View style={styles.field}>
-          <Text style={styles.label}>
-            Access key
-          </Text>
+          <Text style={styles.label}>Access key</Text>
           <TextInput
             accessibilityLabel="Access key"
             value={key}

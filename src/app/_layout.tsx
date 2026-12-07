@@ -28,7 +28,9 @@ export default function TabLayout() {
   return (
     <ThemeProvider value={navigationTheme}>
       <View style={styles.root}>
-        <SQLiteProvider databaseName="musika.db" onInit={async (db) => {
+        <SQLiteProvider
+          databaseName="musika.db"
+          onInit={async (db) => {
             await db.execAsync('PRAGMA journal_mode = WAL;');
             await migrate(db);
           }}>

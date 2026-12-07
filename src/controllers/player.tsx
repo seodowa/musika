@@ -1,11 +1,5 @@
 import { useReleasingSharedObject } from 'expo';
-import {
-  createAudioPlaylist,
-  setAudioModeAsync,
-  useAudioPlaylistStatus,
-  type AudioMetadata,
-  type AudioPlaylist,
-} from 'expo-audio';
+import { createAudioPlaylist, setAudioModeAsync, useAudioPlaylistStatus, type AudioMetadata, type AudioPlaylist } from 'expo-audio';
 import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
@@ -48,7 +42,7 @@ const metadata = (song: SongRow): AudioMetadata => ({
   title: song.title,
   artist: song.artistName ?? undefined,
   albumTitle: song.albumTitle ?? undefined,
-  artworkUrl: song.artworkPath ?? undefined
+  artworkUrl: song.artworkPath ?? undefined,
 });
 const FILE_NOT_FOUND = 2005;
 type Reload = { items: SongRow[]; list: SongRow[]; index: number; positionMs: number; play: boolean };
@@ -384,16 +378,19 @@ function usePlayerState() {
       load(reload);
       return;
     }
-    loadQueue(db).then((saved) => {
-      if (!saved || !restoring.current) return;
-      restoring.current = false;
-      unplayed.current = saved.items[saved.index];
-      setLoop(playlist, saved.repeat);
-      setShuffleFlag(saved.shuffle);
-      setRepeat(saved.repeat);
-      const sorted = [...saved.items].sort((a, b) => a.listPosition - b.listPosition);
-      load({ items: saved.items, list: sorted, index: saved.index, positionMs: saved.positionMs, play: false });
-    }, () => {});
+    loadQueue(db).then(
+      (saved) => {
+        if (!saved || !restoring.current) return;
+        restoring.current = false;
+        unplayed.current = saved.items[saved.index];
+        setLoop(playlist, saved.repeat);
+        setShuffleFlag(saved.shuffle);
+        setRepeat(saved.repeat);
+        const sorted = [...saved.items].sort((a, b) => a.listPosition - b.listPosition);
+        load({ items: saved.items, list: sorted, index: saved.index, positionMs: saved.positionMs, play: false });
+      },
+      () => {},
+    );
   }, [db, playlist, load]);
 
   const skipMissing = useEffectEvent((update: StatusWithError) => {
@@ -465,7 +462,14 @@ function usePlayerState() {
   );
   const next = useCallback(() => skip(1), [skip]);
   const previous = useCallback(() => skip(-1), [skip]);
-  const seekTo = useCallback((seconds: number) => playlist.seekTo(seconds).then(() => true, () => false), [playlist]);
+  const seekTo = useCallback(
+    (seconds: number) =>
+      playlist.seekTo(seconds).then(
+        () => true,
+        () => false,
+      ),
+    [playlist],
+  );
 
   const player = useMemo(
     () => ({

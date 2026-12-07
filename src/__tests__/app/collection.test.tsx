@@ -21,7 +21,14 @@ jest.mock('@/controllers/download-worker', () => ({
   },
 }));
 
-const TRACK = { video_id: 'BSTsnWoslP4', title: 'Bohemian Rhapsody', artist: 'Queen', album: null, duration_seconds: 355, artwork_url: null };
+const TRACK = {
+  video_id: 'BSTsnWoslP4',
+  title: 'Bohemian Rhapsody',
+  artist: 'Queen',
+  album: null,
+  duration_seconds: 355,
+  artwork_url: null,
+};
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 beforeEach(async () => {

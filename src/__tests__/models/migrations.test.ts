@@ -74,8 +74,7 @@ describe('deleting', () => {
   test('a song removes its playlist entries and play history', () => {
     const songId = addLocalSong(addScanPath());
     const playlistId = Number(
-      run("INSERT INTO playlists (name, name_key, created_at, updated_at) VALUES ('Late Drive', 'late drive', 1, 1)")
-        .lastInsertRowid,
+      run("INSERT INTO playlists (name, name_key, created_at, updated_at) VALUES ('Late Drive', 'late drive', 1, 1)").lastInsertRowid,
     );
     run('INSERT INTO playlist_songs (playlist_id, position, song_id) VALUES (?, 0, ?)', playlistId, songId);
     run('INSERT INTO plays (played_at, song_id) VALUES (1, ?)', songId);
@@ -107,9 +106,7 @@ describe('deleting', () => {
   });
 
   test('an artist keeps their songs, with no artist', () => {
-    const artistId = Number(
-      run("INSERT INTO artists (name, name_key) VALUES ('Northbound Static', 'northbound static')").lastInsertRowid,
-    );
+    const artistId = Number(run("INSERT INTO artists (name, name_key) VALUES ('Northbound Static', 'northbound static')").lastInsertRowid);
     const songId = addLocalSong(addScanPath());
     run('UPDATE songs SET artist_id = ? WHERE id = ?', artistId, songId);
 
@@ -215,10 +212,7 @@ test('a play points at exactly one song, playlist or album', () => {
 
 describe('queue', () => {
   const addItem = (songId: number, position: number) =>
-    Number(
-      run('INSERT INTO queue_items (song_id, position, list_position) VALUES (?, ?, ?)', songId, position, position)
-        .lastInsertRowid,
-    );
+    Number(run('INSERT INTO queue_items (song_id, position, list_position) VALUES (?, ?, ?)', songId, position, position).lastInsertRowid);
 
   test('deleting a song takes it out of the queue and clears it as the current song', () => {
     const scanPathId = addScanPath();
@@ -252,19 +246,12 @@ describe('queue', () => {
 });
 
 test('downloads start with Normal quality and Wi-Fi only off', () => {
-  expect(raw.prepare('SELECT quality, wifi_only AS wifiOnly FROM download_prefs').all()).toEqual([
-    { quality: 'normal', wifiOnly: 0 },
-  ]);
+  expect(raw.prepare('SELECT quality, wifi_only AS wifiOnly FROM download_prefs').all()).toEqual([{ quality: 'normal', wifiOnly: 0 }]);
 });
 
 test('a download has a known quality and state, once per video', () => {
   const add = (videoId: string, quality: string, state: string) =>
-    run(
-      `INSERT INTO downloads (yt_video_id, title, quality, state, added_at) VALUES (?, 'Undertow', ?, ?, 1)`,
-      videoId,
-      quality,
-      state,
-    );
+    run(`INSERT INTO downloads (yt_video_id, title, quality, state, added_at) VALUES (?, 'Undertow', ?, ?, 1)`, videoId, quality, state);
   add('BSTsnWoslP4', 'high', 'queued');
 
   expect(() => add('BSTsnWoslP4', 'normal', 'queued')).toThrow();

@@ -1,0 +1,14 @@
+node_modules
+.expo
+android
+ios
+dist
+assets
+backend
+formal
+docs
+.claude
+.github
+.vscode
+*.md
+package-lock.json

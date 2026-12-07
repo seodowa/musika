@@ -15,10 +15,11 @@ export async function findOrCreateArtist(
   }
 
   const key = sortKey(clean);
-  await db.runAsync(
-    'INSERT INTO artists (name, name_key, yt_channel_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
-    [clean, key, ytChannelId],
-  );
+  await db.runAsync('INSERT INTO artists (name, name_key, yt_channel_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING', [
+    clean,
+    key,
+    ytChannelId,
+  ]);
   const row = await db.getFirstAsync<{ id: number }>('SELECT id FROM artists WHERE name_key = ?', [key]);
   if (!row) throw new Error(`Could not save artist "${clean}"`);
 

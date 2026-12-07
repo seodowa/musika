@@ -172,7 +172,21 @@ type QueueRowProps = {
   onDrop: (at: number, to: number) => void;
 };
 
-const QueueRow = memo(function QueueRow({ song, at, place, current, count, hidden, reorder, onJump, onRemove, onMove, onLift, onHover, onDrop }: QueueRowProps) {
+const QueueRow = memo(function QueueRow({
+  song,
+  at,
+  place,
+  current,
+  count,
+  hidden,
+  reorder,
+  onJump,
+  onRemove,
+  onMove,
+  onLift,
+  onHover,
+  onDrop,
+}: QueueRowProps) {
   const upcoming = at > current;
   const actions: RowAction[] = [];
   if (upcoming && at - 1 > current) actions.push({ name: 'moveUp', label: 'Move up', run: () => onMove(at, at - 1, song.title) });

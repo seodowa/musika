@@ -18,10 +18,7 @@ export async function addRecentSearch(db: Db, query: string, now = Date.now()) {
 }
 
 export async function listRecentSearches(db: Db): Promise<string[]> {
-  const rows = await db.getAllAsync<{ query: string }>(
-    'SELECT query FROM recent_searches ORDER BY searched_at DESC',
-    [],
-  );
+  const rows = await db.getAllAsync<{ query: string }>('SELECT query FROM recent_searches ORDER BY searched_at DESC', []);
   return rows.map((row) => row.query);
 }
 

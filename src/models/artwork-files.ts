@@ -27,7 +27,11 @@ export const THUMBNAIL_MAX_SIZE = 64;
 const THUMBNAIL_WIDTH = THUMBNAIL_MAX_SIZE * 3;
 
 const artworkFolder = () => new Directory(Paths.document, 'artwork');
-const coverKey = (uri: string) => uri.split('/').pop()?.replace(/(\.thumb)?\.[^.]+$/, '');
+const coverKey = (uri: string) =>
+  uri
+    .split('/')
+    .pop()
+    ?.replace(/(\.thumb)?\.[^.]+$/, '');
 
 export const thumbnailFor = (uri: string) => uri.replace(/\.[^./]+$/, '.thumb.jpg');
 

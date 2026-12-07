@@ -11,13 +11,7 @@ type Props<T extends string> = {
   bleed?: number;
 };
 
-export function FilterChips<T extends string>({
-  label,
-  options,
-  selected,
-  onSelect,
-  bleed = 0,
-}: Props<T>) {
+export function FilterChips<T extends string>({ label, options, selected, onSelect, bleed = 0 }: Props<T>) {
   return (
     <ScrollView
       horizontal

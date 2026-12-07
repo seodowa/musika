@@ -35,9 +35,7 @@ test('reports the pressed option', async () => {
 });
 
 test('can bleed to the screen edge while lining up with the content at rest', async () => {
-  await render(
-    <FilterChips label="Show" options={OPTIONS} selected="Playlists" onSelect={() => {}} bleed={20} />,
-  );
+  await render(<FilterChips label="Show" options={OPTIONS} selected="Playlists" onSelect={() => {}} bleed={20} />);
 
   const scroller = screen.getByLabelText('Show').parent?.parent;
   const { style, contentContainerStyle } = scroller?.props ?? {};

@@ -49,15 +49,15 @@ export function useOnlineSearch() {
         if (!settings) return setState({ status: 'noServer' });
         const result =
           kind === 'songs'
-            ? await searchSongs(settings, query, controller.signal).then((r) => (r.ok ? { ...r, value: { songs: r.value, collections: [] } } : r))
+            ? await searchSongs(settings, query, controller.signal).then((r) =>
+                r.ok ? { ...r, value: { songs: r.value, collections: [] } } : r,
+              )
             : await searchCollections(settings, query, kind, controller.signal).then((r) =>
                 r.ok ? { ...r, value: { songs: [], collections: r.value } } : r,
               );
         if (controller.signal.aborted) return;
         setState(
-          result.ok
-            ? { status: 'done', query, ...result.value }
-            : { status: 'failed', query, message: apiErrorMessage(result.error) },
+          result.ok ? { status: 'done', query, ...result.value } : { status: 'failed', query, message: apiErrorMessage(result.error) },
         );
       } catch {
         if (!controller.signal.aborted) setState({ status: 'noServer' });
@@ -203,10 +203,7 @@ export function useRecentSearches() {
 }
 
 export type TrackList =
-  | { status: 'loading' }
-  | { status: 'noServer' }
-  | { status: 'done'; songs: RemoteSong[] }
-  | { status: 'failed'; message: string };
+  { status: 'loading' } | { status: 'noServer' } | { status: 'done'; songs: RemoteSong[] } | { status: 'failed'; message: string };
 
 export function useCollectionTracks(kind: CollectionKind, id: string) {
   const [state, setState] = useState<TrackList>({ status: 'loading' });

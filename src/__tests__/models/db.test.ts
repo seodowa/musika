@@ -6,10 +6,11 @@ import { inTransaction, type Db } from '@/models/db';
 test('transactions started at the same time run one after the other and both save', async () => {
   const { db, raw } = openMemoryDb();
   raw.exec('CREATE TABLE t (n INTEGER)');
-  const insert = (n: number) => inTransaction(db, async () => {
-    await db.runAsync('INSERT INTO t (n) VALUES (?)', [n]);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
+  const insert = (n: number) =>
+    inTransaction(db, async () => {
+      await db.runAsync('INSERT INTO t (n) VALUES (?)', [n]);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
 
   await Promise.all([insert(1), insert(2)]);
 

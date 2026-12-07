@@ -30,10 +30,7 @@ export function SeekBar({ position, duration, onSeek }: Props) {
   });
   const known = Number.isFinite(duration) && duration > 0;
 
-  if (
-    held &&
-    (Math.abs(position - held.target) < CAUGHT_UP_SECONDS || (held.settledAt !== undefined && position !== held.settledAt))
-  ) {
+  if (held && (Math.abs(position - held.target) < CAUGHT_UP_SECONDS || (held.settledAt !== undefined && position !== held.settledAt))) {
     setHeld(null);
   }
 

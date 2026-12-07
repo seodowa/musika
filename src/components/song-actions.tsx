@@ -27,10 +27,7 @@ export type QueueAction = keyof typeof MESSAGES;
 
 export function useQueueActions() {
   const player = usePlayer();
-  return useCallback(
-    (action: QueueAction, song: SongRow) => tell(MESSAGES[action](song.title)[player[action](song)]),
-    [player],
-  );
+  return useCallback((action: QueueAction, song: SongRow) => tell(MESSAGES[action](song.title)[player[action](song)]), [player]);
 }
 
 export function useDeleteSong() {
@@ -39,18 +36,22 @@ export function useDeleteSong() {
   return useCallback(
     (song: SongRow) => {
       if (current?.id === song.id) return tell(`${song.title} is playing. Play another song, then delete it.`);
-      Alert.alert(`Delete ${song.title}?`, 'It leaves your library, playlists and Recently played, and its file is deleted from this phone.', [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () =>
-            deleteFromLibrary(db, song.id).then(
-              () => tell(`Deleted ${song.title}`),
-              () => tell(`Couldn’t delete ${song.title}. Try again.`),
-            ),
-        },
-      ]);
+      Alert.alert(
+        `Delete ${song.title}?`,
+        'It leaves your library, playlists and Recently played, and its file is deleted from this phone.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Delete',
+            style: 'destructive',
+            onPress: () =>
+              deleteFromLibrary(db, song.id).then(
+                () => tell(`Deleted ${song.title}`),
+                () => tell(`Couldn’t delete ${song.title}. Try again.`),
+              ),
+          },
+        ],
+      );
     },
     [db, current],
   );
@@ -72,11 +73,7 @@ export function SongActions({ song, onClose }: Props) {
   };
 
   return (
-    <BottomSheet
-      visible={song !== null}
-      title={renaming ? 'Rename' : (song?.title ?? '')}
-      closeLabel="Close song menu"
-      onClose={close}>
+    <BottomSheet visible={song !== null} title={renaming ? 'Rename' : (song?.title ?? '')} closeLabel="Close song menu" onClose={close}>
       {renaming && song ? (
         <RenameForm song={song} onDone={close} />
       ) : (

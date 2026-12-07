@@ -35,7 +35,10 @@ export async function syncScanPath(
   await inTransaction(db, async () => {
     for (let start = 0; start < gone.length; start += DELETE_BATCH) {
       const batch = gone.slice(start, start + DELETE_BATCH);
-      await db.runAsync(`DELETE FROM songs WHERE id IN (${batch.map(() => '?').join(', ')})`, batch.map((song) => song.id));
+      await db.runAsync(
+        `DELETE FROM songs WHERE id IN (${batch.map(() => '?').join(', ')})`,
+        batch.map((song) => song.id),
+      );
     }
   });
 
@@ -44,7 +47,8 @@ export async function syncScanPath(
   const result: SyncResult = { added: 0, updated: 0, removed: gone.length, failed: 0, unsized: 0 };
 
   for (let start = 0; start < files.length; start += WRITE_BATCH) {
-    const read: { file: AudioFile; id: number | undefined; tags: AudioTags; artworkPath: string | null | undefined; stamp?: FileStamp }[] = [];
+    const read: { file: AudioFile; id: number | undefined; tags: AudioTags; artworkPath: string | null | undefined; stamp?: FileStamp }[] =
+      [];
     for (const file of files.slice(start, start + WRITE_BATCH)) {
       const song = ours.get(file.uri);
       const id = song?.id;
@@ -79,7 +83,17 @@ export async function syncScanPath(
             await saveSongStamp(db, id, stamp);
             continue;
           }
-          await addSong(db, { source: 'local', title, fileUri: file.uri, scanPathId, artistId, albumId, artworkPath: artworkPath ?? null, addedAt: now, stamp });
+          await addSong(db, {
+            source: 'local',
+            title,
+            fileUri: file.uri,
+            scanPathId,
+            artistId,
+            albumId,
+            artworkPath: artworkPath ?? null,
+            addedAt: now,
+            stamp,
+          });
           result.added++;
         } catch {
           result.failed++;

@@ -87,7 +87,12 @@ export async function updateSongTags(db: Db, id: number, tags: SongTags): Promis
 export async function renameSong(db: Db, id: number, title: string, artist: string) {
   await inTransaction(db, async () => {
     const artistId = await findOrCreateArtist(db, artist);
-    await db.runAsync('UPDATE songs SET title = ?, title_key = ?, artist_id = ? WHERE id = ?', [tidyName(title), sortKey(title), artistId, id]);
+    await db.runAsync('UPDATE songs SET title = ?, title_key = ?, artist_id = ? WHERE id = ?', [
+      tidyName(title),
+      sortKey(title),
+      artistId,
+      id,
+    ]);
     await removeEmptyAlbumsAndArtists(db);
   });
 }

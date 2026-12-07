@@ -22,20 +22,21 @@ export async function saveQueue(db: Db, { items, index, positionMs, shuffle, rep
         batch.flatMap((item, i) => [item.songId, start + i, item.listPosition]),
       );
     }
-    await db.runAsync(
-      `INSERT INTO queue_state (id, current_item_id, position_ms, shuffle, repeat) VALUES (1, ${ITEM_AT}, ?, ?, ?)`,
-      [index, positionMs, shuffle ? 1 : 0, repeat],
-    );
+    await db.runAsync(`INSERT INTO queue_state (id, current_item_id, position_ms, shuffle, repeat) VALUES (1, ${ITEM_AT}, ?, ?, ?)`, [
+      index,
+      positionMs,
+      shuffle ? 1 : 0,
+      repeat,
+    ]);
   });
 }
 
 type Order = 'position' | 'list_position';
 
 async function valueAt(db: Db, order: Order, rank: number) {
-  const row = await db.getFirstAsync<{ value: number }>(
-    `SELECT ${order} AS value FROM queue_items ORDER BY ${order} LIMIT 1 OFFSET ?`,
-    [rank],
-  );
+  const row = await db.getFirstAsync<{ value: number }>(`SELECT ${order} AS value FROM queue_items ORDER BY ${order} LIMIT 1 OFFSET ?`, [
+    rank,
+  ]);
   return row?.value ?? null;
 }
 
@@ -69,11 +70,7 @@ export async function insertQueueSong(db: Db, songId: number, index: number, lis
   await inTransaction(db, async () => {
     const position = await openGap(db, 'position', index);
     const listPosition = await openGap(db, 'list_position', listIndex);
-    await db.runAsync('INSERT INTO queue_items (song_id, position, list_position) VALUES (?, ?, ?)', [
-      songId,
-      position,
-      listPosition,
-    ]);
+    await db.runAsync('INSERT INTO queue_items (song_id, position, list_position) VALUES (?, ?, ?)', [songId, position, listPosition]);
   });
 }
 

@@ -21,6 +21,9 @@ export function inTransaction<T>(db: Db, work: () => Promise<T>): Promise<T> {
       throw error;
     }
   });
-  lastTransaction.set(db, run.catch(() => {}));
+  lastTransaction.set(
+    db,
+    run.catch(() => {}),
+  );
   return run;
 }

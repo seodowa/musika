@@ -51,7 +51,7 @@ export const Radius = { sm: 12, md: 14, lg: 16, xl: 22, full: 999 } as const;
 
 export const Space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24 } as const;
 
-// WCAG 2.5.5 asks for tap targets of at least 44x44 CSS px. 
+// WCAG 2.5.5 asks for tap targets of at least 44x44 CSS px.
 // Small icons keep their size but get a 44x44 tappable area.
 export const MinTouchTarget = 44;
 

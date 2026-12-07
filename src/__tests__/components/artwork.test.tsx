@@ -41,9 +41,7 @@ test('small artwork uses the thumbnail and falls back to the full cover if it is
 test('online artwork is shown as is, with no thumbnail', async () => {
   await render(<Artwork uri="https://lh3.googleusercontent.com/art=w120" size={56} radius={14} />);
 
-  expect(screen.getByTestId('artwork-image', hidden).props.source).toEqual([
-    { uri: 'https://lh3.googleusercontent.com/art=w120' },
-  ]);
+  expect(screen.getByTestId('artwork-image', hidden).props.source).toEqual([{ uri: 'https://lh3.googleusercontent.com/art=w120' }]);
 });
 
 test('large artwork uses the full cover', async () => {

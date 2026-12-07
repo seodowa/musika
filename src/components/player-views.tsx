@@ -38,7 +38,13 @@ export function PlayerViews({ lyrics, onLyrics, onQueue }: Props) {
         </Icon>
         {lyrics && <Text style={styles.label}>Lyrics</Text>}
       </Touchable>
-      <Touchable tone="surface" accessibilityRole="button" accessibilityLabel="Queue" accessibilityHint="Opens the Queue tab" onPress={onQueue} style={styles.button}>
+      <Touchable
+        tone="surface"
+        accessibilityRole="button"
+        accessibilityLabel="Queue"
+        accessibilityHint="Opens the Queue tab"
+        onPress={onQueue}
+        style={styles.button}>
         <Icon color={Palette.text}>
           <Path d="M3 6h13M3 12h13M3 18h8" />
           <Path d="M16 15l5 3-5 3z" fill={Palette.text} />

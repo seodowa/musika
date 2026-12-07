@@ -73,9 +73,7 @@ export function DownloadQueueProvider({ children }: { children: ReactNode }) {
           if (!settings || !(await mayDownloadNow(db).catch(() => false))) break;
           const next = (await listDownloads(db).catch(() => [])).find((download) => download.state === 'queued');
           if (!next || !alive.current) break;
-          const run = startDownload(db, next, settings, (fraction) =>
-            setProgress((all) => ({ ...all, [next.id]: fraction })),
-          );
+          const run = startDownload(db, next, settings, (fraction) => setProgress((all) => ({ ...all, [next.id]: fraction })));
           current.current = { id: next.id, run, userPaused: false };
           await reload();
           const outcome = await run.done.catch(() => 'failed' as const);

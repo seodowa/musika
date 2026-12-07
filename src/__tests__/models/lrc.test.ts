@@ -26,7 +26,8 @@ beforeEach(() => {
 });
 
 test('parses timed lines in order, with several times on one line, skipping tag lines', () => {
-  const text = '﻿[ar:Secondhand Serenade]\n[ti:Fall For You]\n[00:12.50]The best thing about tonight\n[01:05.00][00:20.1]Fall for you\n[00:30]\n';
+  const text =
+    '﻿[ar:Secondhand Serenade]\n[ti:Fall For You]\n[00:12.50]The best thing about tonight\n[01:05.00][00:20.1]Fall for you\n[00:30]\n';
 
   expect(parseLrc(text)).toEqual({
     synced: true,

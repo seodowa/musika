@@ -22,10 +22,12 @@ export async function createPlaylist(db: Db, name: string, now = Date.now()): Pr
   const clean = tidyName(name);
   if (!clean) throw new Error('A playlist needs a name.');
 
-  const { lastInsertRowId } = await db.runAsync(
-    'INSERT INTO playlists (name, name_key, created_at, updated_at) VALUES (?, ?, ?, ?)',
-    [clean, sortKey(clean), now, now],
-  );
+  const { lastInsertRowId } = await db.runAsync('INSERT INTO playlists (name, name_key, created_at, updated_at) VALUES (?, ?, ?, ?)', [
+    clean,
+    sortKey(clean),
+    now,
+    now,
+  ]);
   return lastInsertRowId;
 }
 

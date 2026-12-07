@@ -27,14 +27,10 @@ export default function LocalFoldersScreen() {
 
   const confirmRemove = (folder: ScanPathRow) => {
     const name = folderName(folder.uri);
-    Alert.alert(
-      `Remove ${name}?`,
-      'Its songs leave your library, playlists and Recently played. The files stay on your phone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Remove', style: 'destructive', onPress: () => remove(folder) },
-      ],
-    );
+    Alert.alert(`Remove ${name}?`, 'Its songs leave your library, playlists and Recently played. The files stay on your phone.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => remove(folder) },
+    ]);
   };
 
   return (
@@ -50,8 +46,7 @@ export default function LocalFoldersScreen() {
               <Text style={styles.backText}>Back to Settings</Text>
             </Touchable>
             <Text style={styles.intro}>
-              Pick folders on this phone. Musika adds the audio files in them to your library and checks them again when
-              you scan.
+              Pick folders on this phone. Musika adds the audio files in them to your library and checks them again when you scan.
             </Text>
             <Touchable
               tone="accent"

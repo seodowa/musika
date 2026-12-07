@@ -16,8 +16,9 @@ import { Alert } from 'react-native';
 let mockDb: Db;
 
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
-jest.mock('expo-file-system', () =>
-  jest.requireActual<typeof import('../../../jest/fake-file-system')>('../../../jest/fake-file-system').expoFileSystemMock,
+jest.mock(
+  'expo-file-system',
+  () => jest.requireActual<typeof import('../../../jest/fake-file-system')>('../../../jest/fake-file-system').expoFileSystemMock,
 );
 const mockStarted: string[] = [];
 const mockPaused: string[] = [];
@@ -33,12 +34,7 @@ jest.mock('expo-network', () => ({
   addNetworkStateListener: () => ({ remove: () => {} }),
 }));
 jest.mock('@/controllers/download-worker', () => ({
-  startDownload: (
-    _db: unknown,
-    download: { song: { videoId: string } },
-    _settings: unknown,
-    onProgress: (fraction: number) => void,
-  ) => {
+  startDownload: (_db: unknown, download: { song: { videoId: string } }, _settings: unknown, onProgress: (fraction: number) => void) => {
     mockStarted.push(download.song.videoId);
     mockProgress = onProgress;
     return { done: new Promise(() => {}), pause: () => mockPaused.push(download.song.videoId), cancel: () => {} };
@@ -102,7 +98,11 @@ test('Back to Settings returns to Settings', async () => {
 
 test('turning Wi-Fi only off on mobile data starts waiting downloads', async () => {
   await saveDownloadPrefs(mockDb, { quality: 'normal', wifiOnly: true });
-  await enqueueDownload(mockDb, { videoId: 'BSTsnWoslP4', title: 'Bohemian Rhapsody', artist: null, album: null, durationMs: null, artworkUrl: null }, 'normal');
+  await enqueueDownload(
+    mockDb,
+    { videoId: 'BSTsnWoslP4', title: 'Bohemian Rhapsody', artist: null, album: null, durationMs: null, artworkUrl: null },
+    'normal',
+  );
   await openDownloads();
   expect(mockStarted).toEqual([]);
 

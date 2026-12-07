@@ -60,10 +60,7 @@ test('the pressed tab is selected before its screen draws', async () => {
 
 function GuardedSearch() {
   const navigation = useNavigation();
-  useEffect(
-    () => navigation.addListener('tabPress' as never, (e: { preventDefault: () => void }) => e.preventDefault()),
-    [navigation],
-  );
+  useEffect(() => navigation.addListener('tabPress' as never, (e: { preventDefault: () => void }) => e.preventDefault()), [navigation]);
   return <Text>Search screen</Text>;
 }
 

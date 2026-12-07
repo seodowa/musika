@@ -15,12 +15,12 @@ import type { RemoteSong } from '@/models/musika-api';
 let mockDb: Db;
 let mockNetworkType = 'WIFI';
 let mockNetworkListener: (event: { isConnected: boolean }) => void = () => {};
-const mockStarted: { download: Download; finish: (outcome: DownloadOutcome) => void; pause: jest.Mock; cancel: jest.Mock }[] =
-  [];
+const mockStarted: { download: Download; finish: (outcome: DownloadOutcome) => void; pause: jest.Mock; cancel: jest.Mock }[] = [];
 
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
-jest.mock('expo-file-system', () =>
-  jest.requireActual<typeof import('../../../jest/fake-file-system')>('../../../jest/fake-file-system').expoFileSystemMock,
+jest.mock(
+  'expo-file-system',
+  () => jest.requireActual<typeof import('../../../jest/fake-file-system')>('../../../jest/fake-file-system').expoFileSystemMock,
 );
 jest.mock('expo-secure-store', () => ({
   AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 1,

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test } from '@jest/globals';
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import type { Db } from '@/models/db';
 import { migrate } from '@/models/migrations';
-import { addSongsToPlaylist, createPlaylist, getPlaylist, listPlaylists, listPlaylistSongs } from '@/models/playlists';
+import { addSongsToPlaylist, createPlaylist, getPlaylist, listPlaylists, listPlaylistSongs, playlistHasSong } from '@/models/playlists';
 import { addSong } from '@/models/songs';
 
 let db: Db;
@@ -116,6 +116,19 @@ describe('listPlaylists', () => {
     await createPlaylist(db, 'Middle', 2);
 
     expect((await listPlaylists(db, 'recentlyAdded')).map((p) => p.name)).toEqual(['Newest', 'Middle', 'Old']);
+  });
+});
+
+describe('playlistHasSong', () => {
+  test('is true only for a song in that playlist', async () => {
+    const drive = await createPlaylist(db, 'Late Drive', 1);
+    const other = await createPlaylist(db, 'Other', 2);
+    const [a, b] = [await song('Afterglow'), await song('Bloom')];
+    await addSongsToPlaylist(db, drive, [a]);
+
+    expect(await playlistHasSong(db, drive, a)).toBe(true);
+    expect(await playlistHasSong(db, drive, b)).toBe(false);
+    expect(await playlistHasSong(db, other, a)).toBe(false);
   });
 });
 

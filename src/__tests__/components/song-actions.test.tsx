@@ -1,11 +1,14 @@
-import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { act, render, screen, userEvent } from '@testing-library/react-native';
 import { Alert, Platform, ToastAndroid, type AlertButton } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { openMemoryDb } from '../../../jest/node-sqlite';
 import { SongActions } from '@/components/song-actions';
 import type { QueueResult } from '@/controllers/player';
-import type { SongRow } from '@/models/songs';
+import { migrate } from '@/models/migrations';
+import { addSongsToPlaylist, createPlaylist, listPlaylistSongs } from '@/models/playlists';
+import { addSong, type SongRow } from '@/models/songs';
 
 const mockPlayer = {
   current: null as SongRow | null,
@@ -16,11 +19,14 @@ const mockPlayer = {
 jest.mock('@/controllers/player', () => ({ usePlayer: () => mockPlayer }));
 const mockDelete = jest.fn(async (_db: unknown, _id: number) => {});
 const mockRename = jest.fn(async (_db: unknown, _id: number, _title: string, _artist: string) => {});
+const mockChanged = jest.fn();
 jest.mock('@/controllers/library', () => ({
   deleteFromLibrary: (db: unknown, id: number) => mockDelete(db, id),
   renameInLibrary: (db: unknown, id: number, title: string, artist: string) => mockRename(db, id, title, artist),
+  libraryChanged: () => mockChanged(),
 }));
-jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => 'db' }));
+let mockDb: unknown = 'db';
+jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
 
 const song: SongRow = {
   id: 7,
@@ -145,6 +151,98 @@ describe('delete', () => {
     expect(toast).toHaveBeenLastCalledWith('Glass Hours is playing. Play another song, then delete it.', ToastAndroid.SHORT);
     mockPlayer.current = null;
   });
+});
+
+describe('add to playlist', () => {
+  let db: ReturnType<typeof openMemoryDb>['db'];
+  let songId: number;
+
+  beforeEach(async () => {
+    let raw;
+    ({ db, raw } = openMemoryDb());
+    await migrate(db);
+    const scanPathId = Number(raw.prepare("INSERT INTO scan_paths (uri, added_at) VALUES ('content://music', 1)").run().lastInsertRowid);
+    songId = await addSong(db, { source: 'local', title: 'Glass Hours', fileUri: 'content://music/gh.mp3', scanPathId, addedAt: 1 });
+    mockDb = db;
+    mockChanged.mockClear();
+  });
+  afterEach(() => {
+    mockDb = 'db';
+  });
+
+  const open = async () => {
+    const view = await renderSheet({ ...song, id: songId });
+    await view.user.press(screen.getByRole('button', { name: 'Add to playlist' }));
+    return view;
+  };
+
+  test('lists the playlists by name', async () => {
+    await createPlaylist(db, 'sunday slow', 1);
+    await createPlaylist(db, 'Late Drive', 2);
+    await open();
+
+    expect(screen.getByRole('header', { name: 'Add to playlist' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Late Drive' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'sunday slow' })).toBeTruthy();
+  });
+
+  test('adds the song at the end, says so and closes', async () => {
+    const other = await song2('Other');
+    const id = await createPlaylist(db, 'Late Drive', 1);
+    await addSongsToPlaylist(db, id, [other]);
+    const { user, onClose } = await open();
+
+    await user.press(await screen.findByRole('button', { name: 'Late Drive' }));
+
+    expect((await listPlaylistSongs(db, id)).map((s) => s.id)).toEqual([other, songId]);
+    expect(mockChanged).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenLastCalledWith('Added to Late Drive', ToastAndroid.SHORT);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  test('does not add a duplicate', async () => {
+    const id = await createPlaylist(db, 'Late Drive', 1);
+    await addSongsToPlaylist(db, id, [songId]);
+    const { user, onClose } = await open();
+
+    await user.press(await screen.findByRole('button', { name: 'Late Drive' }));
+
+    expect(await listPlaylistSongs(db, id)).toHaveLength(1);
+    expect(mockChanged).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenLastCalledWith('Already in Late Drive', ToastAndroid.SHORT);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  test('says so when there are no playlists', async () => {
+    await open();
+
+    expect(await screen.findByText('No playlists yet. Make one with New playlist under Library, Playlists.')).toBeTruthy();
+  });
+
+  test('says so when the playlists fail to load', async () => {
+    mockDb = { getAllAsync: async () => Promise.reject(new Error('locked')) };
+    await open();
+
+    expect(await screen.findByText('Couldn’t load your playlists')).toBeTruthy();
+    expect(toast).toHaveBeenLastCalledWith('Couldn’t load your playlists', ToastAndroid.SHORT);
+  });
+
+  test('says so and closes when adding fails', async () => {
+    mockDb = {
+      getAllAsync: async () => [{ id: 1, name: 'X', updatedAt: 1, songCount: 0 }],
+      getFirstAsync: async () => Promise.reject(new Error('locked')),
+    };
+    const { user, onClose } = await open();
+
+    await user.press(await screen.findByRole('button', { name: 'X' }));
+
+    expect(toast).toHaveBeenLastCalledWith('Couldn’t add to X', ToastAndroid.SHORT);
+    expect(mockChanged).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  const song2 = (title: string) =>
+    addSong(db, { source: 'local', title, fileUri: `content://music/${title}.mp3`, scanPathId: 1, addedAt: 1 });
 });
 
 describe('rename', () => {

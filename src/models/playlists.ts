@@ -51,6 +51,11 @@ export async function addSongsToPlaylist(db: Db, playlistId: number, songIds: nu
   });
 }
 
+export async function playlistHasSong(db: Db, playlistId: number, songId: number): Promise<boolean> {
+  const row = await db.getFirstAsync('SELECT 1 FROM playlist_songs WHERE playlist_id = ? AND song_id = ?', [playlistId, songId]);
+  return row !== null;
+}
+
 export async function listPlaylists(db: Db, sort: LibrarySort): Promise<PlaylistRow[]> {
   return db.getAllAsync<PlaylistRow>(
     `SELECT pl.id, pl.name, pl.updated_at AS updatedAt,

@@ -1,13 +1,14 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { BottomSheet, SheetOption } from '@/components/bottom-sheet';
 import { Touchable } from '@/components/touchable';
 import { BUSY, tell } from '@/controllers/announce';
-import { deleteFromLibrary, renameInLibrary } from '@/controllers/library';
+import { deleteFromLibrary, libraryChanged, renameInLibrary } from '@/controllers/library';
 import { usePlayer, type QueueResult } from '@/controllers/player';
 import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
+import { addSongsToPlaylist, listPlaylists, playlistHasSong, type PlaylistRow } from '@/models/playlists';
 import type { SongRow } from '@/models/songs';
 
 const MESSAGES = {
@@ -59,12 +60,16 @@ export function useDeleteSong() {
 
 type Props = { song: SongRow | null; onClose: () => void };
 
+type SheetView = 'menu' | 'rename' | 'playlists';
+
+const TITLES: Partial<Record<SheetView, string>> = { rename: 'Rename', playlists: 'Add to playlist' };
+
 export function SongActions({ song, onClose }: Props) {
   const run = useQueueActions();
   const deleteSong = useDeleteSong();
-  const [renaming, setRenaming] = useState(false);
+  const [view, setView] = useState<SheetView>('menu');
   const close = () => {
-    setRenaming(false);
+    setView('menu');
     onClose();
   };
   const choose = (action: QueueAction) => {
@@ -73,14 +78,17 @@ export function SongActions({ song, onClose }: Props) {
   };
 
   return (
-    <BottomSheet visible={song !== null} title={renaming ? 'Rename' : (song?.title ?? '')} closeLabel="Close song menu" onClose={close}>
-      {renaming && song ? (
+    <BottomSheet visible={song !== null} title={TITLES[view] ?? song?.title ?? ''} closeLabel="Close song menu" onClose={close}>
+      {view === 'rename' && song ? (
         <RenameForm song={song} onDone={close} />
+      ) : view === 'playlists' && song ? (
+        <PlaylistPicker song={song} onDone={close} />
       ) : (
         <>
           <SheetOption label="Play next" role="button" onPress={() => choose('playNext')} />
           <SheetOption label="Add to queue" role="button" onPress={() => choose('addToQueue')} />
-          <SheetOption label="Rename" role="button" onPress={() => setRenaming(true)} />
+          <SheetOption label="Add to playlist" role="button" onPress={() => setView('playlists')} />
+          <SheetOption label="Rename" role="button" onPress={() => setView('rename')} />
           <SheetOption
             label="Delete"
             role="button"
@@ -92,6 +100,61 @@ export function SongActions({ song, onClose }: Props) {
         </>
       )}
     </BottomSheet>
+  );
+}
+
+function PlaylistPicker({ song, onDone }: { song: SongRow; onDone: () => void }) {
+  const db = useSQLiteContext();
+  const [playlists, setPlaylists] = useState<PlaylistRow[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const adding = useRef(false);
+
+  useEffect(() => {
+    let live = true;
+    listPlaylists(db, 'name').then(
+      (rows) => live && setPlaylists(rows),
+      () => {
+        if (!live) return;
+        setFailed(true);
+        tell('Couldn’t load your playlists');
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [db]);
+
+  const add = async ({ id, name }: PlaylistRow) => {
+    if (adding.current) return;
+    adding.current = true;
+    let has: boolean;
+    try {
+      has = await playlistHasSong(db, id, song.id);
+      if (!has) await addSongsToPlaylist(db, id, [song.id]);
+    } catch {
+      tell(`Couldn’t add to ${name}`);
+      onDone();
+      return;
+    }
+    if (has) {
+      tell(`Already in ${name}`);
+    } else {
+      libraryChanged();
+      tell(`Added to ${name}`);
+    }
+    onDone();
+  };
+
+  if (failed) return <Text style={styles.note}>Couldn’t load your playlists</Text>;
+  if (!playlists) return null;
+  if (playlists.length === 0)
+    return <Text style={styles.note}>No playlists yet. Make one with New playlist under Library, Playlists.</Text>;
+  return (
+    <>
+      {playlists.map((playlist) => (
+        <SheetOption key={playlist.id} label={playlist.name} role="button" onPress={() => add(playlist)} />
+      ))}
+    </>
   );
 }
 
@@ -162,4 +225,5 @@ const styles = StyleSheet.create({
   },
   saveText: { ...Type.label, color: Palette.onAccent },
   disabled: { opacity: 0.5 },
+  note: { ...Type.body, color: Palette.textMuted, paddingVertical: Space.lg },
 });

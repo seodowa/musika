@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-12-07 · Add to playlist
+
+- Done: `src/components/song-actions.tsx`: "Add to playlist" in the song menu (Library and playlist screen) swaps the sheet to the playlists by name. Choosing one adds the song at the end and says "Added to <name>", or says "Already in <name>" and adds nothing; failures say "Couldn’t add to <name>" or "Couldn’t load your playlists". With no playlists it points to the New playlist button. The sheet's view is now one typed state (menu, rename, playlists). `src/models/playlists.ts`: `playlistHasSong`. Tests in `song-actions` and `playlists`.
+- Verified: new tests failed before the code (5), pass after. `npx tsc --noEmit`, `npx expo lint`, `npm run format:check`, `npm test` (682 passed). Sonnet reviewer approved; its follow-ups (success steps outside the try, typed view, failure tests, announced load failure) are in. The implementer couldn't run commands (classifier outage); the operator ran every gate.
+- Not done / known issues: not checked on a phone or with TalkBack. The "already in" check and the insert are two steps; only the double-tap guard protects them, which is enough until P4 adds a second writer. No way to remove a song from a playlist, reorder, rename or delete a playlist yet.
+- Next: P4 in `docs/playlists-plan.md`, downloaded playlists (needs the approved migration).
+- Blocked on: nothing.
+
 ## 2026-12-07 · Playlist screen
 
 - Done: `src/app/playlist.tsx` (`/playlist?id=`): the playlist's name, its songs in order (tap plays the playlist from that song, More options and screen reader actions as in the Library), an empty state, "Playlist not found" for a bad or unknown id (checked before any query), and Try again on a load failure. Back to Library and the hardware back go to `/`; the Library tab stays active (`src/constants/tabs.ts`). `src/models/playlists.ts`: `getPlaylist`. `src/controllers/library.ts`: `usePlaylist`, reloaded by `libraryChanged()`. `src/app/index.tsx`: a playlist row opens it. Separate refactor commit first: `src/components/song-row-behavior.ts` shares the Library's song tap and row actions. Tests in `playlist`, `library`, `playlists`, `tabs`.

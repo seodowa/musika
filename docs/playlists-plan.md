@@ -21,7 +21,7 @@ One component and its test per run, in this order. Each step follows the agent p
 
 ## P3 · Add to playlist
 
-- [ ] "Add to playlist" in the song menu (`src/components/song-actions.tsx`) lists the playlists and adds the song at the end (`addSongsToPlaylist`).
+- [x] "Add to playlist" in the song menu (`src/components/song-actions.tsx`) lists the playlists and adds the song at the end (`addSongsToPlaylist`).
 
 ## P4 · Downloaded playlists
 

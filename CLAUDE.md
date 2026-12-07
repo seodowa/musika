@@ -17,7 +17,7 @@ Run these exactly. Don't guess alternatives.
 | Install       | `npm install` and `cd backend && uv sync` |
 | Run locally   | `npx expo start` and `cd backend && uv run --env-file .env uvicorn app.main:app --reload` (copy `.env.example` to `.env` first) |
 | Type-check    | `npx tsc --noEmit` |
-| Lint / format | `npx expo lint` and `cd backend && uv run ruff check && uv run ruff format --check` |
+| Lint / format | `npx expo lint`, `npm run format:check` (`npm run format` to fix) and `cd backend && uv run ruff check && uv run ruff format --check` |
 | All tests     | `npm test` and `cd backend && uv run pytest` |
 | One test file | `npx jest <path>` or `cd backend && uv run pytest tests/<file>.py` |
 | Build         | `npx eas-cli build -p android --profile development` (EAS cloud), then `npx expo start --dev-client` |
@@ -128,6 +128,7 @@ Be honest. "I didn't run the end-to-end tests" beats an implied "all good".
 ## MINIMIZE COMMENTS INSIDE THE CODE 
 ## ALWAYS ASK THE USER FIRST BEFORE COMMITTING
 ## commit msg: type:title (eg feat: build user dashboard)
+## AGENT PIPELINE: plan each change against the project rules, `SECURITY.md`, `ENGINEERING_PRACTICES.md` and `WCAG-TEXT-ALTERNATIVES.md` on Opus 5.5 (medium effort). Implement it with a Sonnet 5.5 subagent (medium effort). Then a Sonnet 5.5 reviewer subagent (high effort) reviews the diff against the project rules and those files, and must approve it. Commit only when tests (`npm test`), prettier (`npm run format:check`) and lint (`npx expo lint`) pass.
 
 <!-- caveman-begin -->
 Respond terse like smart caveman. All technical substance stay. Only fluff die.

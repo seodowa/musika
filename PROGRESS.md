@@ -1,5 +1,14 @@
 # Progress
 
+## 2026-12-07 · Prettier, agent pipeline rule, local playlists plan
+
+- Done: `prettier` 3.10.2 and `eslint-config-prettier` 10.1.9 (exact devDependencies), `.prettierrc.json` (printWidth 140, `endOfLine: auto` because of `core.autocrlf`), `.prettierignore` (JS/TS app code only), `format` and `format:check` scripts, `eslint-config-prettier/flat` last in `eslint.config.js`. Whole repo formatted once. `CLAUDE.md`: AGENT PIPELINE rule (plan on Opus 5.5 medium, implement on Sonnet 5.5 medium, Sonnet 5.5 high reviewer approves; commit only when tests, prettier and lint pass) and format commands. `DECISIONS.md`: local playlists, downloaded playlists, prettier. `docs/playlists-plan.md`: steps P0 to P4.
+- Verified: `npm run format:check`, `npx tsc --noEmit`, `npx expo lint`, `npm test` (649 passed). Reviewer subagent approved; it compared token streams of every changed file at HEAD and now, and found only formatting changes.
+- Also done: CI (`.github/workflows/ci.yml`) runs `npm run format:check` after lint (user approved).
+- Not done / known issues: `src/__tests__/app/search.test.tsx` needed a second prettier pass once; it is stable now. `npm audit` shows 23 moderate advisories that were there before.
+- Next: P1 in `docs/playlists-plan.md`, the New Playlist button on the Library tab.
+- Blocked on: nothing.
+
 ## 2026-12-06 · Rename a song from the Library
 
 - Done: `src/models/songs.ts`: `renameSong` sets the title and artist (an existing artist is reused, a blank one clears it, an artist left with no songs is removed). `src/controllers/library.ts`: `renameInLibrary`. `src/components/song-actions.tsx`: Rename in the song menu opens a form in the same sheet (Title, Artist, Save; Save is off while the title is blank). `src/components/bottom-sheet.tsx`: the sheet sits in a `KeyboardAvoidingView` so the keyboard doesn't cover the form. Tests in `songs` and `song-actions`.

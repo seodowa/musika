@@ -6,7 +6,7 @@ import { listArtists } from '@/models/artists';
 import { removeUnusedArtwork } from '@/models/artwork-files';
 import type { Db } from '@/models/db';
 import { deleteSong } from '@/models/download-files';
-import { listPlaylists } from '@/models/playlists';
+import { getPlaylist, listPlaylists, listPlaylistSongs } from '@/models/playlists';
 import { listRecentlyPlayed, type PlayKind, type RecentItem } from '@/models/plays';
 import { listSongs, renameSong, type SongRow } from '@/models/songs';
 import type { LibrarySort } from '@/models/sort-key';
@@ -157,4 +157,45 @@ export function useLibrary(filter: LibraryFilter, sort: LibrarySort) {
   const data = loaded?.key === key ? loaded.data : null;
 
   return { data, recent, error, reload };
+}
+
+export type PlaylistState =
+  | { status: 'loading' }
+  | { status: 'missing' }
+  | { status: 'failed' }
+  | { status: 'done'; playlist: { id: number; name: string }; songs: SongRow[] };
+
+export function usePlaylist(id: number | null) {
+  const db = useSQLiteContext();
+  const [state, setState] = useState<{ id: number | null; value: PlaylistState } | null>(null);
+  const [version, setVersion] = useState(0);
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
+
+  useEffect(() => {
+    if (id === null) return;
+    let current = true;
+    const load = async (): Promise<PlaylistState> => {
+      const playlist = await getPlaylist(db, id);
+      if (!playlist) return { status: 'missing' };
+      return { status: 'done', playlist, songs: await listPlaylistSongs(db, id) };
+    };
+    load()
+      .catch((): PlaylistState => ({ status: 'failed' }))
+      .then((value) => {
+        if (current) setState({ id, value });
+      });
+    return () => {
+      current = false;
+    };
+  }, [db, id, version]);
+
+  useEffect(() => {
+    changeListeners.add(reload);
+    return () => {
+      changeListeners.delete(reload);
+    };
+  }, [reload]);
+
+  const loaded: PlaylistState = id === null ? { status: 'missing' } : state?.id === id ? state.value : { status: 'loading' };
+  return { state: loaded, retry: reload };
 }

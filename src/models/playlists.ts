@@ -73,3 +73,7 @@ export async function listPlaylistSongs(db: Db, playlistId: number): Promise<Son
     [playlistId],
   );
 }
+
+export async function getPlaylist(db: Db, id: number): Promise<{ id: number; name: string } | null> {
+  return db.getFirstAsync<{ id: number; name: string }>('SELECT id, name FROM playlists WHERE id = ?', [id]);
+}

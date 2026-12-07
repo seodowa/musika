@@ -17,7 +17,7 @@ One component and its test per run, in this order. Each step follows the agent p
 
 ## P2 · Playlist screen
 
-- [ ] A Library playlist row opens `src/app/playlist.tsx` (`/playlist?id=`). It shows the name and songs from `listPlaylistSongs`, and plays from the tapped song. An empty playlist says how to add songs.
+- [x] A Library playlist row opens `src/app/playlist.tsx` (`/playlist?id=`). It shows the name and songs from `listPlaylistSongs`, and plays from the tapped song. An empty playlist says how to add songs.
 
 ## P3 · Add to playlist
 

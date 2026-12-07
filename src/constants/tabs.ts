@@ -9,5 +9,5 @@ export type Tab = (typeof TABS)[number];
 export type TabName = Tab['name'];
 
 export function tabForRoute(route: string): Tab | undefined {
-  return TABS.find((tab) => tab.route === route);
+  return TABS.find((tab) => tab.route === (route === 'playlist' ? 'index' : route));
 }

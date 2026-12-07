@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test } from '@jest/globals';
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import type { Db } from '@/models/db';
 import { migrate } from '@/models/migrations';
-import { addSongsToPlaylist, createPlaylist, listPlaylists, listPlaylistSongs } from '@/models/playlists';
+import { addSongsToPlaylist, createPlaylist, getPlaylist, listPlaylists, listPlaylistSongs } from '@/models/playlists';
 import { addSong } from '@/models/songs';
 
 let db: Db;
@@ -116,5 +116,14 @@ describe('listPlaylists', () => {
     await createPlaylist(db, 'Middle', 2);
 
     expect((await listPlaylists(db, 'recentlyAdded')).map((p) => p.name)).toEqual(['Newest', 'Middle', 'Old']);
+  });
+});
+
+describe('getPlaylist', () => {
+  test('returns the id and name, or null for an unknown id', async () => {
+    const id = await createPlaylist(db, 'Late Drive', 1);
+
+    expect(await getPlaylist(db, id)).toEqual({ id, name: 'Late Drive' });
+    expect(await getPlaylist(db, id + 1)).toBeNull();
   });
 });

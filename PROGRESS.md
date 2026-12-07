@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-12-07 · Playlist screen
+
+- Done: `src/app/playlist.tsx` (`/playlist?id=`): the playlist's name, its songs in order (tap plays the playlist from that song, More options and screen reader actions as in the Library), an empty state, "Playlist not found" for a bad or unknown id (checked before any query), and Try again on a load failure. Back to Library and the hardware back go to `/`; the Library tab stays active (`src/constants/tabs.ts`). `src/models/playlists.ts`: `getPlaylist`. `src/controllers/library.ts`: `usePlaylist`, reloaded by `libraryChanged()`. `src/app/index.tsx`: a playlist row opens it. Separate refactor commit first: `src/components/song-row-behavior.ts` shares the Library's song tap and row actions. Tests in `playlist`, `library`, `playlists`, `tabs`.
+- Verified: new tests failed before the code, pass after. `npx tsc --noEmit`, `npx expo lint`, `npm run format:check`, `npm test` (675 passed); the refactor commit alone also passed every gate (656). Sonnet reviewer approved; its follow-ups (unique row keys for a song listed twice, failure and reload tests) are in.
+- Not done / known issues: not checked on a phone. Playing a playlist records song plays only, not a playlist play, so playlists don't show in Recently played. Playlists can't be renamed or deleted yet. The hardware back handler has no test.
+- Next: P3 in `docs/playlists-plan.md`, Add to playlist in the song menu.
+- Blocked on: nothing.
+
 ## 2026-12-07 · New Playlist button only under Library > Playlists
 
 - Done: `src/app/index.tsx`: the New playlist button, and its extra list padding, show only while the Playlists chip is selected. `CLAUDE.md`: commits go ahead without asking once tests, prettier, lint, the project rules and the MDs pass and the reviewer approves (user's instruction). `DECISIONS.md`, `docs/playlists-plan.md` updated. Tests in `library`.

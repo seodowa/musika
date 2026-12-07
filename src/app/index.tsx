@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlashList, type FlashListRef, type ListRenderItemInfo } from '@shopify/flash-list';
 import { StyleSheet, Text, View } from 'react-native';
@@ -78,7 +78,13 @@ export default function LibraryScreen() {
           subtitle={item.subtitle}
           artworkPath={item.artworkPath}
           round={item.kind === 'artist'}
-          onPress={song ? () => pressRow(item, index) : undefined}
+          onPress={
+            song
+              ? () => pressRow(item, index)
+              : item.kind === 'playlist'
+                ? () => router.navigate({ pathname: '/playlist', params: { id: String(item.id) } })
+                : undefined
+          }
           onMore={song ? () => setMenuSong(song) : undefined}
           actions={song ? songActions(song) : undefined}
         />

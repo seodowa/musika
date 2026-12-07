@@ -327,3 +327,15 @@ test('playlist rows have no more options yet', async () => {
   expect(screen.getByLabelText('Late Drive, 1 song')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /^More options/ })).toBeNull();
 });
+
+test('tapping a playlist row opens that playlist', async () => {
+  await seed();
+  const user = userEvent.setup();
+  await renderRouter({ _layout: WithPlayer, index: LibraryScreen, playlist: () => null });
+  await user.press(await screen.findByRole('radio', { name: 'Playlists' }));
+
+  await user.press(await screen.findByRole('button', { name: 'Late Drive, 1 song' }));
+
+  expect(screen).toHavePathname('/playlist');
+  expect(screen).toHaveSearchParams({ id: '1' });
+});

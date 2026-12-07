@@ -81,6 +81,7 @@ export default function AppTabs() {
               <Tabs.Screen name="server" />
               <Tabs.Screen name="downloads" />
               <Tabs.Screen name="collection" />
+              <Tabs.Screen name="playlist" />
               <Tabs.Screen name="debug-tags" />
             </Tabs>
           </NowPlayingHost>

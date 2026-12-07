@@ -5,12 +5,12 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { FilterChips } from '@/components/filter-chips';
 import { LibraryRow } from '@/components/library-row';
-import { useOpenNowPlaying } from '@/components/now-playing';
 import { NEW_PLAYLIST_BUTTON_SIZE, NewPlaylistButton } from '@/components/new-playlist-button';
 import { LibrarySkeleton } from '@/components/library-skeleton';
 import { RecentlyPlayed } from '@/components/recently-played';
 import { SCREEN_GUTTER, Screen, useBottomBarSpace, useStopScrollOnBlur } from '@/components/screen';
-import { SongActions, useDeleteSong, useQueueActions } from '@/components/song-actions';
+import { SongActions } from '@/components/song-actions';
+import { useChooseSong, useSongRowActions } from '@/components/song-row-behavior';
 import { SortButton } from '@/components/sort-button';
 import { Touchable } from '@/components/touchable';
 import { greeting } from '@/controllers/greeting';
@@ -45,28 +45,18 @@ export default function LibraryScreen() {
   const [filterLabel, setFilterLabel] = useState<FilterLabel>('Songs');
   const [sortLabel, setSortLabel] = useState<SortLabel>('Name');
   const { data, recent, error, reload } = useLibrary(FILTERS[filterLabel], SORTS[sortLabel]);
-  const { current, play, playSong } = usePlayer();
+  const { play, playSong } = usePlayer();
   const bottomBars = useBottomBarSpace();
-  const openNowPlaying = useOpenNowPlaying();
   const list = useRef<FlashListRef<LibraryItem>>(null);
   useStopScrollOnBlur(list);
   const [menuSong, setMenuSong] = useState<SongRow | null>(null);
-  const runQueueAction = useQueueActions();
-  const deleteSong = useDeleteSong();
+  const choose = useChooseSong();
+  const songActions = useSongRowActions();
   const showNewPlaylist = filterLabel === 'Playlists';
 
   useEffect(() => {
     list.current?.scrollToOffset({ offset: 0, animated: false });
   }, [filterLabel, sortLabel]);
-
-  const choose = useCallback(
-    async (songId: number, start: () => boolean | Promise<boolean>) => {
-      if (current?.id === songId) return openNowPlaying();
-      const firstSong = !current;
-      if ((await start()) && firstSong) openNowPlaying();
-    },
-    [current, openNowPlaying],
-  );
 
   const pressRow = useCallback(
     (item: LibraryItem, index: number) => {
@@ -90,19 +80,11 @@ export default function LibraryScreen() {
           round={item.kind === 'artist'}
           onPress={song ? () => pressRow(item, index) : undefined}
           onMore={song ? () => setMenuSong(song) : undefined}
-          actions={
-            song
-              ? [
-                  { name: 'playNext', label: 'Play next', run: () => runQueueAction('playNext', song) },
-                  { name: 'addToQueue', label: 'Add to queue', run: () => runQueueAction('addToQueue', song) },
-                  { name: 'delete', label: 'Delete', run: () => deleteSong(song) },
-                ]
-              : undefined
-          }
+          actions={song ? songActions(song) : undefined}
         />
       );
     },
-    [data, pressRow, runQueueAction, deleteSong],
+    [data, pressRow, songActions],
   );
 
   const focusedBefore = useRef(false);

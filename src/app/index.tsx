@@ -6,6 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { FilterChips } from '@/components/filter-chips';
 import { LibraryRow } from '@/components/library-row';
 import { useOpenNowPlaying } from '@/components/now-playing';
+import { NEW_PLAYLIST_BUTTON_SIZE, NewPlaylistButton } from '@/components/new-playlist-button';
 import { LibrarySkeleton } from '@/components/library-skeleton';
 import { RecentlyPlayed } from '@/components/recently-played';
 import { SCREEN_GUTTER, Screen, useBottomBarSpace, useStopScrollOnBlur } from '@/components/screen';
@@ -159,8 +160,9 @@ export default function LibraryScreen() {
         ItemSeparatorComponent={Separator}
         showsVerticalScrollIndicator={false}
         style={styles.list}
-        contentContainerStyle={[styles.listContent, { paddingBottom: Space.xl + bottomBars }]}
+        contentContainerStyle={[styles.listContent, { paddingBottom: Space.xl + bottomBars + NEW_PLAYLIST_BUTTON_SIZE }]}
       />
+      <NewPlaylistButton />
       <SongActions song={menuSong} onClose={() => setMenuSong(null)} />
     </Screen>
   );

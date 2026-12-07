@@ -10,6 +10,7 @@ import LibraryScreen from '@/app/index';
 import AppTabs from '@/components/app-tabs';
 import { TAB_BAR_CLEARANCE } from '@/components/pill-tab-bar';
 import { Space } from '@/constants/design';
+import { NEW_PLAYLIST_BUTTON_SIZE } from '@/components/new-playlist-button';
 import { NowPlayingHost } from '@/components/now-playing';
 import { PlayerProvider } from '@/controllers/player';
 import { findOrCreateAlbum } from '@/models/albums';
@@ -88,6 +89,12 @@ test('opens on your songs by name, with their artists and Recently played', asyn
   expect(songTitles()).toEqual(['Afterglow', 'Glass Hours', 'Zephyr']);
   expect(screen.getByRole('header', { name: 'Recently played' })).toBeTruthy();
   expect(screen.getByLabelText('Late Drive, Playlist')).toBeTruthy();
+});
+
+test('offers a New playlist button', async () => {
+  await openLibrary();
+
+  expect(await screen.findByRole('button', { name: 'New playlist' })).toBeTruthy();
 });
 
 test('switching to Playlists lists playlists with their song counts', async () => {
@@ -259,7 +266,7 @@ test('the list runs under the floating bars and ends with room to scroll its las
   await screen.findByRole('header', { name: 'Your songs' });
 
   const content = StyleSheet.flatten(screen.getByTestId('library-list').props.contentContainerStyle);
-  expect(content.paddingBottom).toBe(Space.xl + TAB_BAR_CLEARANCE);
+  expect(content.paddingBottom).toBe(Space.xl + TAB_BAR_CLEARANCE + NEW_PLAYLIST_BUTTON_SIZE);
 });
 
 test('a song row opens a menu that queues the song to play next, paused, when nothing is playing', async () => {

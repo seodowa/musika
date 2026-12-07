@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-12-07 · New Playlist button on the Library
+
+- Done: `src/components/new-playlist-button.tsx`: a 56 dp round "New playlist" button at the bottom right of the Library, above the tab bar and mini player. It opens a sheet with a Name field and a Create button that is off while the name is blank. Create stores the playlist (`createPlaylist`), refreshes the Library and says "Playlist created". A failure keeps the sheet and the name and says "Couldn’t create the playlist". `src/app/index.tsx` mounts it and adds its height to the list's bottom padding. Tests in `new-playlist-button` and `library`. Built through the agent pipeline: Sonnet implementer, Sonnet reviewer approved, review fixes applied.
+- Verified: new tests failed before the component, pass after. `npx tsc --noEmit`, `npx expo lint`, `npm run format:check`, `npm test` (655 passed).
+- Not done / known issues: not checked on a phone (button position over the mini player, keyboard). A new playlist can't be opened or filled yet (P2, P3). The sheet's form styles repeat the Rename form's; share them when P3 adds a third form.
+- Next: P2 in `docs/playlists-plan.md`, the playlist screen opened from a Library row.
+- Blocked on: nothing.
+
 ## 2026-12-07 · Prettier, agent pipeline rule, local playlists plan
 
 - Done: `prettier` 3.10.2 and `eslint-config-prettier` 10.1.9 (exact devDependencies), `.prettierrc.json` (printWidth 140, `endOfLine: auto` because of `core.autocrlf`), `.prettierignore` (JS/TS app code only), `format` and `format:check` scripts, `eslint-config-prettier/flat` last in `eslint.config.js`. Whole repo formatted once. `CLAUDE.md`: AGENT PIPELINE rule (plan on Opus 5.5 medium, implement on Sonnet 5.5 medium, Sonnet 5.5 high reviewer approves; commit only when tests, prettier and lint pass) and format commands. `DECISIONS.md`: local playlists, downloaded playlists, prettier. `docs/playlists-plan.md`: steps P0 to P4.

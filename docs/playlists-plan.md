@@ -11,9 +11,9 @@ One component and its test per run, in this order. Each step follows the agent p
 
 ## P1 · New Playlist button
 
-- [ ] `src/components/new-playlist-button.tsx`: a round floating button at the bottom right of the Library tab (`src/app/index.tsx`). It sits above the mini player and tab bar (`useBottomBarSpace`) and doesn't scroll with the list. Its accessible label is "New playlist".
-- [ ] Tapping it opens a `BottomSheet` with a Name field and a Create button. Create is off while the name is blank. It calls `createPlaylist` and `libraryChanged()`, closes the sheet, and says "Playlist created".
-- [ ] Test: tap, type a name, then Create. The playlist is in the database and the Library list.
+- [x] `src/components/new-playlist-button.tsx`: a round floating button at the bottom right of the Library tab (`src/app/index.tsx`). It sits above the mini player and tab bar (`useBottomBarSpace`) and doesn't scroll with the list. Its accessible label is "New playlist".
+- [x] Tapping it opens a `BottomSheet` with a Name field and a Create button. Create is off while the name is blank. It calls `createPlaylist` and `libraryChanged()`, closes the sheet, and says "Playlist created".
+- [x] Test: tap, type a name, then Create. The playlist is in the database and the Library list.
 
 ## P2 · Playlist screen
 

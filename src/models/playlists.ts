@@ -7,6 +7,7 @@ export type PlaylistRow = {
   id: number;
   name: string;
   songCount: number;
+  pendingCount: number;
   updatedAt: number;
 };
 
@@ -63,7 +64,8 @@ export async function playlistHasSong(db: Db, playlistId: number, songId: number
 export async function listPlaylists(db: Db, sort: LibrarySort): Promise<PlaylistRow[]> {
   return db.getAllAsync<PlaylistRow>(
     `SELECT pl.id, pl.name, pl.updated_at AS updatedAt,
-       (SELECT count(*) FROM playlist_songs ps WHERE ps.playlist_id = pl.id) AS songCount
+       (SELECT count(*) FROM playlist_songs ps WHERE ps.playlist_id = pl.id) AS songCount,
+       (SELECT count(*) FROM playlist_pending pp WHERE pp.playlist_id = pl.id) AS pendingCount
      FROM playlists pl
      LEFT JOIN (
        SELECT playlist_id, MAX(played_at) AS last_played FROM plays WHERE playlist_id IS NOT NULL GROUP BY playlist_id
@@ -83,8 +85,11 @@ export async function listPlaylistSongs(db: Db, playlistId: number): Promise<Son
   );
 }
 
-export async function getPlaylist(db: Db, id: number): Promise<{ id: number; name: string } | null> {
-  return db.getFirstAsync<{ id: number; name: string }>('SELECT id, name FROM playlists WHERE id = ?', [id]);
+export async function getPlaylist(db: Db, id: number): Promise<{ id: number; name: string; pendingCount: number } | null> {
+  return db.getFirstAsync<{ id: number; name: string; pendingCount: number }>(
+    'SELECT id, name, (SELECT count(*) FROM playlist_pending WHERE playlist_id = playlists.id) AS pendingCount FROM playlists WHERE id = ?',
+    [id],
+  );
 }
 
 export async function saveYoutubePlaylist(

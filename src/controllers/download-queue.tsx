@@ -83,7 +83,7 @@ export function DownloadQueueProvider({ children }: { children: ReactNode }) {
             break;
           }
           setProgress(({ [next.id]: _done, ...rest }) => rest);
-          if (outcome === 'saved') libraryChanged();
+          if (outcome === 'saved' || outcome === 'cancelled') libraryChanged();
           await reload();
         }
       } while (pumpAgain.current);
@@ -167,6 +167,7 @@ export function DownloadQueueProvider({ children }: { children: ReactNode }) {
       if (videoId) {
         const partial = partialFile(videoId);
         if (partial.exists) partial.delete();
+        libraryChanged();
       } else if (current.current?.id === id) {
         current.current.run.cancel();
       }

@@ -99,7 +99,26 @@ describe('listPlaylists', () => {
     const id = await createPlaylist(db, 'Late Drive', 1);
     await addSongsToPlaylist(db, id, [await song('Afterglow'), await song('Bloom')], 5);
 
-    expect(await listPlaylists(db, 'name')).toEqual([{ id, name: 'Late Drive', songCount: 2, updatedAt: 5 }]);
+    expect(await listPlaylists(db, 'name')).toEqual([{ id, name: 'Late Drive', songCount: 2, pendingCount: 0, updatedAt: 5 }]);
+  });
+
+  test('counts pending tracks apart from songs, and drops them once attached', async () => {
+    const t = { title: 'T', artist: null, album: null, durationMs: null, artworkUrl: null };
+    const { playlistId } = await saveYoutubePlaylist(
+      db,
+      { id: 'PL1', name: 'One' },
+      [
+        { ...t, videoId: 'aaaaaaaaaaa' },
+        { ...t, videoId: 'bbbbbbbbbbb' },
+      ],
+      1,
+    );
+    const counts = async () => (await listPlaylists(db, 'name')).map(({ songCount, pendingCount }) => ({ songCount, pendingCount }));
+
+    expect(await counts()).toEqual([{ songCount: 0, pendingCount: 2 }]);
+    await attachPendingSong(db, 'aaaaaaaaaaa', await song('A'), 2);
+    expect(await counts()).toEqual([{ songCount: 1, pendingCount: 1 }]);
+    expect((await getPlaylist(db, playlistId))?.pendingCount).toBe(1);
   });
 
   test('by name, and by name for the artist sort', async () => {
@@ -148,7 +167,7 @@ describe('getPlaylist', () => {
   test('returns the id and name, or null for an unknown id', async () => {
     const id = await createPlaylist(db, 'Late Drive', 1);
 
-    expect(await getPlaylist(db, id)).toEqual({ id, name: 'Late Drive' });
+    expect(await getPlaylist(db, id)).toEqual({ id, name: 'Late Drive', pendingCount: 0 });
     expect(await getPlaylist(db, id + 1)).toBeNull();
   });
 });

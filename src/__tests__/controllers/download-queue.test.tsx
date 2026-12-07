@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { fakeFiles as mockFiles } from '../../../jest/fake-file-system';
 import { openMemoryDb } from '../../../jest/node-sqlite';
 import { DownloadQueueProvider, useDownloadQueue } from '@/controllers/download-queue';
+import * as library from '@/controllers/library';
 import * as downloads from '@/models/downloads';
 import type { DownloadOutcome } from '@/controllers/download-worker';
 import type { Db } from '@/models/db';
@@ -154,6 +155,28 @@ test('cancelling a paused download deletes its partial file and queue entry', as
   expect(await listDownloads(mockDb)).toEqual([]);
   expect(result.current.downloads).toEqual([]);
   expect(mockFiles.size).toBe(0);
+});
+
+test('cancelling a download refreshes the Library', async () => {
+  const changed = jest.spyOn(library, 'libraryChanged');
+  await enqueueDownload(mockDb, song('aaaaaaaaaaa'), 'normal');
+  await mockDb.runAsync(`UPDATE downloads SET state = 'paused'`, []);
+  const { result } = await renderQueue();
+
+  await act(async () => result.current.cancel(result.current.downloads[0].id));
+
+  expect(changed).toHaveBeenCalled();
+});
+
+test('a running download that is cancelled refreshes the Library', async () => {
+  const changed = jest.spyOn(library, 'libraryChanged');
+  const { result } = await renderQueue();
+  await act(async () => result.current.enqueue(song('aaaaaaaaaaa')));
+  await removeDownload(mockDb, mockStarted[0].download.id);
+
+  await act(async () => mockStarted[0].finish('cancelled'));
+
+  expect(changed).toHaveBeenCalled();
 });
 
 test('resuming a paused download queues and starts it', async () => {

@@ -29,4 +29,4 @@ One component and its test per run, in this order. Each step follows the agent p
 - [x] "Download all" on a playlist finds or creates the local playlist by its YouTube id. Track `i` goes in at position `i` with `INSERT OR IGNORE`, so pressing it again changes nothing already there. A track already in the library joins `playlist_songs` straight away. Any other track is queued and added to `playlist_pending`.
 - [x] `saveDownloadedSong` moves pending rows for its video id into `playlist_songs` in the same transaction. Cancelling a download (`removeIdleDownload`) deletes its pending rows.
 - [x] Albums keep the current behaviour: songs only.
-- [ ] P4c: the playlist screen and the Library row say how many songs are still downloading (pending slots).
+- [x] P4c: the playlist screen and the Library row say how many songs are still downloading (pending slots).

@@ -9,7 +9,7 @@ import { SCREEN_GUTTER, Screen, useBottomBarSpace } from '@/components/screen';
 import { SongActions } from '@/components/song-actions';
 import { useChooseSong, useSongRowActions } from '@/components/song-row-behavior';
 import { Touchable } from '@/components/touchable';
-import { usePlaylist } from '@/controllers/library';
+import { songCount, usePlaylist } from '@/controllers/library';
 import { usePlayer } from '@/controllers/player';
 import { MinTouchTarget, Palette, Radius, Space, Type } from '@/constants/design';
 import type { SongRow } from '@/models/songs';
@@ -43,6 +43,7 @@ export default function PlaylistScreen() {
   );
 
   const songs = state.status === 'done' ? state.songs : NO_SONGS;
+  const pending = state.status === 'done' ? state.playlist.pendingCount : 0;
 
   const renderItem = useCallback(
     ({ item, index }: ListRenderItemInfo<SongRow>) => (
@@ -68,13 +69,14 @@ export default function PlaylistScreen() {
       <Touchable accessibilityRole="button" onPress={back} style={styles.back}>
         <Text style={styles.backText}>Back to Library</Text>
       </Touchable>
+      {pending > 0 && <Text style={styles.pending}>{songCount(pending)} not downloaded yet</Text>}
       <FlashList
         testID="playlist-songs"
         maintainVisibleContentPosition={NO_ANCHOR}
         data={songs}
         keyExtractor={(item, index) => `${index}:${item.id}`}
         renderItem={renderItem}
-        ListEmptyComponent={<Message state={state.status} onRetry={retry} />}
+        ListEmptyComponent={<Message state={state.status} pending={pending > 0} onRetry={retry} />}
         ItemSeparatorComponent={Separator}
         showsVerticalScrollIndicator={false}
         style={styles.list}
@@ -85,7 +87,7 @@ export default function PlaylistScreen() {
   );
 }
 
-function Message({ state, onRetry }: { state: 'loading' | 'missing' | 'failed' | 'done'; onRetry: () => void }) {
+function Message({ state, pending, onRetry }: { state: 'loading' | 'missing' | 'failed' | 'done'; pending: boolean; onRetry: () => void }) {
   switch (state) {
     case 'loading':
       return <LibrarySkeleton label="Loading playlist" />;
@@ -105,6 +107,13 @@ function Message({ state, onRetry }: { state: 'loading' | 'missing' | 'failed' |
         </View>
       );
     case 'done':
+      if (pending) {
+        return (
+          <View style={styles.message}>
+            <Text style={styles.messageHint}>Songs appear here as they finish downloading.</Text>
+          </View>
+        );
+      }
       return (
         <View style={styles.message}>
           <Text style={styles.messageTitle}>No songs yet</Text>
@@ -126,6 +135,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
   },
   backText: { ...Type.label, color: Palette.textMuted },
+  pending: { ...Type.body, color: Palette.textMuted },
   list: { marginHorizontal: -SCREEN_GUTTER },
   listContent: { paddingHorizontal: SCREEN_GUTTER },
   separator: { height: Space.xs },

@@ -7,7 +7,7 @@ import { findOrCreateAlbum } from '@/models/albums';
 import { findOrCreateArtist } from '@/models/artists';
 import type { Db } from '@/models/db';
 import { migrate } from '@/models/migrations';
-import { addSongsToPlaylist, createPlaylist } from '@/models/playlists';
+import { addSongsToPlaylist, createPlaylist, saveYoutubePlaylist } from '@/models/playlists';
 import { recordPlay } from '@/models/plays';
 import { addSong } from '@/models/songs';
 
@@ -70,6 +70,26 @@ describe('loadLibrary', () => {
     expect(await rows('playlists')).toEqual([['playlist', 'Late Drive', '1 song']]);
     expect(await rows('albums')).toEqual([['album', 'Low Tide', 'Northbound Static']]);
     expect(await rows('artists')).toEqual([['artist', 'Northbound Static', '1 song']]);
+  });
+
+  test('a playlist with pending tracks says how many are not downloaded yet', async () => {
+    const t = { title: 'T', artist: null, album: null, durationMs: null, artworkUrl: null };
+    await saveYoutubePlaylist(mockDb, { id: 'PL1', name: 'Road Trip' }, [{ ...t, videoId: 'aaaaaaaaaaa' }], 1);
+    await saveYoutubePlaylist(
+      mockDb,
+      { id: 'PL2', name: 'Zed' },
+      [
+        { ...t, videoId: 'aaaaaaaaaaa' },
+        { ...t, videoId: 'bbbbbbbbbbb' },
+      ],
+      1,
+    );
+
+    expect(await rows('playlists')).toEqual([
+      ['playlist', 'Late Drive', '1 song'],
+      ['playlist', 'Road Trip', '0 songs · 1 not downloaded yet'],
+      ['playlist', 'Zed', '0 songs · 2 not downloaded yet'],
+    ]);
   });
 
   test('an album with several artists names the first and counts the others', async () => {

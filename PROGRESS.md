@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-12-07 · Playlists show songs not downloaded yet (P4c)
+
+- Done: `src/models/playlists.ts`: `pendingCount` in `listPlaylists` and `getPlaylist`. `src/controllers/library.ts`: a playlist row reads "N songs · M not downloaded yet" while tracks are pending. `src/app/playlist.tsx`: "N songs not downloaded yet" under Back to Library; an all-pending playlist says "Songs appear here as they finish downloading." `src/controllers/download-queue.tsx`: cancelling a download (queued or running) refreshes the Library and playlist screen. Tests in `playlists`, `library`, `playlist`, `download-queue`.
+- Verified: new tests failed before the code (9), pass after. `npx tsc --noEmit`, `npx expo lint`, `npm run format:check`, `npm test` (715 passed). Sonnet reviewer approved, no warnings.
+- Not done / known issues: not checked on a phone. A download that fails for good stays counted as not downloaded yet; the empty-state hint ("as they finish downloading") is then optimistic. The running-cancel refresh test mocks the worker. This finishes the playlists plan (P0 to P4c).
+- Next: on the phone, check the New playlist button, a playlist screen, Add to playlist, and Download all on a YouTube playlist (copy appears, fills in, cancel lowers the count).
+- Blocked on: nothing.
+
 ## 2026-12-07 · Download all saves a YouTube playlist (P4b)
 
 - Done: `src/controllers/search.ts`: on a YouTube playlist, Download all saves the local copy (`saveYoutubePlaylist`), refreshes the Library, says "Saved to your playlists", then queues only the songs not in the library; failures say "Couldn’t save the playlist" or "Couldn’t queue some downloads". A playlist whose songs are all downloaded but has no local copy shows "Save playlist" instead (`hasYoutubePlaylist`). Double presses are ignored. Albums and Search are unchanged. `src/components/remote-song-list.tsx` takes the playlist and the button label; `src/app/collection.tsx` passes it. `src/models/playlists.ts`: stored names capped at 100 characters. Tests in `collection` and `playlists`.

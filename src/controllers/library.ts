@@ -56,7 +56,7 @@ async function loadItems(db: Db, filter: LibraryFilter, sort: LibrarySort, songs
         kind: 'playlist',
         id: p.id,
         title: p.name,
-        subtitle: songCount(p.songCount),
+        subtitle: p.pendingCount > 0 ? `${songCount(p.songCount)} · ${p.pendingCount} not downloaded yet` : songCount(p.songCount),
         artworkPath: null,
       }));
     case 'albums':
@@ -163,7 +163,7 @@ export type PlaylistState =
   | { status: 'loading' }
   | { status: 'missing' }
   | { status: 'failed' }
-  | { status: 'done'; playlist: { id: number; name: string }; songs: SongRow[] };
+  | { status: 'done'; playlist: { id: number; name: string; pendingCount: number }; songs: SongRow[] };
 
 export function usePlaylist(id: number | null) {
   const db = useSQLiteContext();

@@ -9,11 +9,11 @@ import LibraryScreen from '@/app/index';
 import PlaylistScreen from '@/app/playlist';
 import AppTabs from '@/components/app-tabs';
 import { NowPlayingHost } from '@/components/now-playing';
-import { deleteFromLibrary } from '@/controllers/library';
+import { deleteFromLibrary, libraryChanged } from '@/controllers/library';
 import { PlayerProvider } from '@/controllers/player';
 import type { Db } from '@/models/db';
 import { migrate } from '@/models/migrations';
-import { addSongsToPlaylist, createPlaylist } from '@/models/playlists';
+import { addSongsToPlaylist, attachPendingSong, createPlaylist, saveYoutubePlaylist } from '@/models/playlists';
 import { addSong } from '@/models/songs';
 
 let mockDb: Db;
@@ -69,6 +69,55 @@ test('says how to add songs to an empty playlist', async () => {
 
   expect(await screen.findByText('No songs yet')).toBeTruthy();
   expect(screen.getByText('Add songs with Add to playlist in a song’s menu.')).toBeTruthy();
+});
+
+const remote = (videoId: string) => ({ videoId, title: videoId, artist: null, album: null, durationMs: null, artworkUrl: null });
+
+test('says how many songs are not downloaded yet, singular and plural', async () => {
+  const one = (await saveYoutubePlaylist(mockDb, { id: 'PL1', name: 'One' }, [remote('aaaaaaaaaaa')], 1)).playlistId;
+  const two = (await saveYoutubePlaylist(mockDb, { id: 'PL2', name: 'Two' }, [remote('aaaaaaaaaaa'), remote('bbbbbbbbbbb')], 1)).playlistId;
+
+  await openPlaylist(`?id=${one}`);
+  expect(await screen.findByText('1 song not downloaded yet')).toBeTruthy();
+  await openPlaylist(`?id=${two}`);
+  expect(await screen.findByText('2 songs not downloaded yet')).toBeTruthy();
+});
+
+test('shows no pending line when nothing is pending', async () => {
+  await openPlaylist(`?id=${playlistId}`);
+
+  await screen.findByText('Zephyr');
+  expect(screen.queryByText(/not downloaded yet/)).toBeNull();
+});
+
+test('an all-pending playlist says songs appear as they download', async () => {
+  const id = (await saveYoutubePlaylist(mockDb, { id: 'PL1', name: 'One' }, [remote('aaaaaaaaaaa')], 1)).playlistId;
+  await openPlaylist(`?id=${id}`);
+
+  expect(await screen.findByText('Songs appear here as they finish downloading.')).toBeTruthy();
+  expect(screen.queryByText('No songs yet')).toBeNull();
+  expect(screen.queryByText(/Add songs with Add to playlist/)).toBeNull();
+});
+
+test('the pending line drops when a download finishes', async () => {
+  const id = (await saveYoutubePlaylist(mockDb, { id: 'PL1', name: 'One' }, [remote('aaaaaaaaaaa'), remote('bbbbbbbbbbb')], 1)).playlistId;
+  await openPlaylist(`?id=${id}`);
+  await screen.findByText('2 songs not downloaded yet');
+  const saved = await addSong(mockDb, {
+    source: 'youtube',
+    ytVideoId: 'aaaaaaaaaaa',
+    quality: 'normal',
+    title: 'Fresh',
+    fileUri: 'file:///a.m4a',
+  });
+
+  await act(async () => {
+    await attachPendingSong(mockDb, 'aaaaaaaaaaa', saved);
+    libraryChanged();
+  });
+
+  expect(await screen.findByText('1 song not downloaded yet')).toBeTruthy();
+  expect(screen.getByText('Fresh')).toBeTruthy();
 });
 
 test.each(['?id=abc', '?id=0', '?id=-3', '?id=1.5', '', '?id=999'])('shows not found for %j', async (query) => {
